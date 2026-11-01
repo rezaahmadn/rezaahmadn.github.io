@@ -7,11 +7,12 @@
  * never pauses input.
  *
  * finale(): the one modal moment — an input-pausing radio card (reuses the
- * popup's styling) shown when every site has been visited, with contact links.
+ * popup's styling) shown when every site has been visited, with contact and
+ * resume links.
  */
 
 import type { InputSystem, RadioSystem } from '../types';
-import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL } from '../data/profile';
+import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
 
 const HEADER = `COMMANDER ${FIRST_NAME.toUpperCase()} — INCOMING TRANSMISSION`;
 const TYPE_CPS = 45; // typewriter chars/second
@@ -114,6 +115,7 @@ export function createRadio(input: InputSystem): RadioSystem {
         <div class="actions">
           <a class="btn primary"></a>
           <a class="btn ghost link"></a>
+          <a class="btn ghost resume"></a>
           <button class="btn ghost" type="button"></button>
         </div>
         <div class="footer">— end of transmission —</div>
@@ -128,6 +130,11 @@ export function createRadio(input: InputSystem): RadioSystem {
     liBtn.href = LINKEDIN_URL;
     liBtn.target = '_blank';
     liBtn.rel = 'noopener';
+    const resumeBtn = container.querySelector('.btn.ghost.resume') as HTMLAnchorElement;
+    resumeBtn.textContent = RESUME_LABEL;
+    resumeBtn.href = RESUME_URL;
+    resumeBtn.target = '_blank';
+    resumeBtn.rel = 'noopener';
     const closeBtn = container.querySelector('button.btn.ghost') as HTMLButtonElement;
     closeBtn.textContent = 'Keep roaming';
 

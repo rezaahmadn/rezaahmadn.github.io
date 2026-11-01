@@ -13,7 +13,16 @@
  */
 
 import type { LoadingUI } from '../types';
-import { EMAIL_URL, GITHUB_URL, LINKEDIN_URL, NAME, ROLE, STACK } from '../data/profile';
+import {
+  EMAIL_URL,
+  GITHUB_URL,
+  LINKEDIN_URL,
+  NAME,
+  RESUME_LABEL,
+  RESUME_URL,
+  ROLE,
+  STACK,
+} from '../data/profile';
 
 const HEADLINE = 'PLAYER 2';
 const SUBTITLE = `${NAME} — ${ROLE}`;
@@ -27,6 +36,7 @@ const LINKS: Array<{ label: string; href: string; newTab: boolean }> = [
   { label: 'LinkedIn', href: LINKEDIN_URL, newTab: true },
   { label: 'GitHub', href: GITHUB_URL, newTab: true },
   { label: 'Email', href: EMAIL_URL, newTab: false },
+  { label: RESUME_LABEL, href: RESUME_URL, newTab: true },
 ];
 const EXPLORE_LABEL = '🎮 Press start';
 const CLASSIC_LABEL = '📄 Just the facts';

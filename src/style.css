@@ -553,7 +553,9 @@ body.is-touch .touch-only {
 }
 .load-links {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
 }
 .load-links a {
   color: var(--accent-2);
@@ -733,7 +735,8 @@ body.classic-page {
 }
 .c-links {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 6px 16px;
 }
 .c-links a,
 .c-project-head a,
@@ -833,6 +836,16 @@ body.classic-page {
   flex-wrap: wrap;
   gap: 7px;
   margin-top: 12px;
+}
+/* Project group label ("Featured" / "More projects") on the classic page */
+.c-group {
+  margin: 28px 0 0;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
 /* ============================================================

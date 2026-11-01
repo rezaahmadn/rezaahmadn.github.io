@@ -1,33 +1,58 @@
 /**
  * classic.ts — the traditional single-page portfolio ("Just the facts").
  *
- * Rendered from the same `getProjects()` data as the game world, so adding a
- * project to data/projects.ts updates both. Content is a web-safe subset of the
+ * Rendered from the same project data as the game world, so adding a project
+ * to data/projects.ts updates both (featured ones are listed first here). Content is a web-safe subset of the
  * resume: NO phone number, NO address. Links back to the game — the two sites
  * are two doors into the same portfolio.
  */
 
-import { getProjects } from './data/projects';
-import { EMAIL_URL, GITHUB_URL, HEADLINE, LINKEDIN_URL, NAME } from './data/profile';
+import { getClassicProjects, type Project } from './data/projects';
+import {
+  EMAIL_URL,
+  GITHUB_URL,
+  HEADLINE,
+  LINKEDIN_URL,
+  NAME,
+  RESUME_LABEL,
+  RESUME_URL,
+} from './data/profile';
 
 const ABOUT =
-  'Software engineer with a frontend focus and ~4 years of experience building web and mobile applications. At Jagad I work on J-Wallet across a React Native mobile app and a React/TypeScript Telegram Mini App, and ship payment and settlement features into the Node.js/TypeScript backend. I enjoy building reusable UI components and delivering features end to end.';
+  'Software engineer with 4+ years building web and mobile products end to end: React and React Native frontends, Node.js/TypeScript backends, mostly for fintech payments. I shipped a crypto-to-fiat e-wallet at Jagad and now build internal business platforms at ADX Asia. Open to English-speaking roles in Japan and to relocating to Tokyo.';
 
 const SKILLS: Array<[string, string]> = [
-  ['Languages', 'JavaScript, TypeScript, SQL, HTML, CSS'],
+  ['Languages', 'JavaScript, TypeScript, SQL, HTML, CSS, Swift, Rust'],
   ['Frontend', 'React, React Native, Vue.js, Vite, Zustand, styled-components, Tailwind, Storybook'],
-  ['Backend', 'Node.js, Express, Prisma, REST APIs'],
-  ['Databases', 'MySQL, PostgreSQL, Firebase'],
-  ['Other', 'Git, Solana, TON, Telegram Mini Apps & Bot API, Fastlane (iOS/Android CI/CD)'],
+  ['Backend', 'Node.js, Express, Prisma, REST APIs, hexagonal architecture / DDD'],
+  ['Databases', 'PostgreSQL, MySQL, Firebase'],
+  ['Testing & Ops', 'Playwright, Vitest, Jest, Supertest, Sentry, Docker, GitHub Actions'],
+  [
+    'Other',
+    'Git, MCP servers / AI tooling, Solana, TON, Telegram Mini Apps & Bot API, Fastlane (iOS/Android CI/CD)',
+  ],
 ];
 
+// Newest first.
 const EXPERIENCE: Array<{ role: string; where: string; when: string; points: string[] }> = [
+  {
+    role: 'Software Engineer (Contract, Remote)',
+    where: 'ADX Asia',
+    when: 'Aug 2026 – Present',
+    points: [
+      'Build internal business applications end to end, from requirements and specs to production (React, Vite, TypeScript; Node.js/Express, Prisma, PostgreSQL on a hexagonal, domain-driven backend).',
+      'Built multi-step approval workflows, role-based permissions, notifications and an audit trail, plus PDF/Excel reports and dashboards.',
+      'Added AI-assisted features with an evaluation workflow and release checks before rollout.',
+      'Cut CI pipeline time by ~70% (14 min to 4 min); end-to-end and API tests with Playwright, Vitest and Supertest.',
+      'Led architecture planning for the next version of the company platform.',
+    ],
+  },
   {
     role: 'Software Engineer',
     where: 'PT Jagadraya Jaring Terdistribusi (Jagad)',
-    when: 'Dec 2022 – Present',
+    when: 'Dec 2022 – Aug 2026',
     points: [
-      'Work on J-Wallet across two frontend codebases — a React Native mobile app and a React/TypeScript Telegram Mini App — plus the shared Node.js/TypeScript backend.',
+      'Worked on J-Wallet across two frontend codebases — a React Native mobile app and a React/TypeScript Telegram Mini App — plus the shared Node.js/TypeScript backend.',
       'Ported ~90% of the mobile wallet into a TON-based Telegram Mini App, building the Storybook component library from scratch.',
       'Built backend features (Express, Prisma): crypto-to-fiat settlement, payment-link APIs, escrow workers, bank virtual-account top-ups — with Jest/Supertest coverage.',
       'Shipped money-movement and onboarding flows: P2P transfers with QR codes, top-ups, redemptions, payment links, referrals, bill payments, Sumsub KYC, biometric/PIN auth.',
@@ -45,11 +70,17 @@ const EXPERIENCE: Array<{ role: string; where: string; when: string; points: str
   },
 ];
 
+/** "How I work with AI" — provisional copy, swap freely. */
+const AI_WORKFLOW =
+  'I use AI coding agents (mainly Claude Code) every day, with guardrails: specs and plans first, small verified steps, tests re-run independently, and a human review of every change. At ADX Asia I added AI-assisted features with an evaluation workflow and release checks before rollout. I also build AI tooling: godot-mcp-bridge is an MCP server with 174 tools that lets AI assistants drive the Godot editor and running games.';
+
 const EDUCATION: Array<[string, string]> = [
   ['Full-Stack JavaScript Coding Bootcamp — Hacktiv8, Indonesia', '2022'],
   ['MBA, International Business Management — Khon Kaen University, Thailand', '2019 – 2021'],
   ['B.Eng, Telecommunication Engineering — Telkom University, Indonesia', '2014 – 2018'],
 ];
+
+const SPOKEN_LANGUAGES = 'Indonesian (native) · English · Japanese (elementary)';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -78,6 +109,32 @@ function section(title: string): HTMLElement {
   return s;
 }
 
+function projectCard(p: Project): HTMLElement {
+  const card = el('article', 'c-project');
+  const head = el('div', 'c-project-head');
+  head.appendChild(el('h3', undefined, p.title));
+  if (p.url) {
+    head.appendChild(link('Visit →', p.url));
+  } else {
+    head.appendChild(el('span', 'c-classified', 'Classified'));
+  }
+  card.appendChild(head);
+  card.appendChild(el('p', undefined, p.blurb));
+  const chips = el('div', 'chips');
+  for (const t of p.tech) chips.appendChild(el('span', 'chip', t));
+  card.appendChild(chips);
+  return card;
+}
+
+/** A labelled run of project cards inside the Projects section. */
+function projectGroup(label: string, list: readonly Project[]): DocumentFragment {
+  const group = document.createDocumentFragment();
+  if (list.length === 0) return group;
+  group.appendChild(el('h3', 'c-group', label));
+  for (const p of list) group.appendChild(projectCard(p));
+  return group;
+}
+
 const root = document.getElementById('classic');
 if (!root) throw new Error('[classic] missing #classic root');
 
@@ -89,6 +146,7 @@ const heroLinks = el('div', 'c-links');
 heroLinks.appendChild(link('LinkedIn', LINKEDIN_URL));
 heroLinks.appendChild(link('GitHub', GITHUB_URL));
 heroLinks.appendChild(link('Email', EMAIL_URL, false));
+heroLinks.appendChild(link(RESUME_LABEL, RESUME_URL));
 hero.appendChild(heroLinks);
 root.appendChild(hero);
 
@@ -122,27 +180,19 @@ for (const e of EXPERIENCE) {
 }
 root.appendChild(exp);
 
+// --- How I work with AI -----------------------------------------------------
+const ai = section('How I work with AI');
+ai.appendChild(el('p', undefined, AI_WORKFLOW));
+root.appendChild(ai);
+
 // --- Projects (from the shared data) ---------------------------------------
 const projects = section('Projects');
 const gameDoor = el('a', 'c-game-door', '🎮 Or drive a tank through all this instead →');
 (gameDoor as HTMLAnchorElement).href = './';
 projects.appendChild(gameDoor);
-for (const p of getProjects().filter((p) => !p.classicHidden)) {
-  const card = el('article', 'c-project');
-  const head = el('div', 'c-project-head');
-  head.appendChild(el('h3', undefined, p.title));
-  if (p.url) {
-    head.appendChild(link('Visit →', p.url));
-  } else {
-    head.appendChild(el('span', 'c-classified', 'Classified'));
-  }
-  card.appendChild(head);
-  card.appendChild(el('p', undefined, p.blurb));
-  const chips = el('div', 'chips');
-  for (const t of p.tech) chips.appendChild(el('span', 'chip', t));
-  card.appendChild(chips);
-  projects.appendChild(card);
-}
+const { featured, others } = getClassicProjects();
+projects.appendChild(projectGroup('Featured', featured));
+projects.appendChild(projectGroup('More projects', others));
 root.appendChild(projects);
 
 // --- Education --------------------------------------------------------------
@@ -157,6 +207,11 @@ for (const [what, when] of EDUCATION) {
 edu.appendChild(eduList);
 root.appendChild(edu);
 
+// --- Spoken languages -------------------------------------------------------
+const langs = section('Spoken Languages');
+langs.appendChild(el('p', undefined, SPOKEN_LANGUAGES));
+root.appendChild(langs);
+
 // --- Footer -----------------------------------------------------------------
 const foot = el('footer', 'c-foot');
 const footLine = el('p');
@@ -166,6 +221,8 @@ footLine.append(' · ');
 footLine.appendChild(link('LinkedIn', LINKEDIN_URL));
 footLine.append(' · ');
 footLine.appendChild(link('GitHub', GITHUB_URL));
+footLine.append(' · ');
+footLine.appendChild(link(RESUME_LABEL, RESUME_URL));
 foot.appendChild(footLine);
 foot.appendChild(el('p', 'c-fine', '— this page and the tank world are rendered from the same data —'));
 root.appendChild(foot);
