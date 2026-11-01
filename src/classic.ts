@@ -72,7 +72,7 @@ const EXPERIENCE: Array<{ role: string; where: string; when: string; points: str
 
 /** "How I work with AI" — provisional copy, swap freely. */
 const AI_WORKFLOW =
-  'I use AI coding agents (mainly Claude Code) every day, with guardrails: specs and plans first, small verified steps, tests re-run independently, and a human review of every change. At ADX Asia I added AI-assisted features with an evaluation workflow and release checks before rollout. I also build AI tooling: godot-mcp-bridge is an MCP server with 174 tools that lets AI assistants drive the Godot editor and running games.';
+  'I build with AI coding agents (Claude Code, Codex) every day, with guardrails: a written spec and one plan per phase, a fresh agent that follows one plan exactly and stops at the first mismatch, parallel agents in separate git worktrees, builds and tests re-run independently after each phase, and releases gated on my sign-off. At ADX Asia I co-built the evaluation workflow and release gate for an in-app AI assistant, and wrote an AI security-review agent that reproduces each finding with a runnable test. I also build AI tooling: godot-mcp-bridge and aseprite-mcp-bridge are open-source MCP servers with 296 tools between them.';
 
 const EDUCATION: Array<[string, string]> = [
   ['Full-Stack JavaScript Coding Bootcamp — Hacktiv8, Indonesia', '2022'],

@@ -121,7 +121,7 @@ const PROJECTS: Project[] = [
     id: 'commander-hq',
     title: 'Commander HQ — About Reza',
     blurb:
-      'Software engineer with ~4 years across web and mobile. I ship features end to end — React Native and React/TypeScript frontends, Node.js backends. This world is my portfolio; the tank is a bonus.',
+      'Software engineer with 4+ years across web and mobile. I ship features end to end — React Native and React/TypeScript frontends, Node.js backends. This world is my portfolio; the tank is a bonus.',
     tech: ['About me'],
     url: LINKEDIN_URL,
     building: 'command-post',
