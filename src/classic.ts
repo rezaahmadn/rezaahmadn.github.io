@@ -42,7 +42,7 @@ const EXPERIENCE: Array<{ role: string; where: string; when: string; points: str
     points: [
       'Build internal business applications end to end, from requirements and specs to production (React, Vite, TypeScript; Node.js/Express, Prisma, PostgreSQL on a hexagonal, domain-driven backend).',
       'Built multi-step approval workflows, role-based permissions, notifications and an audit trail, plus PDF/Excel reports and dashboards.',
-      'Added AI-assisted features with an evaluation workflow and release checks before rollout.',
+      'Co-built the evaluation workflow and release gate for an in-app AI assistant; wrote an AI security-review agent that reproduces each finding with a runnable test.',
       'Cut CI pipeline time by ~70% (14 min to 4 min); end-to-end and API tests with Playwright, Vitest and Supertest.',
       'Led architecture planning for the next version of the company platform.',
     ],
