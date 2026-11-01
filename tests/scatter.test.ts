@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as THREE from 'three';
 import { generateWorld } from '../src/world/scatter';
-import { getProjects } from '../src/data/projects';
+import { getGameProjects } from '../src/data/projects';
 import type { AssetKey, GameContext, Collider, GroundSample } from '../src/types';
 
 /**
@@ -76,9 +76,10 @@ describe('scatter determinism (PRD §5.3, §10 P5)', () => {
 
   it('places every project as a POI on a flat, unobstructed map', () => {
     const r = generateWorld(makeFakeContext(555));
-    // Every project should place comfortably on flat ground — derived from the
-    // data so adding a project needs no test edit (§7.4).
-    expect(r.poiSpots.length).toBe(getProjects().length);
+    // Every game-visible project should place comfortably on flat ground —
+    // derived from the data so adding a project needs no test edit (§7.4).
+    expect(r.poiSpots.length).toBe(getGameProjects().length);
+    expect(r.poiSpots.some((s) => s.project.gameHidden)).toBe(false);
     // Rocks register colliders; there should be some.
     expect(r.colliders.length).toBeGreaterThan(0);
   });

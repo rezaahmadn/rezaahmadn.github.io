@@ -8,6 +8,8 @@
  *
  * To add a project: append one Project object with at least id/title/blurb/tech/url.
  * `building` is optional — omit it to auto-alternate wrecked-building / low-poly-house.
+ * The map fits at most MAX_GAME_PROJECTS buildings; mark extra, classic-page-only
+ * entries `gameHidden` (tests enforce the limit).
  */
 
 import { LINKEDIN_URL } from './profile';
@@ -37,7 +39,15 @@ export interface Project {
   /** Hide from the classic page's project list (still a POI in the game) —
    *  e.g. the About-me HQ, which duplicates the classic page's About section. */
   classicHidden?: boolean;
+  /** Hide from the game map (still listed on the classic page) — keeps the
+   *  number of buildings within MAX_GAME_PROJECTS. */
+  gameHidden?: boolean;
+  /** Listed first, in a "Featured" group, on the classic page. Needs a `url`. */
+  featured?: boolean;
 }
+
+/** Buildings the 100×100 terrain fits comfortably (§7.4). */
+export const MAX_GAME_PROJECTS = 12;
 
 const PROJECTS: Project[] = [
   {
@@ -48,6 +58,7 @@ const PROJECTS: Project[] = [
     tech: ['React Native', 'TypeScript', 'Solana', 'Zustand', 'Fastlane'],
     url: 'https://play.google.com/store/apps/details?id=to.jagad.wallet',
     building: 'low-poly-bank',
+    featured: true,
     radioLine:
       "That's J-Wallet HQ, soldier. A crypto wallet for Indonesia — live on Google Play. Fire on it for the field report. Over.",
   },
@@ -85,8 +96,19 @@ const PROJECTS: Project[] = [
       'Comms relay station. Built a Telegram bot for Coinfest Asia — kept serving long after the conference ended. Light it up. Over.',
   },
   {
+    id: 'adx-asia-2026',
+    title: 'ADX Asia internal apps (2026)',
+    blurb:
+      'Internal business applications, built end to end from requirements to production: multi-step approval workflows, role-based permissions, an audit trail, PDF/Excel reports and dashboards, plus AI-assisted features.',
+    tech: ['React', 'TypeScript', 'Node.js', 'Prisma', 'PostgreSQL'],
+    // Internal tools — nothing public to link. The popup shows CLASSIFIED.
+    building: 'low-poly-house',
+    radioLine:
+      'Back at ADX, second tour. Internal ops apps — approvals, audit trails, dashboards. Contents classified, target still valid. Over.',
+  },
+  {
     id: 'adx-asia',
-    title: 'ADX Asia Platform',
+    title: 'ADX Asia (2022)',
     blurb:
       'Landing page rework and "Stack", an operations-management app for an out-of-home advertising platform.',
     tech: ['Vue.js', 'SCSS', 'Node.js', 'Firebase'],
@@ -106,6 +128,87 @@ const PROJECTS: Project[] = [
     radioLine:
       "That's my HQ, soldier. The full story on your commander is inside. Knock first — with the cannon. Over.",
     classicHidden: true, // the classic page's About section already covers this
+  },
+  {
+    id: 'godot-mcp-bridge',
+    title: 'godot-mcp-bridge',
+    blurb:
+      'Open-source MCP server + Godot 4 addon: 174 tools that let AI assistants drive the editor and running games.',
+    tech: ['TypeScript', 'GDScript', 'MCP'],
+    url: 'https://github.com/rezaahmadn/godot-mcp-bridge',
+    building: 'relay-station',
+    radioLine:
+      'Another relay ahead. This one patches AI assistants straight into the Godot editor — 174 channels open. Fire for the field report. Over.',
+    featured: true,
+  },
+  {
+    id: 'kikitori',
+    title: 'kikitori',
+    blurb:
+      'Look up Japanese vocabulary while watching anime: Chrome extension + local whisper.cpp companion, 100% on-device.',
+    tech: ['TypeScript', 'Rust', 'whisper.cpp'],
+    url: 'https://rezaahmadn.github.io/kikitori/',
+    building: 'watchtower',
+    radioLine:
+      'Listening post on the ridge. It catches Japanese off the anime feed and decodes it on-device — nothing leaves the tower. Take the shot. Over.',
+    featured: true,
+  },
+  {
+    id: 'trayfold',
+    title: 'TrayFold',
+    blurb:
+      'Windows-style system tray for the macOS menu bar on notched MacBooks. Accessibility-only, no network.',
+    tech: ['Swift'],
+    url: 'https://github.com/rezaahmadn/TrayFold',
+    building: 'concrete-bunker',
+    radioLine:
+      'Sealed bunker, no network lines in or out. Folds the menu-bar clutter away from the notch. Knock with the cannon. Over.',
+    featured: true,
+  },
+  {
+    id: 'dumb-dumb-man',
+    title: 'dumb-dumb-man',
+    blurb: 'Mobile-first two-player online trap board game.',
+    tech: ['Phaser 4', 'React', 'TypeScript'],
+    url: 'https://dumb-dumb-man.netlify.app',
+    building: 'wrecked-building',
+    radioLine:
+      'Careful, soldier — that ruin is booby-trapped. A two-player trap board game, built for phones. Fire from range. Over.',
+  },
+  // --- Classic page only (gameHidden): smaller builds that don't need a building.
+  {
+    id: 'slice',
+    title: 'Slice',
+    blurb: 'A minimal Pomodoro timer that lives in the macOS menu bar.',
+    tech: ['Swift'],
+    url: 'https://github.com/rezaahmadn/Slice',
+    gameHidden: true,
+  },
+  {
+    id: 'pour',
+    title: 'pour',
+    blurb:
+      'A quiet place to write anything: public, anonymous, append-only posts on one shared, hash-chained timeline. Runs on Cloudflare Workers.',
+    tech: ['TypeScript', 'Hono', 'Cloudflare Workers', 'D1'],
+    url: 'https://github.com/rezaahmadn/pour',
+    gameHidden: true,
+  },
+  {
+    id: 'expense-budget-visualizer',
+    title: 'Expense & Budget Visualizer',
+    blurb:
+      'Track daily expenses against a budget limit and see spending by category in a chart. Runs entirely in the browser.',
+    tech: ['JavaScript', 'Chart.js', 'HTML', 'CSS'],
+    url: 'https://rezaahmadn.github.io/expense-budget-visualizer/',
+    gameHidden: true,
+  },
+  {
+    id: 'brickgame',
+    title: 'Brick Game',
+    blurb: 'A classic brick-breaker playable in the browser.',
+    tech: ['JavaScript', 'p5.js'],
+    url: 'https://rezaahmadn.github.io/brickGame/',
+    gameHidden: true,
   },
 ];
 
@@ -175,9 +278,10 @@ export function validateProjects(raw: readonly Project[]): Project[] {
   if (valid.length === 0) {
     console.error('[projects] no valid projects — the world will have no POIs.');
   }
-  if (valid.length > 12) {
+  const onMap = valid.filter((p) => !p.gameHidden).length;
+  if (onMap > MAX_GAME_PROJECTS) {
     console.warn(
-      `[projects] ${valid.length} POIs exceeds the ~12 the 100×100 terrain fits comfortably; consider a larger terrain export.`,
+      `[projects] ${onMap} POIs exceeds the ~${MAX_GAME_PROJECTS} the 100×100 terrain fits comfortably; mark some gameHidden or use a larger terrain export.`,
     );
   }
 
@@ -190,4 +294,21 @@ export function validateProjects(raw: readonly Project[]): Project[] {
  */
 export function getProjects(): Project[] {
   return validateProjects(PROJECTS);
+}
+
+/** Projects that get a building on the game map (everything not gameHidden). */
+export function getGameProjects(): Project[] {
+  return getProjects().filter((p) => !p.gameHidden);
+}
+
+/**
+ * Projects for the classic page (everything not classicHidden), split into the
+ * featured group and the rest. Both keep PROJECTS order.
+ */
+export function getClassicProjects(): { featured: Project[]; others: Project[] } {
+  const listed = getProjects().filter((p) => !p.classicHidden);
+  return {
+    featured: listed.filter((p) => p.featured),
+    others: listed.filter((p) => !p.featured),
+  };
 }

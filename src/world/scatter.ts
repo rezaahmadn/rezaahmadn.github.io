@@ -3,7 +3,8 @@
  *
  * generateWorld(ctx) runs once at load, entirely from ctx.rng, in a fixed order
  * so the same seed always yields the same world:
- *   1. POIs   — one per project in data/projects.ts (rejection-sampled).
+ *   1. POIs   — one per game-visible (not gameHidden) project in data/projects.ts
+ *               (rejection-sampled).
  *   2. Decoration — ambience buildings (the ex-POI house/wreck assets), then
  *      trees / bushes / rocks around (but clear of) the POIs.
  *
@@ -13,7 +14,7 @@
 
 import * as THREE from 'three';
 import type { AssetKey, Collider, GameContext, PoiSpot, ScatterResult } from '../types';
-import { getProjects } from '../data/projects';
+import { MAX_GAME_PROJECTS, getGameProjects } from '../data/projects';
 import {
   DECO_BUSHES,
   DECO_MIN_FROM_POI,
@@ -40,8 +41,6 @@ const ATTEMPTS_PER_ROUND = 200;
 const MAX_RELAX_ROUNDS = 40;
 /** Attempts per decoration instance before it is skipped. */
 const DECO_ATTEMPTS = 150;
-/** Warn threshold: more POIs than the 100×100 terrain comfortably fits (§7.4). */
-const POI_SOFT_MAX = 12;
 
 /** Target heights (units) that decoration clones are normalized to before jitter. */
 const TREE_HEIGHT = 4;
@@ -127,10 +126,10 @@ function seat(
 }
 
 function placePOIs(ctx: GameContext): PoiSpot[] {
-  const projects = getProjects();
-  if (projects.length > POI_SOFT_MAX) {
+  const projects = getGameProjects();
+  if (projects.length > MAX_GAME_PROJECTS) {
     console.warn(
-      `[scatter] ${projects.length} POIs exceeds the ~${POI_SOFT_MAX} the 100×100 terrain fits comfortably; consider a larger terrain export.`,
+      `[scatter] ${projects.length} POIs exceeds the ~${MAX_GAME_PROJECTS} the 100×100 terrain fits comfortably; consider a larger terrain export.`,
     );
   }
 
