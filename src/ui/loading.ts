@@ -13,19 +13,20 @@
  */
 
 import type { LoadingUI } from '../types';
+import { EMAIL_URL, GITHUB_URL, LINKEDIN_URL, NAME, ROLE, STACK } from '../data/profile';
 
 const HEADLINE = 'PLAYER 2';
-const SUBTITLE = 'Reza Ahmad Nurfauzan — Software Engineer';
-const TAGLINE = 'React · React Native · TypeScript · Node.js';
+const SUBTITLE = `${NAME} — ${ROLE}`;
+const TAGLINE = STACK;
 const READY_TEXT = '— press start —';
 const STAGE_TEXT = 'STAGE 1';
 const CURTAIN_CLOSE_MS = 350;
 const STAGE_HOLD_MS = 700;
 const CURTAIN_OPEN_MS = 450;
 const LINKS: Array<{ label: string; href: string; newTab: boolean }> = [
-  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/rezaahmadn/', newTab: true },
-  { label: 'GitHub', href: 'https://github.com/rezaahmadn', newTab: true },
-  { label: 'Email', href: 'mailto:rezaahmadn@gmail.com', newTab: false },
+  { label: 'LinkedIn', href: LINKEDIN_URL, newTab: true },
+  { label: 'GitHub', href: GITHUB_URL, newTab: true },
+  { label: 'Email', href: EMAIL_URL, newTab: false },
 ];
 const EXPLORE_LABEL = '🎮 Press start';
 const CLASSIC_LABEL = '📄 Just the facts';

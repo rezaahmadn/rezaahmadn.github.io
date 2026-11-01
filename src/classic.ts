@@ -8,10 +8,7 @@
  */
 
 import { getProjects } from './data/projects';
-
-const LINKEDIN = 'https://www.linkedin.com/in/rezaahmadn/';
-const GITHUB = 'https://github.com/rezaahmadn';
-const EMAIL = 'rezaahmadn@gmail.com';
+import { EMAIL_URL, GITHUB_URL, HEADLINE, LINKEDIN_URL, NAME } from './data/profile';
 
 const ABOUT =
   'Software engineer with a frontend focus and ~4 years of experience building web and mobile applications. At Jagad I work on J-Wallet across a React Native mobile app and a React/TypeScript Telegram Mini App, and ship payment and settlement features into the Node.js/TypeScript backend. I enjoy building reusable UI components and delivering features end to end.';
@@ -86,12 +83,12 @@ if (!root) throw new Error('[classic] missing #classic root');
 
 // --- Hero -------------------------------------------------------------------
 const hero = el('header', 'c-hero');
-hero.appendChild(el('h1', undefined, 'Reza Ahmad Nurfauzan'));
-hero.appendChild(el('p', 'c-role', 'Software Engineer — React · React Native · TypeScript · Node.js'));
+hero.appendChild(el('h1', undefined, NAME));
+hero.appendChild(el('p', 'c-role', HEADLINE));
 const heroLinks = el('div', 'c-links');
-heroLinks.appendChild(link('LinkedIn', LINKEDIN));
-heroLinks.appendChild(link('GitHub', GITHUB));
-heroLinks.appendChild(link('Email', `mailto:${EMAIL}`, false));
+heroLinks.appendChild(link('LinkedIn', LINKEDIN_URL));
+heroLinks.appendChild(link('GitHub', GITHUB_URL));
+heroLinks.appendChild(link('Email', EMAIL_URL, false));
 hero.appendChild(heroLinks);
 root.appendChild(hero);
 
@@ -164,11 +161,11 @@ root.appendChild(edu);
 const foot = el('footer', 'c-foot');
 const footLine = el('p');
 footLine.append('Open a channel: ');
-footLine.appendChild(link('Email', `mailto:${EMAIL}`, false));
+footLine.appendChild(link('Email', EMAIL_URL, false));
 footLine.append(' · ');
-footLine.appendChild(link('LinkedIn', LINKEDIN));
+footLine.appendChild(link('LinkedIn', LINKEDIN_URL));
 footLine.append(' · ');
-footLine.appendChild(link('GitHub', GITHUB));
+footLine.appendChild(link('GitHub', GITHUB_URL));
 foot.appendChild(footLine);
 foot.appendChild(el('p', 'c-fine', '— this page and the tank world are rendered from the same data —'));
 root.appendChild(foot);

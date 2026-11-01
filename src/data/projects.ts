@@ -2,12 +2,15 @@
  * projects.ts — the single source of truth for POIs (PRD §7.3).
  *
  * IMPORTANT: keep this file free of imports from the rest of the app (pure data)
- * so editing it can never break game code. Everything downstream (POI count,
+ * so editing it can never break game code. The one exception is ./profile,
+ * which is pure data too. Everything downstream (POI count,
  * placement, labels, hit zones, popups) derives from this array.
  *
  * To add a project: append one Project object with at least id/title/blurb/tech/url.
  * `building` is optional — omit it to auto-alternate wrecked-building / low-poly-house.
  */
+
+import { LINKEDIN_URL } from './profile';
 
 /** Buildings a project may use as its POI landmark. */
 export type PoiBuilding =
@@ -35,8 +38,6 @@ export interface Project {
    *  e.g. the About-me HQ, which duplicates the classic page's About section. */
   classicHidden?: boolean;
 }
-
-const LINKEDIN = 'https://www.linkedin.com/in/rezaahmadn/';
 
 const PROJECTS: Project[] = [
   {
@@ -100,7 +101,7 @@ const PROJECTS: Project[] = [
     blurb:
       'Software engineer with ~4 years across web and mobile. I ship features end to end — React Native and React/TypeScript frontends, Node.js backends. This world is my portfolio; the tank is a bonus.',
     tech: ['About me'],
-    url: LINKEDIN,
+    url: LINKEDIN_URL,
     building: 'command-post',
     radioLine:
       "That's my HQ, soldier. The full story on your commander is inside. Knock first — with the cannon. Over.",

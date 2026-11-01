@@ -11,16 +11,15 @@
  */
 
 import type { InputSystem, RadioSystem } from '../types';
+import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL } from '../data/profile';
 
-const HEADER = 'COMMANDER REZA — INCOMING TRANSMISSION';
+const HEADER = `COMMANDER ${FIRST_NAME.toUpperCase()} — INCOMING TRANSMISSION`;
 const TYPE_CPS = 45; // typewriter chars/second
 const HOLD_MS = 5500; // toast lifetime after the text completes
 const FADE_MS = 250;
 
 const FINALE_TEXT =
-  "*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.";
-const EMAIL_URL = 'mailto:rezaahmadn@gmail.com';
-const LINKEDIN_URL = 'https://www.linkedin.com/in/rezaahmadn/';
+  `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander ${FIRST_NAME}, out.`;
 
 function mustGet(id: string): HTMLElement {
   const el = document.getElementById(id);
