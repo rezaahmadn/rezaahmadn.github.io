@@ -1,10 +1,11 @@
 /**
  * poi.ts — §7 points of interest.
  *
- * createPOIs(ctx, spots) instantiates one building per PoiSpot, seats it on the
- * ground, registers a footprint collider, and floats a canvas-text label above
- * it. Labels bob (±0.3, 2 s), always face camera (sprites do), and brighten /
- * scale up when the tank is within 15 units.
+ * createPOIs(ctx, spots) instantiates one building per PoiSpot (a dressed GLB
+ * or a procedural model, see world/buildings), seats it on the ground,
+ * registers its core collider, runs its idle animation, and floats a
+ * canvas-text label above it. Labels bob (±0.3, 2 s), always face camera
+ * (sprites do), and brighten / scale up when the tank is within 15 units.
  */
 
 import * as THREE from 'three';
@@ -17,15 +18,11 @@ import type {
   RadioSystem,
 } from '../types';
 import { POI_RADIUS } from '../config';
+import { createBuilding } from './buildings';
 
 // --- Local tunables (not named by config) ---------------------------------
-/**
- * Buildings normalize so their LARGEST dimension ≈ this — not their height.
- * Normalizing by height alone stretches a low, wide asset (e.g. low-poly-house
- * is 8.7×2.4×8.5) to a giant ~25-unit-wide box with a huge footprint collider.
- * Scaling by the max dimension keeps every building's natural proportions.
- */
-const BUILDING_MAX_DIM = 8;
+/** Ground probes at this fraction of the lot radius pick the seat height. */
+const SEAT_PROBE = 0.55;
 /** Vertical gap between building top and label. */
 const LABEL_GAP = 1.2;
 const LABEL_BOB_AMP = 0.3;
@@ -52,7 +49,7 @@ interface Entry {
   poi: PlacedPOI;
   sprite: THREE.Sprite;
   mesh: THREE.Object3D;
-  baseScale: number; // uniform building scale before pulsing
+  update?: (time: number) => void; // the building's idle animation
   baseX: number;
   baseZ: number;
   baseY: number;
@@ -136,31 +133,26 @@ export function createPOIs(
 
   spots.forEach((spot, index) => {
     // --- Building ---------------------------------------------------------
-    const mesh = ctx.assets.clone(spot.project.building ?? 'wrecked-building');
+    const building = createBuilding(spot.project.building ?? 'wrecked-building', ctx.assets);
+    const mesh = building.object;
+    // Seat on the lowest of the centre + four probes so no side floats on a
+    // slope (pads have skirts below y = 0 to hide the buried edge).
+    const probe = building.radius * SEAT_PROBE;
+    let seatY = spot.position.y;
+    for (const [dx, dz] of [[probe, 0], [-probe, 0], [0, probe], [0, -probe]]) {
+      seatY = Math.min(seatY, ctx.sampleGround(spot.position.x + dx, spot.position.z + dz).height);
+    }
     mesh.rotation.y = spot.yaw;
-    mesh.scale.setScalar(1);
-    mesh.position.set(0, 0, 0);
-    mesh.updateMatrixWorld(true);
-
-    const box0 = new THREE.Box3().setFromObject(mesh);
-    const size0 = box0.getSize(new THREE.Vector3());
-    const natural = Math.max(size0.x, size0.y, size0.z) || 1;
-    const s = BUILDING_MAX_DIM / natural;
-    mesh.scale.setScalar(s);
-    mesh.updateMatrixWorld(true);
-
-    const box = new THREE.Box3().setFromObject(mesh);
-    mesh.position.set(spot.position.x, spot.position.y - box.min.y, spot.position.z);
+    mesh.position.set(spot.position.x, seatY, spot.position.z);
     ctx.scene.add(mesh);
 
-    // Footprint collider (physical size, not the generous hit radius).
-    const footprint = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
-    const collider: Collider = { x: spot.position.x, z: spot.position.z, radius: footprint };
+    // Core collider (the solid building, not the generous hit radius).
+    const collider: Collider = { x: spot.position.x, z: spot.position.z, radius: building.collider };
     ctx.colliders.push(collider);
 
     // --- Hovering label ---------------------------------------------------
     const sprite = makeLabel(spot.project.title);
-    const topY = spot.position.y + (box.max.y - box.min.y);
+    const topY = seatY + building.height;
     const baseY = topY + LABEL_GAP + sprite.scale.y / 2;
     sprite.position.set(spot.position.x, baseY, spot.position.z);
     ctx.scene.add(sprite);
@@ -177,7 +169,7 @@ export function createPOIs(
       poi,
       sprite,
       mesh,
-      baseScale: s,
+      update: building.update,
       baseX: spot.position.x,
       baseZ: spot.position.z,
       baseY,
@@ -221,8 +213,9 @@ export function createPOIs(
       if (e.pulseAge < PULSE_S) {
         e.pulseAge = Math.min(PULSE_S, e.pulseAge + dt);
         const factor = 1 + PULSE_PEAK * Math.sin(Math.PI * (e.pulseAge / PULSE_S));
-        e.mesh.scale.setScalar(e.baseScale * factor);
+        e.mesh.scale.setScalar(factor);
       }
+      e.update?.(time);
 
       const bob = Math.sin(time * LABEL_BOB_OMEGA + e.phase) * LABEL_BOB_AMP;
       const sway = Math.sin(time * 0.6 + e.phase) * LABEL_SWAY_AMP;

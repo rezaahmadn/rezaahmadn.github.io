@@ -27,6 +27,8 @@ export const SHELL_POOL = 6;
 
 // --- POIs ---
 export const POI_RADIUS = 7;
+/** Every site building (dressing included) fits within this xz radius. */
+export const SITE_LOT_RADIUS = 6;
 export const POI_MIN_SPACING = 22;
 export const POI_MIN_FROM_SPAWN = 12;
 export const POI_MAX_FROM_ORIGIN = 40;

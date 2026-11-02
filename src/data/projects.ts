@@ -14,7 +14,12 @@
 
 import { LINKEDIN_URL } from './profile';
 
-/** Buildings a project may use as its POI landmark. */
+/**
+ * Buildings a site may use as its POI landmark. The first two are the generic
+ * ambience models (the auto-assigned fallback for an entry with no `building`);
+ * the next six are Reza's hand-modelled GLBs; the rest are procedural
+ * (src/world/buildings/). Each game-visible project should get its own.
+ */
 export type PoiBuilding =
   | 'wrecked-building'
   | 'low-poly-house'
@@ -23,7 +28,13 @@ export type PoiBuilding =
   | 'concrete-bunker'
   | 'relay-station'
   | 'billboard-tower'
-  | 'command-post';
+  | 'command-post'
+  | 'listening-booth'
+  | 'fold-hangar'
+  | 'arcade-hall'
+  | 'office-hq'
+  | 'clock-tower'
+  | 'water-tower';
 
 export interface Project {
   id: string;
@@ -102,7 +113,7 @@ const PROJECTS: Project[] = [
       'Internal business applications, built end to end from requirements to production: multi-step approval workflows, role-based permissions, an audit trail, PDF/Excel reports and dashboards, plus AI-assisted features.',
     tech: ['React', 'TypeScript', 'Node.js', 'Prisma', 'PostgreSQL'],
     // Internal tools — nothing public to link. The popup shows CLASSIFIED.
-    building: 'low-poly-house',
+    building: 'office-hq',
     radioLine:
       'Back at ADX, second tour. Internal ops apps — approvals, audit trails, dashboards. Contents classified, target still valid. Over.',
   },
@@ -136,9 +147,9 @@ const PROJECTS: Project[] = [
       'Look up Japanese vocabulary while watching anime: Chrome extension + local whisper.cpp companion, 100% on-device.',
     tech: ['TypeScript', 'Rust', 'whisper.cpp'],
     url: 'https://rezaahmadn.github.io/kikitori/',
-    building: 'watchtower',
+    building: 'listening-booth',
     radioLine:
-      'Listening post on the ridge. It catches Japanese off the anime feed and decodes it on-device — nothing leaves the tower. Take the shot. Over.',
+      'Listening booth ahead. It catches Japanese off the anime feed and decodes it on-device — nothing leaves the booth. Take the shot. Over.',
     featured: true,
   },
   {
@@ -148,9 +159,9 @@ const PROJECTS: Project[] = [
       'Windows-style system tray for the macOS menu bar on notched MacBooks. Accessibility-only, no network.',
     tech: ['Swift'],
     url: 'https://github.com/rezaahmadn/TrayFold',
-    building: 'concrete-bunker',
+    building: 'fold-hangar',
     radioLine:
-      'Sealed bunker, no network lines in or out. Folds the menu-bar clutter away from the notch. Knock with the cannon. Over.',
+      'Hangar ahead, doors folding. TrayFold tucks menu-bar clutter away from the notch — no network lines in or out. Knock with the cannon. Over.',
   },
   {
     id: 'dumb-dumb-man',
@@ -158,19 +169,20 @@ const PROJECTS: Project[] = [
     blurb: 'Mobile-first two-player online trap board game.',
     tech: ['Phaser 4', 'React', 'TypeScript'],
     url: 'https://dumb-dumb-man.netlify.app',
-    building: 'wrecked-building',
+    building: 'arcade-hall',
     radioLine:
-      'Careful, soldier — that ruin is booby-trapped. A two-player trap board game, built for phones. Fire from range. Over.',
+      "Arcade hall, soldier — watch the floor, it's booby-trapped. A two-player trap board game, built for phones. Fire from range. Over.",
     featured: true,
   },
-  // --- Classic page only (gameHidden): smaller builds that don't need a building.
   {
     id: 'slice',
     title: 'Slice',
     blurb: 'A minimal Pomodoro timer that lives in the macOS menu bar.',
     tech: ['Swift'],
     url: 'https://github.com/rezaahmadn/Slice',
-    gameHidden: true,
+    building: 'clock-tower',
+    radioLine:
+      'Clock tower, tomato on top. Slice is a Pomodoro timer that lives in the macOS menu bar. Time on target: now. Over.',
   },
   {
     id: 'pour',
@@ -179,8 +191,11 @@ const PROJECTS: Project[] = [
       'A quiet place to write anything: public, anonymous, append-only posts on one shared, hash-chained timeline. Runs on Cloudflare Workers.',
     tech: ['TypeScript', 'Hono', 'Cloudflare Workers', 'D1'],
     url: 'https://github.com/rezaahmadn/pour',
-    gameHidden: true,
+    building: 'water-tower',
+    radioLine:
+      "Water tower ahead. pour runs one anonymous, append-only timeline on Cloudflare Workers — what's poured in stays in. Fire away. Over.",
   },
+  // --- Classic page only (gameHidden): smaller builds that don't need a building.
   {
     id: 'expense-budget-visualizer',
     title: 'Expense & Budget Visualizer',
