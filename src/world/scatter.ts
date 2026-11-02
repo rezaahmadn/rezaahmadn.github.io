@@ -300,6 +300,12 @@ function scatterDecoration(
         const clear = SITE_LOT_RADIUS + DECO_LOT_MARGIN + solid;
         if (spots.some((s) => dist2(x, z, s.position.x, s.position.z) < clear * clear)) continue;
 
+        // Everything casts (the sun's shadow box only covers the view, so this
+        // costs one shadow draw per nearby object) and takes building shadows.
+        obj.traverse((o) => {
+          o.castShadow = true;
+          o.receiveShadow = true;
+        });
         ctx.scene.add(obj);
         decoration.push(obj);
         placed.push({

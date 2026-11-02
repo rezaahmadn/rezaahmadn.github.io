@@ -40,6 +40,7 @@ import { createIntroDialog } from './ui/dialog';
 import { createPopup } from './ui/popup';
 import { createHUD } from './ui/hud';
 import { createMinimap } from './ui/minimap';
+import { createSun } from './world/sun';
 
 // --- Canvas -----------------------------------------------------------------
 const canvas = document.getElementById('app') as HTMLCanvasElement;
@@ -79,20 +80,8 @@ const camera = new THREE.PerspectiveCamera(
 camera.position.set(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z);
 camera.lookAt(0, 0, 0);
 
-// --- Lighting: 1 directional (shadows) + hemisphere -------------------------
-const sun = new THREE.DirectionalLight(0xffe6c4, 2.1);
-sun.position.set(30, 45, 20);
-sun.castShadow = true;
-sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-sun.shadow.camera.near = 1;
-sun.shadow.camera.far = 200;
-sun.shadow.camera.left = -60;
-sun.shadow.camera.right = 60;
-sun.shadow.camera.top = 60;
-sun.shadow.camera.bottom = -60;
-sun.shadow.bias = -0.0005;
-scene.add(sun);
-scene.add(sun.target);
+// --- Lighting: 1 directional (shadows, box follows the view) + hemisphere ---
+const sun = createSun(scene, SHADOW_MAP_SIZE);
 
 const hemi = new THREE.HemisphereLight(0x9fb4d8, 0x3a3324, 0.7);
 scene.add(hemi);
@@ -236,6 +225,10 @@ async function boot(): Promise<void> {
 
   // --- Render loop ----------------------------------------------------------
   const clock = new THREE.Clock();
+  // Ground-plane direction the camera looks along (from its +x/+z offset).
+  const _viewDir = new THREE.Vector3(-CAMERA_OFFSET.x, 0, -CAMERA_OFFSET.z).normalize();
+  const _shadowCenter = new THREE.Vector3();
+  const SHADOW_FAR_BIAS = 3;
   let fireTimer = FIRE_COOLDOWN; // ready to fire on the very first press
   let firstShotFired = false;
 
@@ -263,6 +256,10 @@ async function boot(): Promise<void> {
     // freezes on pause while water/FX/projectiles keep animating.
     tank.update(dt);
     cameraRig.update(dt, tank.position);
+    // Shadow box on what the camera looks at (nudged toward the far side, which
+    // shows more ground than the near side at this camera tilt).
+    _shadowCenter.copy(tank.position).addScaledVector(_viewDir, SHADOW_FAR_BIAS);
+    sun.update(_shadowCenter);
     water.update(dt);
     projectiles.update(dt);
     poi.update(dt, tank.position);
