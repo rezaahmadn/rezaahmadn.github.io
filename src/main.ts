@@ -215,8 +215,8 @@ async function boot(): Promise<void> {
   }
 
   const projectiles = createProjectiles(ctx, fx, poi, water, (p) => {
-    popup.open(p.project);
-    markVisited(p.project.id);
+    popup.open(p.site);
+    markVisited(p.site.id);
   });
 
   // 7) Intro speech bubble, anchored just above the tank each frame.

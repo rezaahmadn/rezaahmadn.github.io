@@ -1,17 +1,20 @@
 /**
- * ui/popup.ts — project popup card (PRD §7.2, §8.4).
+ * ui/popup.ts — site popup card (PRD §7.2, §8.4).
  *
- * open(project) fills title / blurb / tech chips / [Visit project →] (a real
- * <a target="_blank" rel="noopener"> to project.url) / [Keep exploring].
+ * open(site) fills title / blurb / chips / [Deploy to project →] (a real
+ * <a target="_blank" rel="noopener"> to site.url) / [Keep exploring].
+ * Projects read as a FIELD REPORT (no url → CLASSIFIED); landmarks as INTEL,
+ * with their own chip heading and link label (and no CLASSIFIED stamp).
  * Footer: "— transmission ends —". Sets input.paused=true while open;
  * Esc or click-outside closes (input.paused=false). Enter animation (scale
  * .95→1 + fade, 150ms) is driven by the .open class in style.css.
  */
 
 import type { InputSystem, Popup } from '../types';
-import type { Project } from '../data/projects';
+import type { Site } from '../data/sites';
 
 const KICKER_TEXT = 'FIELD REPORT';
+const LANDMARK_KICKER_TEXT = 'INTEL';
 const FOOTER_TEXT = '— transmission ends —';
 const VISIT_LABEL = 'Deploy to project →';
 const CLOSE_LABEL = 'Keep exploring';
@@ -46,11 +49,11 @@ export function createPopup(input: InputSystem): Popup {
       <div class="footer"></div>
     </div>
   `;
-  (container.querySelector('.kicker') as HTMLElement).textContent = KICKER_TEXT;
   (container.querySelector('.sec-label.sitrep') as HTMLElement).textContent = SITREP_LABEL;
-  (container.querySelector('.sec-label.armament') as HTMLElement).textContent = ARMAMENT_LABEL;
 
   const backdrop = container.querySelector('.backdrop') as HTMLElement;
+  const kickerEl = container.querySelector('.kicker') as HTMLElement;
+  const chipsLabelEl = container.querySelector('.sec-label.armament') as HTMLElement;
   const card = container.querySelector('.popup-card') as HTMLElement;
   const titleEl = container.querySelector('h2') as HTMLElement;
   const blurbEl = container.querySelector('.blurb') as HTMLElement;
@@ -60,7 +63,6 @@ export function createPopup(input: InputSystem): Popup {
   const closeEl = container.querySelector('.btn.ghost') as HTMLButtonElement;
   const footerEl = container.querySelector('.footer') as HTMLElement;
 
-  visitEl.textContent = VISIT_LABEL;
   closeEl.textContent = CLOSE_LABEL;
   footerEl.textContent = FOOTER_TEXT;
 
@@ -68,21 +70,32 @@ export function createPopup(input: InputSystem): Popup {
 
   const api: Popup = { isOpen: false, open, close };
 
-  function open(project: Project): void {
-    titleEl.textContent = project.title;
-    blurbEl.textContent = project.blurb;
-    // No url → the site is CLASSIFIED (internal work with nothing public).
-    if (project.url) {
-      visitEl.href = project.url;
-      visitEl.style.display = '';
-      classifiedEl.style.display = 'none';
-    } else {
-      visitEl.style.display = 'none';
-      classifiedEl.style.display = '';
+  function open(site: Site): void {
+    const isProject = site.kind === 'project';
+    kickerEl.textContent = isProject ? KICKER_TEXT : LANDMARK_KICKER_TEXT;
+    titleEl.textContent = site.title;
+    blurbEl.textContent = site.blurb;
+
+    // No url → a project is CLASSIFIED (internal work with nothing public);
+    // a landmark simply has no link.
+    visitEl.style.display = site.url ? '' : 'none';
+    classifiedEl.style.display = !site.url && isProject ? '' : 'none';
+    if (site.url) {
+      visitEl.href = site.url;
+      visitEl.textContent = site.ctaLabel ?? VISIT_LABEL;
+      // mailto: opens the mail app; only web links get a new tab.
+      if (site.url.startsWith('mailto:')) {
+        visitEl.removeAttribute('target');
+      } else {
+        visitEl.target = '_blank';
+      }
     }
 
+    chipsLabelEl.textContent = site.chipsLabel ?? ARMAMENT_LABEL;
+    chipsLabelEl.style.display = site.tech.length > 0 ? '' : 'none';
+    chipsEl.style.display = site.tech.length > 0 ? '' : 'none';
     chipsEl.replaceChildren();
-    for (const t of project.tech) {
+    for (const t of site.tech) {
       const chip = document.createElement('span');
       chip.className = 'chip';
       chip.textContent = t;

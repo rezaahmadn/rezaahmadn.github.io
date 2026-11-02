@@ -20,6 +20,7 @@ import { buildFoldHangar } from './hangar';
 import { buildArcadeHall } from './arcade';
 import { buildOfficeHQ } from './office';
 import { buildClockTower, buildWaterTower } from './towers';
+import { buildAIWorkshop, buildJapanSignpost, buildPostOffice } from './landmarks';
 
 export type { Building } from './types';
 
@@ -39,6 +40,9 @@ const PROCEDURAL: Record<Exclude<PoiBuilding, GlbBuilding>, Builder> = {
   'office-hq': buildOfficeHQ,
   'clock-tower': buildClockTower,
   'water-tower': buildWaterTower,
+  'ai-workshop': buildAIWorkshop,
+  'post-office': buildPostOffice,
+  'japan-signpost': buildJapanSignpost,
 };
 
 function isProcedural(kind: PoiBuilding): kind is Exclude<PoiBuilding, GlbBuilding> {

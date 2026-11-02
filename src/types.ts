@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import type { Project } from './data/projects';
+import type { Site } from './data/sites';
 
 // ---------------------------------------------------------------------------
 // Core value shapes
@@ -30,9 +30,9 @@ export interface DriveInput {
   steer: number;
 }
 
-/** A project that has been placed into the world as a building POI. */
+/** A site (project or landmark) placed into the world as a building POI. */
 export interface PlacedPOI {
-  project: Project;
+  site: Site;
   position: THREE.Vector3;
   radius: number;
   /** World Y of the building's top — used to gate mid-air hit tests (§5.5). */
@@ -42,7 +42,7 @@ export interface PlacedPOI {
 
 /** A chosen POI location before the building mesh is instantiated. */
 export interface PoiSpot {
-  project: Project;
+  site: Site;
   position: THREE.Vector3;
   yaw: number;
 }
@@ -182,7 +182,7 @@ export interface IntroDialog {
 }
 
 export interface Popup {
-  open(project: Project): void;
+  open(site: Site): void;
   close(): void;
   isOpen: boolean;
 }
@@ -216,4 +216,4 @@ export interface RadioSystem {
   finale(): void;
 }
 
-export type { Project };
+export type { Site };

@@ -133,7 +133,7 @@ export function createPOIs(
 
   spots.forEach((spot, index) => {
     // --- Building ---------------------------------------------------------
-    const building = createBuilding(spot.project.building ?? 'wrecked-building', ctx.assets);
+    const building = createBuilding(spot.site.building, ctx.assets);
     const mesh = building.object;
     // Seat on the lowest of the centre + four probes so no side floats on a
     // slope (pads have skirts below y = 0 to hide the buried edge).
@@ -151,14 +151,14 @@ export function createPOIs(
     ctx.colliders.push(collider);
 
     // --- Hovering label ---------------------------------------------------
-    const sprite = makeLabel(spot.project.title);
+    const sprite = makeLabel(spot.site.title);
     const topY = seatY + building.height;
     const baseY = topY + LABEL_GAP + sprite.scale.y / 2;
     sprite.position.set(spot.position.x, baseY, spot.position.z);
     ctx.scene.add(sprite);
 
     const poi: PlacedPOI = {
-      project: spot.project,
+      site: spot.site,
       position: spot.position.clone(),
       radius: POI_RADIUS,
       top: topY,
@@ -229,15 +229,15 @@ export function createPOIs(
 
       // Commander Reza's proximity quip (§ radio): first time near, when the
       // intro dialog is done and no popup is open.
-      const line = e.poi.project.radioLine;
+      const line = e.poi.site.radioLine;
       if (
         radio &&
         line &&
         dist < LABEL_NEAR_DIST &&
-        !announced.has(e.poi.project.id) &&
+        !announced.has(e.poi.site.id) &&
         (canTalk?.() ?? true)
       ) {
-        announced.add(e.poi.project.id);
+        announced.add(e.poi.site.id);
         radio.say(line);
       }
 

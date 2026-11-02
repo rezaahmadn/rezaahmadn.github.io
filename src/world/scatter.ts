@@ -3,7 +3,7 @@
  *
  * generateWorld(ctx) runs once at load, entirely from ctx.rng, in a fixed order
  * so the same seed always yields the same world:
- *   1. Sites  — one per game-visible (not gameHidden) project in data/projects.ts,
+ *   1. Sites  — one per game-visible project plus each landmark (data/sites.ts),
  *               by best-candidate sampling: of several valid spots, take the one
  *               farthest from the sites already placed. That spreads any number
  *               of sites evenly, and lots never overlap: centres stay at least
@@ -17,7 +17,7 @@
 
 import * as THREE from 'three';
 import type { AssetKey, Collider, GameContext, PoiSpot, ScatterResult } from '../types';
-import { MAX_GAME_PROJECTS, getGameProjects } from '../data/projects';
+import { MAX_GAME_SITES, getGameSites } from '../data/sites';
 import {
   DECO_BUSHES,
   DECO_LOT_MARGIN,
@@ -158,10 +158,10 @@ function siteGroundOk(ctx: GameContext, x: number, z: number, slopeMax: number):
 }
 
 function placeSites(ctx: GameContext): PoiSpot[] {
-  const sites = getGameProjects();
-  if (sites.length > MAX_GAME_PROJECTS) {
+  const sites = getGameSites();
+  if (sites.length > MAX_GAME_SITES) {
     console.warn(
-      `[scatter] ${sites.length} sites exceeds the ${MAX_GAME_PROJECTS} the 100×100 terrain fits readably; consider a larger terrain export.`,
+      `[scatter] ${sites.length} sites exceeds the ${MAX_GAME_SITES} the 100×100 terrain fits readably; consider a larger terrain export.`,
     );
   }
 
@@ -198,7 +198,7 @@ function placeSites(ctx: GameContext): PoiSpot[] {
       continue;
     }
     const yaw = SITE_FACING + (ctx.rng() * 2 - 1) * SITE_FACING_JITTER;
-    spots.push({ project: site, position: new THREE.Vector3(best.x, best.h, best.z), yaw });
+    spots.push({ site, position: new THREE.Vector3(best.x, best.h, best.z), yaw });
   }
 
   return spots;

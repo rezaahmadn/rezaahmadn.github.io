@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { generateWorld, SITE_MIN_SPACING } from '../src/world/scatter';
-import { getGameProjects } from '../src/data/projects';
+import { getGameSites } from '../src/data/sites';
 import { POI_MAX_FROM_ORIGIN, SITE_LOT_RADIUS, WATER_LEVEL } from '../src/config';
 import type { GameContext, ScatterResult } from '../src/types';
 import { flatContext, terrainContextFactory } from './helpers/fakeContext';
 
 /** Every site placed, lots apart, and decoration kept out of every lot. */
 function expectReadableLayout(r: ScatterResult, ctx: GameContext): void {
-  const expected = getGameProjects().map((p) => p.id);
-  expect(r.poiSpots.map((s) => s.project.id)).toEqual(expected);
+  const expected = getGameSites().map((s) => s.id);
+  expect(r.poiSpots.map((s) => s.site.id)).toEqual(expected);
 
   const spots = r.poiSpots;
   for (let i = 0; i < spots.length; i++) {
@@ -19,7 +19,7 @@ function expectReadableLayout(r: ScatterResult, ctx: GameContext): void {
     expect(ctx.sampleGround(a.x, a.z).height).toBeGreaterThan(WATER_LEVEL);
     for (let j = i + 1; j < spots.length; j++) {
       const d = Math.hypot(a.x - spots[j].position.x, a.z - spots[j].position.z);
-      expect(d, `${spots[i].project.id} ↔ ${spots[j].project.id}`).toBeGreaterThanOrEqual(SITE_MIN_SPACING);
+      expect(d, `${spots[i].site.id} ↔ ${spots[j].site.id}`).toBeGreaterThanOrEqual(SITE_MIN_SPACING);
     }
   }
   expect(SITE_MIN_SPACING).toBeGreaterThan(2 * SITE_LOT_RADIUS);
@@ -28,7 +28,7 @@ function expectReadableLayout(r: ScatterResult, ctx: GameContext): void {
   for (const c of r.colliders) {
     for (const s of spots) {
       const d = Math.hypot(c.x - s.position.x, c.z - s.position.z);
-      expect(d, `deco at (${c.x.toFixed(1)}, ${c.z.toFixed(1)}) vs ${s.project.id}`).toBeGreaterThanOrEqual(
+      expect(d, `deco at (${c.x.toFixed(1)}, ${c.z.toFixed(1)}) vs ${s.site.id}`).toBeGreaterThanOrEqual(
         SITE_LOT_RADIUS + c.radius,
       );
     }

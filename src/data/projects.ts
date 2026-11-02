@@ -34,7 +34,10 @@ export type PoiBuilding =
   | 'arcade-hall'
   | 'office-hq'
   | 'clock-tower'
-  | 'water-tower';
+  | 'water-tower'
+  | 'ai-workshop'
+  | 'post-office'
+  | 'japan-signpost';
 
 export interface Project {
   id: string;

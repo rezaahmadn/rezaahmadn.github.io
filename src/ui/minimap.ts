@@ -6,9 +6,9 @@
  *   - a STATIC whole-world terrain/water texture, sampled once from
  *     ctx.sampleGround over the full terrain mesh, then blitted each frame under
  *     a translate(to tank) + rotate(to heading) transform;
- *   - every POI as a dot — amber while unvisited, dim teal once its field report
- *     has been opened — with POIs beyond the view radius pinned to the rim as a
- *     chevron pointing the way there;
+ *   - every POI as a marker — amber dots for projects, sky-blue diamonds for
+ *     landmarks, dim teal once visited — with POIs beyond the view radius
+ *     pinned to the rim as a chevron pointing the way there;
  *   - a rotating "N" tick around the rim so true north is always readable.
  *
  * Area past the mapped terrain is filled with an open-ground tone (not a dark
@@ -41,7 +41,8 @@ const COL_WATER_SHALLOW = [44, 82, 100] as const;
 const COL_WATER_DEEP = [24, 50, 66] as const;
 const COL_LAND_LO = [52, 60, 42] as const; // dark olive (low ground)
 const COL_LAND_HI = [96, 108, 74] as const; // lit olive (high ground)
-const COL_POI = '#e8a23d'; // amber — unvisited
+const COL_POI = '#e8a23d'; // amber — unvisited project
+const COL_LANDMARK = '#8fd0ff'; // sky blue — unvisited landmark
 const COL_POI_DONE = 'rgba(111, 211, 198, 0.75)'; // dim teal — visited
 const COL_TANK = '#f4f6ff';
 
@@ -152,6 +153,21 @@ export function createMinimap(
     visited.add(id);
   }
 
+  /** Path a POI marker: a dot for projects, a diamond for landmarks. */
+  function marker(x: number, y: number, diamond: boolean, r: number): void {
+    g!.beginPath();
+    if (diamond) {
+      const d = r * 1.25;
+      g!.moveTo(x, y - d);
+      g!.lineTo(x + d, y);
+      g!.lineTo(x, y + d);
+      g!.lineTo(x - d, y);
+      g!.closePath();
+    } else {
+      g!.arc(x, y, r, 0, Math.PI * 2);
+    }
+  }
+
   /** Small filled triangle at (x,y) pointing along `angle` (rim indicator). */
   function chevron(x: number, y: number, angle: number, fill: string): void {
     g!.save();
@@ -206,30 +222,29 @@ export function createMinimap(
       const dz = (p.position.z - tankPos.z) * scaleWorld;
       const ox = dx * cos - dz * sin; // rotate offset into disc space
       const oy = dx * sin + dz * cos;
-      const done = visited.has(p.project.id);
+      const done = visited.has(p.site.id);
+      const landmark = p.site.kind === 'landmark';
+      const live = landmark ? COL_LANDMARK : COL_POI;
       const dist = Math.hypot(ox, oy);
 
       if (dist > inMax) {
         const a = Math.atan2(oy, ox);
-        chevron(center + Math.cos(a) * rimAt, center + Math.sin(a) * rimAt, a, done ? COL_POI_DONE : COL_POI);
+        chevron(center + Math.cos(a) * rimAt, center + Math.sin(a) * rimAt, a, done ? COL_POI_DONE : live);
         continue;
       }
 
       const px = center + ox;
       const py = center + oy;
       if (done) {
-        g!.beginPath();
-        g!.arc(px, py, 2.6, 0, Math.PI * 2);
+        marker(px, py, landmark, 2.6);
         g!.fillStyle = COL_POI_DONE;
         g!.fill();
       } else {
-        g!.beginPath();
-        g!.arc(px, py, 5.5, 0, Math.PI * 2);
-        g!.fillStyle = 'rgba(232, 162, 61, 0.18)'; // amber glow halo
+        marker(px, py, landmark, 5.5);
+        g!.fillStyle = landmark ? 'rgba(143, 208, 255, 0.2)' : 'rgba(232, 162, 61, 0.18)'; // glow halo
         g!.fill();
-        g!.beginPath();
-        g!.arc(px, py, 3.2, 0, Math.PI * 2);
-        g!.fillStyle = COL_POI;
+        marker(px, py, landmark, 3.2);
+        g!.fillStyle = live;
         g!.fill();
         g!.lineWidth = 1;
         g!.strokeStyle = 'rgba(255, 255, 255, 0.7)';
