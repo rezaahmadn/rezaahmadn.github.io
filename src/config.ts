@@ -26,10 +26,12 @@ export const SHELL_LIFETIME = 4;
 export const SHELL_POOL = 6;
 
 // --- POIs ---
+/** Shell hit radius around a site's centre. */
 export const POI_RADIUS = 7;
 /** Every site building (dressing included) fits within this xz radius. */
 export const SITE_LOT_RADIUS = 6;
-export const POI_MIN_SPACING = 22;
+/** Clear ground kept between neighbouring site lots. */
+export const SITE_LOT_GAP = 2;
 export const POI_MIN_FROM_SPAWN = 12;
 export const POI_MAX_FROM_ORIGIN = 40;
 
@@ -38,7 +40,8 @@ export const DECO_TREES = 45;
 export const DECO_BUSHES = 30;
 export const DECO_ROCKS = 18;
 export const DECO_MIN_FROM_SPAWN = 8;
-export const DECO_MIN_FROM_POI = 5;
+/** Decoration stays this far outside a site's lot (SITE_LOT_RADIUS). */
+export const DECO_LOT_MARGIN = 1;
 export const DECO_MIN_SPACING = 2.5;
 
 // --- Camera ---

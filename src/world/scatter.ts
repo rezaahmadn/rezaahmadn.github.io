@@ -3,10 +3,13 @@
  *
  * generateWorld(ctx) runs once at load, entirely from ctx.rng, in a fixed order
  * so the same seed always yields the same world:
- *   1. POIs   — one per game-visible (not gameHidden) project in data/projects.ts
- *               (rejection-sampled).
+ *   1. Sites  — one per game-visible (not gameHidden) project in data/projects.ts,
+ *               by best-candidate sampling: of several valid spots, take the one
+ *               farthest from the sites already placed. That spreads any number
+ *               of sites evenly, and lots never overlap: centres stay at least
+ *               2·SITE_LOT_RADIUS + SITE_LOT_GAP apart (never relaxed).
  *   2. Decoration — ambience buildings (the ex-POI house/wreck assets), then
- *      trees / bushes / rocks around (but clear of) the POIs.
+ *      trees / bushes / rocks around, and outside, every site's lot.
  *
  * Buildings and rocks register footprint colliders; trees a small trunk-sized
  * radius (stopped near the trunk, not the canopy); bushes are drive-through.
@@ -17,14 +20,16 @@ import type { AssetKey, Collider, GameContext, PoiSpot, ScatterResult } from '..
 import { MAX_GAME_PROJECTS, getGameProjects } from '../data/projects';
 import {
   DECO_BUSHES,
-  DECO_MIN_FROM_POI,
+  DECO_LOT_MARGIN,
   DECO_MIN_FROM_SPAWN,
   DECO_MIN_SPACING,
   DECO_ROCKS,
   DECO_TREES,
   POI_MAX_FROM_ORIGIN,
   POI_MIN_FROM_SPAWN,
-  POI_MIN_SPACING,
+  POI_RADIUS,
+  SITE_LOT_GAP,
+  SITE_LOT_RADIUS,
   WORLD_BOUND,
 } from '../config';
 
@@ -35,10 +40,22 @@ const GROUND_MIN_HEIGHT = -0.9;
 const SLOPE_PROBE = 1.5;
 /** Max height spread across the 4 corners for a POI (≈ 15° over 2·SLOPE_PROBE). */
 const POI_SLOPE_MAX_SPREAD = 0.8;
-/** Attempts per candidate before a constraint round is relaxed. */
-const ATTEMPTS_PER_ROUND = 200;
-/** Safety cap on relaxation rounds (guarantees termination). */
-const MAX_RELAX_ROUNDS = 40;
+/**
+ * Hard minimum between site centres: lots never overlap, and neither do the
+ * shell hit zones (POI_RADIUS) of two neighbours.
+ */
+export const SITE_MIN_SPACING = Math.max(2 * SITE_LOT_RADIUS + SITE_LOT_GAP, 2 * POI_RADIUS);
+/** Valid candidate spots compared per site (best-candidate sampling). */
+const SITE_CANDIDATES = 30;
+/** Random draws per site per round, valid or not (guarantees termination). */
+const SITE_ATTEMPTS = 3000;
+/** Rounds per site; each loosens only the slope limit (×1.4), never spacing. */
+const SITE_ROUNDS = 4;
+/** The lot's edge, probed at this fraction of its radius, must be dry land too. */
+const LOT_EDGE_PROBE = 0.75;
+/** Sites turn their front (+Z) toward the fixed camera (from +x/+z), ± jitter. */
+const SITE_FACING = Math.PI / 4;
+const SITE_FACING_JITTER = 0.4;
 /** Attempts per decoration instance before it is skipped. */
 const DECO_ATTEMPTS = 150;
 
@@ -50,6 +67,8 @@ const ROCK_HEIGHT = 1.4;
  *  low-poly-house is wide and flat, so height-normalizing would inflate it. */
 const HOUSE_MAX_DIM = 7;
 const WRECK_MAX_DIM = 6.5;
+/** A box normalised to max dimension D reaches at most ≈ D·√2/2 from its centre. */
+const HALF_DIAGONAL = Math.SQRT1_2;
 const DECO_HOUSES = 4;
 const DECO_WRECKS = 3;
 /** Buildings need breathing room from every other placed item. */
@@ -125,63 +144,61 @@ function seat(
   return Math.max(sx, sz) / 2;
 }
 
-function placePOIs(ctx: GameContext): PoiSpot[] {
-  const projects = getGameProjects();
-  if (projects.length > MAX_GAME_PROJECTS) {
+/** True if (x, z) is dry and flat enough for a site, lot edge included. */
+function siteGroundOk(ctx: GameContext, x: number, z: number, slopeMax: number): number | null {
+  // Capture the height now: sampleGround returns a reused scratch.
+  const groundHeight = ctx.sampleGround(x, z).height;
+  if (groundHeight <= GROUND_MIN_HEIGHT) return null;
+  const r = SITE_LOT_RADIUS * LOT_EDGE_PROBE;
+  for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
+    if (ctx.sampleGround(x + dx, z + dz).height <= GROUND_MIN_HEIGHT) return null;
+  }
+  if (slopeSpread(ctx, x, z) > slopeMax) return null;
+  return groundHeight;
+}
+
+function placeSites(ctx: GameContext): PoiSpot[] {
+  const sites = getGameProjects();
+  if (sites.length > MAX_GAME_PROJECTS) {
     console.warn(
-      `[scatter] ${projects.length} POIs exceeds the ~${MAX_GAME_PROJECTS} the 100×100 terrain fits comfortably; consider a larger terrain export.`,
+      `[scatter] ${sites.length} sites exceeds the ${MAX_GAME_PROJECTS} the 100×100 terrain fits readably; consider a larger terrain export.`,
     );
   }
 
   const spots: PoiSpot[] = [];
-  let spacing = POI_MIN_SPACING;
-  let slopeMax = POI_SLOPE_MAX_SPREAD;
+  const minSpacing2 = SITE_MIN_SPACING * SITE_MIN_SPACING;
+  const spawn2 = POI_MIN_FROM_SPAWN * POI_MIN_FROM_SPAWN;
 
-  for (const project of projects) {
-    let placed = false;
+  for (const site of sites) {
+    let best: { x: number; z: number; h: number; score: number } | null = null;
+    let slopeMax = POI_SLOPE_MAX_SPREAD;
 
-    for (let round = 0; round < MAX_RELAX_ROUNDS && !placed; round++) {
-      for (let attempt = 0; attempt < ATTEMPTS_PER_ROUND; attempt++) {
+    for (let round = 0; round < SITE_ROUNDS && !best; round++, slopeMax *= 1.4) {
+      let valid = 0;
+      for (let attempt = 0; attempt < SITE_ATTEMPTS && valid < SITE_CANDIDATES; attempt++) {
         const x = (ctx.rng() * 2 - 1) * POI_MAX_FROM_ORIGIN;
         const z = (ctx.rng() * 2 - 1) * POI_MAX_FROM_ORIGIN;
+        if (dist2(x, z, 0, 0) < spawn2) continue;
 
-        // ≥ POI_MIN_FROM_SPAWN from origin.
-        if (dist2(x, z, 0, 0) < POI_MIN_FROM_SPAWN * POI_MIN_FROM_SPAWN) continue;
+        // Distance to the nearest placed site: the candidate's score.
+        let nearest2 = Infinity;
+        for (const s of spots) nearest2 = Math.min(nearest2, dist2(x, z, s.position.x, s.position.z));
+        if (nearest2 < minSpacing2) continue;
 
-        // Not in lake / on beach. Capture the height now: sampleGround returns a
-        // reused scratch, and slopeSpread() below overwrites it with corner samples.
-        const groundHeight = ctx.sampleGround(x, z).height;
-        if (groundHeight <= GROUND_MIN_HEIGHT) continue;
+        const h = siteGroundOk(ctx, x, z, slopeMax);
+        if (h === null) continue;
 
-        // Not too steep.
-        if (slopeSpread(ctx, x, z) > slopeMax) continue;
-
-        // ≥ spacing from every other POI.
-        let ok = true;
-        for (const s of spots) {
-          if (dist2(x, z, s.position.x, s.position.z) < spacing * spacing) {
-            ok = false;
-            break;
-          }
-        }
-        if (!ok) continue;
-
-        const yaw = ctx.rng() * Math.PI * 2;
-        spots.push({ project, position: new THREE.Vector3(x, groundHeight, z), yaw });
-        placed = true;
-        break;
-      }
-
-      if (!placed) {
-        // Relax distances by 20% (and loosen slope) and retry — guarantees termination.
-        spacing *= 0.8;
-        slopeMax *= 1.25;
+        valid++;
+        if (!best || nearest2 > best.score) best = { x, z, h, score: nearest2 };
       }
     }
 
-    if (!placed) {
-      console.warn(`[scatter] could not place POI "${project.id}" after relaxation; skipping.`);
+    if (!best) {
+      console.warn(`[scatter] could not place site "${site.id}" without crowding; skipping.`);
+      continue;
     }
+    const yaw = SITE_FACING + (ctx.rng() * 2 - 1) * SITE_FACING_JITTER;
+    spots.push({ project: site, position: new THREE.Vector3(best.x, best.h, best.z), yaw });
   }
 
   return spots;
@@ -234,10 +251,14 @@ function scatterDecoration(
   ];
 
   const spawnMin2 = DECO_MIN_FROM_SPAWN * DECO_MIN_FROM_SPAWN;
-  const poiMin2 = DECO_MIN_FROM_POI * DECO_MIN_FROM_POI;
 
   for (const kind of kinds) {
     const kindGap = kind.spacing ?? DECO_MIN_SPACING;
+    // Stay outside every site's lot; ambience buildings also keep their own
+    // half-diagonal clear of it, so walls never cut into a lot.
+    const ownRadius = kind.byMaxDim ? kind.size * HALF_DIAGONAL * (1 + SCALE_JITTER) : 0;
+    const lotMin = SITE_LOT_RADIUS + DECO_LOT_MARGIN + ownRadius;
+    const lotMin2 = lotMin * lotMin;
     for (let i = 0; i < kind.count; i++) {
       for (let attempt = 0; attempt < DECO_ATTEMPTS; attempt++) {
         const x = (ctx.rng() * 2 - 1) * WORLD_BOUND;
@@ -248,10 +269,10 @@ function scatterDecoration(
         const ground = ctx.sampleGround(x, z);
         if (ground.height <= GROUND_MIN_HEIGHT) continue;
 
-        // Keep sightlines to POIs clear.
+        // Keep every site's lot (and sightlines to it) clear.
         let ok = true;
         for (const s of spots) {
-          if (dist2(x, z, s.position.x, s.position.z) < poiMin2) {
+          if (dist2(x, z, s.position.x, s.position.z) < lotMin2) {
             ok = false;
             break;
           }
@@ -272,6 +293,12 @@ function scatterDecoration(
         const jitter = 1 + (ctx.rng() * 2 - 1) * SCALE_JITTER;
         const obj = ctx.assets.clone(kind.pick());
         const radius = seat(obj, x, z, ground.height, yaw, kind.size, jitter, kind.byMaxDim);
+
+        // Now that its real size is known, make sure its solid part (and a
+        // building's walls) stays out of every lot; otherwise try elsewhere.
+        const solid = kind.collider === 'footprint' ? radius : kind.collider === 'trunk' ? TREE_TRUNK_RADIUS : 0;
+        const clear = SITE_LOT_RADIUS + DECO_LOT_MARGIN + solid;
+        if (spots.some((s) => dist2(x, z, s.position.x, s.position.z) < clear * clear)) continue;
 
         ctx.scene.add(obj);
         decoration.push(obj);
@@ -303,7 +330,7 @@ function scatterDecoration(
 }
 
 export function generateWorld(ctx: GameContext): ScatterResult {
-  const poiSpots = placePOIs(ctx);
+  const poiSpots = placeSites(ctx);
   const { decoration, colliders } = scatterDecoration(ctx, poiSpots);
   return { colliders, poiSpots, decoration };
 }
