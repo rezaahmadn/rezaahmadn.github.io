@@ -1,16 +1,24 @@
 /**
  * assets.ts — GLTFLoader + LoadingManager wrapper (PRD §5, §9).
- * Loads all 8 GLBs from /assets/, exposes them by AssetKey.
+ * Loads every GLB in FILES from /assets/, exposes them by AssetKey.
  *   scene(key) → the shared loaded gltf.scene (do not mutate for reuse)
  *   clone(key) → a deep copy (.clone(true)) for independent placement
  *
  * Note: the terrain file contains BOTH the 'terrain' and 'water' meshes,
  * so both live inside scene('terrain').
+ *
+ * Every static model (all but the animated tank and the terrain/water) is baked
+ * on load into a single vertex-coloured mesh (util/bake.ts), so each placed
+ * clone costs one draw call instead of one per exported part.
  */
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AssetKey, AssetLibrary } from '../types';
+import { bakeStatic } from './bake';
+
+/** Models kept exactly as loaded: animated nodes (tank) or split meshes (terrain/water). */
+const UNBAKED: ReadonlySet<AssetKey> = new Set<AssetKey>(['tank', 'terrain']);
 
 const FILES: Record<AssetKey, string> = {
   tank: 'low-poly-tank.glb',
@@ -57,7 +65,7 @@ export function createAssetLibrary(): {
           loader.load(
             `${ASSET_BASE}${FILES[key]}`,
             (gltf) => {
-              scenes.set(key, gltf.scene);
+              scenes.set(key, UNBAKED.has(key) ? gltf.scene : bakeStatic(gltf.scene));
               remaining -= 1;
               if (remaining === 0) {
                 onProgress(1);

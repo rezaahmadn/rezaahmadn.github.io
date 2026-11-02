@@ -47,6 +47,9 @@ const RECOIL_S = 0.15;
 // Visible white wake ring while wading (§6.3), on its own cadence.
 const WAKE_INTERVAL = 0.3;
 
+/** Tank parts hidden under the guards: they receive but don't cast shadows. */
+const SHADOWLESS_PART = /_link_|roadwheel|sprocket/;
+
 const UP = new THREE.Vector3(0, 1, 0);
 // In the 'muzzle' node's local frame the barrel points +Y (the node carries a +90°
 // Z rotation; local +Y maps to turret +X, the physical barrel axis).
@@ -110,9 +113,12 @@ export function createTank(
   const tankRadius = 0.5 * Math.max(hullWidth, 1e-3) * scale * RADIUS_PADDING;
 
   // Enable shadows on the tank meshes (renderer decides whether they're used).
+  // The 104 small track links/lugs and the wheels sit under the side guards,
+  // whose shadow already covers them — letting them cast too would add ~116
+  // shadow-pass draw calls for no visible change.
   model.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) {
-      o.castShadow = true;
+      o.castShadow = !SHADOWLESS_PART.test(o.name);
       o.receiveShadow = true;
     }
   });

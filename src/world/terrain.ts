@@ -6,19 +6,19 @@
  *     contains the 'water' mesh — that one is owned by water.ts).
  *   - Re-parents it into the scene (preserving world transform) and enables
  *     shadow receiving.
- *   - Exposes sampleGround(x, z): a single downward raycast from y = 50 against
- *     the terrain mesh, returning { height, normal } where normal is the hit
- *     face normal transformed into world space. Off-mesh → { height: 0, up }.
+ *   - Exposes sampleGround(x, z): the topmost upward-facing terrain surface under
+ *     (x, z) — what a straight-down raycast would hit — returning
+ *     { height, normal } with the face normal in world space. Off-mesh →
+ *     { height: 0, up }. A precomputed xz triangle grid (heightGrid.ts) keeps
+ *     each sample to a few triangle tests.
  *
  * This sampleGround is THE height authority consumed by tank, scatter, POI, and
- * projectile. A single Raycaster and its origin/direction vectors are reused
- * across calls (no per-call allocation in the cast path).
+ * projectile. No allocation per call.
  */
 
 import * as THREE from 'three';
 import type { AssetLibrary, GroundSample, TerrainSystem } from '../types';
-
-const RAY_START_Y = 50;
+import { createHeightGrid } from './heightGrid';
 
 export function createTerrain(
   scene: THREE.Scene,
@@ -51,20 +51,17 @@ export function createTerrain(
   }
 
   // Re-parent every ground primitive into the scene, preserving world transform.
-  // Precompute each mesh's world→normal matrix once (the terrain never moves).
-  const normalMatrices = new Map<THREE.Mesh, THREE.Matrix3>();
   for (const gm of groundMeshes) {
     scene.attach(gm);
     gm.receiveShadow = true;
     gm.castShadow = false; // ground receives shadows, doesn't cast
     gm.updateMatrixWorld(true);
-    normalMatrices.set(gm, new THREE.Matrix3().getNormalMatrix(gm.matrixWorld));
   }
 
-  // --- Reusable cast machinery (no per-call allocation in the hot path) ---
-  const raycaster = new THREE.Raycaster();
-  const origin = new THREE.Vector3();
-  const down = new THREE.Vector3(0, -1, 0);
+  // The terrain never moves, so bucket its triangles into an xz grid once: a
+  // sample then tests the few faces under (x, z) instead of raycasting all ~17k
+  // (the minimap alone takes ~5k samples at boot; scatter and the tank more).
+  const grid = createHeightGrid(groundMeshes);
   const UP = new THREE.Vector3(0, 1, 0);
 
   // Single reused sample + normal. Safe because every caller consumes the result
@@ -75,28 +72,14 @@ export function createTerrain(
   const out: GroundSample = { height: 0, normal: outNormal };
 
   function sampleGround(x: number, z: number): GroundSample {
-    origin.set(x, RAY_START_Y, z);
-    raycaster.set(origin, down);
-    // Hit any ground primitive (grass or the sand lakebed); no recursion needed.
-    const hits = raycaster.intersectObjects(groundMeshes, false);
-
-    if (hits.length === 0) {
+    const hit = grid.sample(x, z);
+    if (!hit) {
       out.height = 0;
       outNormal.copy(UP);
       return out;
     }
-
-    const hit = hits[0];
-    const nm = normalMatrices.get(hit.object as THREE.Mesh);
-    if (hit.face && nm) {
-      outNormal.copy(hit.face.normal).applyMatrix3(nm).normalize();
-      // Guard against a degenerate/near-zero transformed normal.
-      if (outNormal.lengthSq() < 1e-8) outNormal.copy(UP);
-    } else {
-      outNormal.copy(UP);
-    }
-
-    out.height = hit.point.y;
+    out.height = hit.height;
+    outNormal.set(hit.nx, hit.ny, hit.nz);
     return out;
   }
 
