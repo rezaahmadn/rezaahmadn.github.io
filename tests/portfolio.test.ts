@@ -42,12 +42,17 @@ describe('portfolio project lists', () => {
     expect([...ids].sort()).toEqual([...expected].sort());
   });
 
-  it('features J-Wallet Mobile, godot-mcp-bridge, kikitori and TrayFold in that order', () => {
+  it('features J-Wallet Mobile, kikitori and dumb-dumb-man in that order', () => {
     expect(getClassicProjects().featured.map((p) => p.id)).toEqual([
       'jwallet-mobile',
-      'godot-mcp-bridge',
       'kikitori',
-      'trayfold',
+      'dumb-dumb-man',
     ]);
+  });
+
+  it('does not list the withdrawn MCP bridge projects anywhere', () => {
+    const ids = getProjects().map((p) => p.id);
+    expect(ids).not.toContain('godot-mcp-bridge');
+    expect(ids).not.toContain('aseprite-mcp-bridge');
   });
 });

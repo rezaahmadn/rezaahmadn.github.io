@@ -29,7 +29,7 @@ const SKILLS: Array<[string, string]> = [
   ['Testing & Ops', 'Playwright, Vitest, Jest, Supertest, Sentry, Docker, GitHub Actions'],
   [
     'Other',
-    'Git, MCP servers / AI tooling, Solana, TON, Telegram Mini Apps & Bot API, Fastlane (iOS/Android CI/CD)',
+    'Git, AI coding agents (Claude Code, Codex), MCP, Solana, TON, Telegram Mini Apps & Bot API, Fastlane (iOS/Android CI/CD)',
   ],
 ];
 
@@ -72,7 +72,7 @@ const EXPERIENCE: Array<{ role: string; where: string; when: string; points: str
 
 /** "How I work with AI" — provisional copy, swap freely. */
 const AI_WORKFLOW =
-  'I build with AI coding agents (Claude Code, Codex) every day, with guardrails: a written spec and one plan per phase, a fresh agent that follows one plan exactly and stops at the first mismatch, parallel agents in separate git worktrees, builds and tests re-run independently after each phase, and releases gated on my sign-off. At ADX Asia I co-built the evaluation workflow and release gate for an in-app AI assistant, and wrote an AI security-review agent that reproduces each finding with a runnable test. I also build AI tooling: godot-mcp-bridge and aseprite-mcp-bridge are open-source MCP servers with 296 tools between them.';
+  'I build with AI coding agents (Claude Code, Codex) every day, with guardrails: I set the requirements and constraints, an agent drafts one plan per phase that I review, a fresh agent follows one plan exactly and stops at the first mismatch, builds and tests are re-run independently, and releases are gated on tests and my own use. At ADX Asia I co-built the evaluation workflow and release gate for an in-app AI assistant, and wrote an AI security-review agent that reproduces each finding with a runnable test.';
 
 const EDUCATION: Array<[string, string]> = [
   ['Full-Stack JavaScript Coding Bootcamp — Hacktiv8, Indonesia', '2022'],

@@ -130,18 +130,6 @@ const PROJECTS: Project[] = [
     classicHidden: true, // the classic page's About section already covers this
   },
   {
-    id: 'godot-mcp-bridge',
-    title: 'godot-mcp-bridge',
-    blurb:
-      'Open-source MCP server + Godot 4 addon: 174 tools that let AI assistants drive the editor and running games.',
-    tech: ['TypeScript', 'GDScript', 'MCP'],
-    url: 'https://github.com/rezaahmadn/godot-mcp-bridge',
-    building: 'relay-station',
-    radioLine:
-      'Another relay ahead. This one patches AI assistants straight into the Godot editor — 174 channels open. Fire for the field report. Over.',
-    featured: true,
-  },
-  {
     id: 'kikitori',
     title: 'kikitori',
     blurb:
@@ -163,7 +151,6 @@ const PROJECTS: Project[] = [
     building: 'concrete-bunker',
     radioLine:
       'Sealed bunker, no network lines in or out. Folds the menu-bar clutter away from the notch. Knock with the cannon. Over.',
-    featured: true,
   },
   {
     id: 'dumb-dumb-man',
@@ -174,6 +161,7 @@ const PROJECTS: Project[] = [
     building: 'wrecked-building',
     radioLine:
       'Careful, soldier — that ruin is booby-trapped. A two-player trap board game, built for phones. Fire from range. Over.',
+    featured: true,
   },
   // --- Classic page only (gameHidden): smaller builds that don't need a building.
   {
