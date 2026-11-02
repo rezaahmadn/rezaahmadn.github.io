@@ -40,7 +40,9 @@ import { createIntroDialog } from './ui/dialog';
 import { createPopup } from './ui/popup';
 import { createHUD } from './ui/hud';
 import { createMinimap } from './ui/minimap';
-import { createSun } from './world/sun';
+import { createSun, SHADOW_HALF_EXTENT } from './world/sun';
+import { readShowcase, readSpawn } from './devflags';
+import { SITE_LOT_RADIUS } from './config';
 
 // --- Canvas -----------------------------------------------------------------
 const canvas = document.getElementById('app') as HTMLCanvasElement;
@@ -65,10 +67,14 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+// Dev/screenshot flags (inert unless present in the URL — see devflags.ts).
+const showcase = readShowcase(location.search);
+const viewZoom = showcase?.zoom ?? 1;
+
 // --- Scene + fog ------------------------------------------------------------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY_COLOR);
-scene.fog = new THREE.Fog(FOG_COLOR, 60, 160);
+scene.fog = new THREE.Fog(FOG_COLOR, 60 * viewZoom, 160 * viewZoom);
 
 // --- Camera (isometric-ish follow, fov 20) ----------------------------------
 const camera = new THREE.PerspectiveCamera(
@@ -77,11 +83,11 @@ const camera = new THREE.PerspectiveCamera(
   0.1,
   500,
 );
-camera.position.set(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z);
+camera.position.set(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z).multiplyScalar(viewZoom);
 camera.lookAt(0, 0, 0);
 
 // --- Lighting: 1 directional (shadows, box follows the view) + hemisphere ---
-const sun = createSun(scene, SHADOW_MAP_SIZE);
+const sun = createSun(scene, SHADOW_MAP_SIZE, SHADOW_HALF_EXTENT * viewZoom);
 
 const hemi = new THREE.HemisphereLight(0x9fb4d8, 0x3a3324, 0.7);
 scene.add(hemi);
@@ -160,15 +166,30 @@ async function boot(): Promise<void> {
   // (§6.3) through the shared FX system.
   const fx = createFX(scene);
   const tank = createTank(ctx, input, water, fx);
-  const cameraRig = createCameraRig(camera);
+  const cameraRig = createCameraRig(camera, viewZoom);
+  // What the camera follows: the tank, unless ?showcase=<site> frames a site.
+  let viewTarget: THREE.Vector3 = tank.position;
 
   // Dev-only: ?spawn=x,z drops the tank at a world position (terrain-follow sets y).
-  const spawnParam = new URLSearchParams(location.search).get('spawn');
-  if (spawnParam) {
-    const [sx, sz] = spawnParam.split(',').map(Number);
-    if (Number.isFinite(sx) && Number.isFinite(sz)) {
-      tank.position.x = sx;
-      tank.position.z = sz;
+  const spawn = readSpawn(location.search);
+  if (spawn) {
+    tank.position.x = spawn.x;
+    tank.position.z = spawn.z;
+  }
+  // Dev-only ?showcase: expose site positions; park the tank in front of a site.
+  if (showcase) {
+    (window as unknown as Record<string, unknown>).__sites = poi.pois.map((p) => ({
+      id: p.site.id,
+      x: Math.round(p.position.x * 10) / 10,
+      z: Math.round(p.position.z * 10) / 10,
+    }));
+    const focus = poi.pois.find((p) => p.site.id === showcase.focus);
+    if (focus) {
+      // Park on the camera's side (+x/+z) of the lot and frame the site itself.
+      const d = (SITE_LOT_RADIUS + 2.5) * Math.SQRT1_2;
+      tank.position.x = focus.position.x + d;
+      tank.position.z = focus.position.z + d;
+      viewTarget = focus.position;
     }
   }
   // Dev-only: mark sites visited from the console (tour/finale testing).
@@ -213,7 +234,8 @@ async function boot(): Promise<void> {
   // Tank forward (world −Z at heading 0), reused each frame for the minimap.
   const _mapForward = new THREE.Vector3();
   const dialog = createIntroDialog(input.isTouch);
-  dialog.start(() => {
+  // ?showcase keeps the view clean: no intro bubble (and so no radio toasts).
+  if (!showcase) dialog.start(() => {
     _anchorWorld.copy(tank.position);
     _anchorWorld.y += 3.5; // float the bubble over the turret
     return projectToScreen(_anchorWorld);
@@ -255,10 +277,10 @@ async function boot(): Promise<void> {
     // Advance systems. Tank/POI read input.paused internally, so gameplay
     // freezes on pause while water/FX/projectiles keep animating.
     tank.update(dt);
-    cameraRig.update(dt, tank.position);
+    cameraRig.update(dt, viewTarget);
     // Shadow box on what the camera looks at (nudged toward the far side, which
     // shows more ground than the near side at this camera tilt).
-    _shadowCenter.copy(tank.position).addScaledVector(_viewDir, SHADOW_FAR_BIAS);
+    _shadowCenter.copy(viewTarget).addScaledVector(_viewDir, SHADOW_FAR_BIAS * viewZoom);
     sun.update(_shadowCenter);
     water.update(dt);
     projectiles.update(dt);

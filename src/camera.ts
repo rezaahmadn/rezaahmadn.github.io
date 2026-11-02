@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import { CAMERA_OFFSET, CAMERA_LERP } from './config';
 import type { CameraRig } from './types';
 
-export function createCameraRig(camera: THREE.PerspectiveCamera): CameraRig {
+/** `zoom` scales the follow distance (1 = normal play; >1 only for ?showcase). */
+export function createCameraRig(camera: THREE.PerspectiveCamera, zoom = 1): CameraRig {
   const offset = new THREE.Vector3(
     CAMERA_OFFSET.x,
     CAMERA_OFFSET.y,
     CAMERA_OFFSET.z,
-  );
+  ).multiplyScalar(zoom);
   // Scratch vector reused each frame — no per-frame allocation.
   const desired = new THREE.Vector3();
 
