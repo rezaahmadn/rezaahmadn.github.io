@@ -1,7 +1,7 @@
 /**
  * signs.ts — painted text signs for buildings (shop boards, signpost arrows).
  *
- * Every sign in the world is drawn into ONE shared canvas atlas (a row each),
+ * Every sign in the world is drawn into ONE shared canvas atlas (shelf-packed),
  * so all signs share one texture and one material; a building's signs merge
  * into a single mesh. Without a DOM (unit tests) signs are simply skipped.
  */
@@ -26,7 +26,7 @@ export interface SignRequest {
 
 const ATLAS_W = 1024;
 const ATLAS_H = 1024;
-const ROW_H = 64; // px per sign row; a sign uses ROW_H × (ROW_H · aspect)
+const ROW_H = 64; // px per shelf; a sign uses ROW_H × (ROW_H · aspect)
 const FONT_STACK =
   '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", "Noto Sans CJK JP", Meiryo, system-ui, sans-serif';
 
@@ -35,7 +35,9 @@ interface Atlas {
   g: CanvasRenderingContext2D;
   texture: THREE.CanvasTexture;
   material: THREE.MeshStandardMaterial;
-  nextRow: number;
+  /** Shelf packing: the current row, and how far along it is filled (px). */
+  row: number;
+  rowX: number;
 }
 
 let atlas: Atlas | null | undefined;
@@ -53,26 +55,31 @@ function getAtlas(): Atlas | null {
   texture.anisotropy = 4;
   const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.85 });
   material.name = 'sign-atlas';
-  return (atlas = { canvas, g, texture, material, nextRow: 0 });
+  return (atlas = { canvas, g, texture, material, row: 0, rowX: 0 });
 }
 
-/** Paint `req` into the next free row; returns its UV rect, or null if full. */
+/** Paint `req` into the next free shelf slot; returns its UV rect, or null if full. */
 function paint(a: Atlas, req: SignRequest): { u0: number; u1: number; v0: number; v1: number } | null {
-  if ((a.nextRow + 1) * ROW_H > ATLAS_H) {
+  const w = Math.min(ATLAS_W, Math.round(ROW_H * (req.w / req.h)));
+  if (a.rowX + w > ATLAS_W) {
+    a.row++;
+    a.rowX = 0;
+  }
+  if ((a.row + 1) * ROW_H > ATLAS_H) {
     console.warn(`[signs] atlas full; skipping sign "${req.text}"`);
     return null;
   }
-  const y = a.nextRow * ROW_H;
-  a.nextRow++;
-  const w = Math.min(ATLAS_W, Math.round(ROW_H * (req.w / req.h)));
+  const x = a.rowX;
+  const y = a.row * ROW_H;
+  a.rowX += w;
   const { g } = a;
 
   g.fillStyle = req.style?.board ?? '#2a2118';
-  g.fillRect(0, y, w, ROW_H);
+  g.fillRect(x, y, w, ROW_H);
   // Thin inset border reads as a painted frame.
   g.strokeStyle = 'rgba(255, 240, 210, 0.35)';
   g.lineWidth = 3;
-  g.strokeRect(3, y + 3, w - 6, ROW_H - 6);
+  g.strokeRect(x + 3, y + 3, w - 6, ROW_H - 6);
 
   g.fillStyle = req.style?.ink ?? '#f3e6c8';
   g.textAlign = 'center';
@@ -83,11 +90,11 @@ function paint(a: Atlas, req: SignRequest): { u0: number; u1: number; v0: number
     if (g.measureText(req.text).width <= w - 16 || size <= 12) break;
     size -= 2;
   } while (size > 12);
-  g.fillText(req.text, w / 2, y + ROW_H / 2 + 2);
+  g.fillText(req.text, x + w / 2, y + ROW_H / 2 + 2);
   a.texture.needsUpdate = true;
 
   // Canvas y grows down; texture v grows up (flipY).
-  return { u0: 0, u1: w / ATLAS_W, v0: 1 - (y + ROW_H) / ATLAS_H, v1: 1 - y / ATLAS_H };
+  return { u0: x / ATLAS_W, u1: (x + w) / ATLAS_W, v0: 1 - (y + ROW_H) / ATLAS_H, v1: 1 - y / ATLAS_H };
 }
 
 function quad(
