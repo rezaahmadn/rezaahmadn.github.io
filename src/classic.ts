@@ -19,7 +19,7 @@ import {
 } from './data/profile';
 
 const ABOUT =
-  'Software engineer with 4+ years building web and mobile products end to end: React and React Native frontends, Node.js/TypeScript backends, mostly for fintech payments. I shipped a crypto-to-fiat e-wallet at Jagad and now build internal business platforms at ADX Asia. Open to English-speaking roles in Japan and to relocating to Tokyo.';
+  'Software engineer with 4+ years building web and mobile products end to end: React and React Native frontends, Node.js/TypeScript backends, mostly for fintech payments. I shipped a crypto-to-fiat e-wallet at Jagad and now build internal business platforms at ADX Asia. Open to English-speaking roles anywhere in Japan, and to relocating there.';
 
 const SKILLS: Array<[string, string]> = [
   ['Languages', 'JavaScript, TypeScript, SQL, HTML, CSS, Swift, Rust'],
@@ -80,7 +80,7 @@ const EDUCATION: Array<[string, string]> = [
   ['B.Eng, Telecommunication Engineering — Telkom University, Indonesia', '2014 – 2018'],
 ];
 
-const SPOKEN_LANGUAGES = 'Indonesian (native) · English · Japanese (elementary)';
+const SPOKEN_LANGUAGES = 'Indonesian (native) · English · Japanese (beginner, studying for JLPT N5)';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
