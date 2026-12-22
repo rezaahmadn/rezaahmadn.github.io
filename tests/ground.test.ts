@@ -63,6 +63,22 @@ describe('prepared ground', () => {
     }
   });
 
+  it('samples the hills beyond the rim where they are drawn', () => {
+    const { ctx, terrain } = worlds[0];
+    const hills = ctx.scene.getObjectByName('hills') as THREE.Mesh;
+    const down = new THREE.Raycaster();
+    let highest = 0;
+    for (let a = 0; a < 200; a++) {
+      const r = 72 + (a % 9) * 5;
+      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+      down.set(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0));
+      const { height } = terrain.sampleGround(x, z);
+      expect(height, `at ${x},${z}`).toBeCloseTo(down.intersectObject(hills, false)[0].point.y, 3);
+      highest = Math.max(highest, height);
+    }
+    expect(highest).toBeGreaterThan(3);
+  });
+
   it('grows grass on open ground only', () => {
     const { ctx, terrain, roads, spots } = worlds[0];
     const before = new Set(ctx.scene.children);
