@@ -1,20 +1,17 @@
 /**
  * heightGrid.ts — a uniform xz grid over the terrain's triangles, so a ground
  * sample tests only the handful of triangles under (x, z) instead of raycasting
- * every one of the ~17k terrain faces.
+ * every one of the ~32k terrain faces.
  *
- * Semantics match a straight-down raycast from above against front faces:
- *   - only upward-facing triangles count (a FrontSide raycast culls the rest);
- *   - when several surfaces overlap (grass over the sand lakebed), the highest
- *     one wins — it is the first thing a downward ray hits;
+ * Every triangle must face up. Semantics match a straight-down raycast from above:
+ *   - when several surfaces overlap, the highest one wins — it is the first thing
+ *     a downward ray hits;
  *   - the normal is the hit face's world-space normal;
  *   - off the mesh there is no hit (the caller decides the fallback).
  */
 
-import * as THREE from 'three';
-
-/** Grid resolution per axis. 64² cells over the 100-unit terrain ≈ 1.6 units each. */
-const GRID_CELLS = 64;
+/** Grid resolution per axis: about 1.5 units over the ground. */
+const GRID_CELLS = 96;
 /** Barycentric slack so points exactly on a shared edge still register a hit. */
 const EDGE_EPS = 1e-7;
 /** Triangles flatter than this in xz (near-vertical walls) can't be stood on. */
@@ -32,40 +29,8 @@ export interface HeightGrid {
   sample(x: number, z: number): HeightHit | null;
 }
 
-/** Collect every upward-facing world-space triangle as [ax,ay,az,bx,by,bz,cx,cy,cz]. */
-function collectTriangles(meshes: readonly THREE.Mesh[]): Float32Array {
-  const out: number[] = [];
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  const ab = new THREE.Vector3();
-  const ac = new THREE.Vector3();
-
-  for (const mesh of meshes) {
-    mesh.updateMatrixWorld(true);
-    const pos = mesh.geometry.getAttribute('position');
-    const index = mesh.geometry.getIndex();
-    const count = index ? index.count : pos.count;
-    for (let i = 0; i + 2 < count; i += 3) {
-      const ia = index ? index.getX(i) : i;
-      const ib = index ? index.getX(i + 1) : i + 1;
-      const ic = index ? index.getX(i + 2) : i + 2;
-      a.fromBufferAttribute(pos, ia).applyMatrix4(mesh.matrixWorld);
-      b.fromBufferAttribute(pos, ib).applyMatrix4(mesh.matrixWorld);
-      c.fromBufferAttribute(pos, ic).applyMatrix4(mesh.matrixWorld);
-      // World-space face normal y > 0 ⇔ the face points up (front face hit from above).
-      ab.subVectors(b, a);
-      ac.subVectors(c, a);
-      const ny = ab.z * ac.x - ab.x * ac.z;
-      if (ny <= 0) continue;
-      out.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-    }
-  }
-  return new Float32Array(out);
-}
-
-export function createHeightGrid(meshes: readonly THREE.Mesh[]): HeightGrid {
-  const tris = collectTriangles(meshes);
+/** `tris` holds world-space triangles as [ax,ay,az,bx,by,bz,cx,cy,cz]. */
+export function createHeightGrid(tris: Float32Array): HeightGrid {
   const triCount = tris.length / 9;
 
   // --- Bounds ---------------------------------------------------------------

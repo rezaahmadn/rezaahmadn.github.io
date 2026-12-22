@@ -70,7 +70,6 @@ export interface PoiSpot {
 
 export type AssetKey =
   | 'tank'
-  | 'terrain'
   | 'wrecked-building'
   | 'low-poly-house'
   | 'scenery';

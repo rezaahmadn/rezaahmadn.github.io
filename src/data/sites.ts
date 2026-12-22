@@ -30,7 +30,7 @@ export interface Site {
   place?: Place;
 }
 
-/** Buildings the 100×100 terrain fits readably, projects and landmarks together. */
+/** Buildings the map fits readably, projects and landmarks together. */
 export const MAX_GAME_SITES = 15;
 
 const placeOf = (building: PoiBuilding): Place | undefined =>

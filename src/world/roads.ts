@@ -2,7 +2,7 @@
  * roads.ts — the road network between the spawn point and every site.
  *
  * Roads are routed on a 2-unit grid that leaves out the lots, the lake and the
- * rim of the map. A minimum spanning tree over the sites is routed first, each
+ * outer band of the map, and go round hills rather than over them. A minimum spanning tree over the sites is routed first, each
  * route preferring road that already exists, then a few extra links close loops
  * where the way round is long. The grid routes are then cut into chains between
  * junctions and relaxed into gentle curves, never leaving the clear ground.
@@ -11,7 +11,8 @@
  */
 
 import type { RoadNet } from '../types';
-import { SITE_LOT_RADIUS, WATER_LEVEL } from '../config';
+import { POI_MAX_FROM_ORIGIN, SITE_LOT_RADIUS, WATER_LEVEL } from '../config';
+import { NEIGHBOURS } from './lattice';
 import { noise } from './noise';
 
 export interface Point {
@@ -42,12 +43,16 @@ const DRIVE_HALF_WIDTH = 1.2;
 /** Roads and drives run this far under a lot's edge, so the lot cuts them off square. */
 const UNDER_LOT = 0.6;
 
-const STEP = 2;
-const HALF = 23;
-const SIDE = 2 * HALF + 1;
-
 const LOT_CLEAR = SITE_LOT_RADIUS + ROAD_HALF_WIDTH;
 const GATE_MAX = LOT_CLEAR + 4.5;
+
+const STEP = 2;
+/** Far enough out to go round the outermost lots. */
+const HALF = Math.floor((POI_MAX_FROM_ORIGIN + GATE_MAX) / STEP);
+const SIDE = 2 * HALF + 1;
+/** Nothing of a road lies further out than this. */
+export const ROADS_REACH = HALF * STEP + 1.5 + ROAD_HALF_WIDTH;
+
 const SHORE_MIN_HEIGHT = WATER_LEVEL + 0.03;
 /** The road never bends further than this from the spawn point it starts at. */
 const SPAWN_DRIFT = 1;
@@ -75,16 +80,16 @@ const LOOP_ON_ROAD_COST = 1.3;
 /** Running beside a road without joining it would look like a mistake. */
 const BESIDE_ROAD_COST = 2.2;
 const WANDER = 1.4;
+/** Ground this steep (rise over run) costs twice as much as level ground. */
+const STEEP = 0.12;
 
-const MAX_LOOPS = 2;
+const MAX_LOOPS = 3;
 const LOOP_DETOUR = 2.2;
 /** A loop with more of its new road than this beside another road is not built. */
 const LOOP_MAX_BESIDE = 0.35;
 const RELAX_ROUNDS = 45;
 /** Points closer than this to a straight line are dropped from it. */
 const STRAIGHT = 0.02;
-
-const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 const nodeX = (n: number): number => ((n % SIDE) - HALF) * STEP;
 const nodeZ = (n: number): number => (Math.floor(n / SIDE) - HALF) * STEP;
@@ -121,6 +126,14 @@ export function layRoads(
     return !lakeClose[row * SIDE + col] || dry(x, z, room.shore);
   }
 
+  const steepness = new Float32Array(SIDE * SIDE);
+  for (let n = 0; n < steepness.length; n++) {
+    const x = nodeX(n);
+    const z = nodeZ(n);
+    const rise = Math.hypot(heightAt(x + STEP, z) - heightAt(x - STEP, z), heightAt(x, z + STEP) - heightAt(x, z - STEP));
+    steepness[n] = rise / (2 * STEP);
+  }
+
   let rooms = USUAL_ROOMS;
 
   /** Index of the first of ROOMS that fits, or ROOMS.length where no road does. */
@@ -136,7 +149,7 @@ export function layRoads(
     for (let n = 0; n < ground.length; n++) {
       const x = nodeX(n);
       const z = nodeZ(n);
-      ground[n] = ROOM_COST[roomAt(x, z)] * (1 + WANDER * noise(x, z, 9, seed));
+      ground[n] = ROOM_COST[roomAt(x, z)] * (1 + WANDER * noise(x, z, 9, seed)) * (1 + (steepness[n] / STEEP) ** 2);
     }
   }
 
@@ -148,28 +161,31 @@ export function layRoads(
   const cost = new Float64Array(SIDE * SIDE);
   const from = new Int32Array(SIDE * SIDE);
 
-  /** Fill `cost` and `from` with the cheapest way from `start` to every node. */
-  function explore(start: number, stepCost: (a: number, b: number, length: number) => number): void {
+  /**
+   * Fill `cost` and `from` with the cheapest way from `start` to every node, or to
+   * `end` and what is nearer than it.
+   */
+  function explore(start: number, stepCost: (a: number, b: number, length: number) => number, end = -1): void {
     cost.fill(Infinity);
     from.fill(-1);
     cost[start] = 0;
-    const queue = [start];
-    const queued = new Uint8Array(SIDE * SIDE);
-    for (let head = 0; head < queue.length; head++) {
-      const a = queue[head];
-      queued[a] = 0;
+    const done = new Uint8Array(SIDE * SIDE);
+    const queue = createQueue();
+    queue.push(start, 0);
+    while (queue.size() > 0) {
+      const a = queue.pop();
+      if (done[a]) continue;
+      if (a === end) return;
+      done[a] = 1;
       for (const [dx, dz] of NEIGHBOURS) {
         const col = (a % SIDE) + dx;
         const b = a + dz * SIDE + dx;
-        if (col < 0 || col >= SIDE || b < 0 || b >= SIDE * SIDE || ground[b] === Infinity) continue;
+        if (col < 0 || col >= SIDE || b < 0 || b >= SIDE * SIDE || done[b] || ground[b] === Infinity) continue;
         const c = cost[a] + stepCost(a, b, dx !== 0 && dz !== 0 ? Math.SQRT2 * STEP : STEP);
-        if (c >= cost[b] - 1e-9) continue;
+        if (c >= cost[b]) continue;
         cost[b] = c;
         from[b] = a;
-        if (!queued[b]) {
-          queued[b] = 1;
-          queue.push(b);
-        }
+        queue.push(b, c);
       }
     }
   }
@@ -190,7 +206,7 @@ export function layRoads(
       const acrossB = Math.floor(b / SIDE) * SIDE + (a % SIDE);
       if (acrossA !== a && acrossA !== b && linked(acrossA, acrossB)) return Infinity;
       return length * ground[b] * (beside[b] && !links.has(b) ? BESIDE_ROAD_COST : 1);
-    });
+    }, end);
     const nodes = [end];
     while (nodes[nodes.length - 1] !== start) nodes.push(from[nodes[nodes.length - 1]]);
     return nodes;
@@ -264,7 +280,7 @@ export function layRoads(
 
   const pairs = stops
     .flatMap((a, i) => stops.slice(i + 1).map((b) => ({ a, b, d: span(at(a), at(b)) })))
-    .filter(({ a, b, d }) => d < 34 && !tree.has(`${a},${b}`) && !tree.has(`${b},${a}`))
+    .filter(({ a, b, d }) => d < 40 && !tree.has(`${a},${b}`) && !tree.has(`${b},${a}`))
     .sort((p, q) => p.d - q.d);
   let loops = 0;
   for (const { a, b, d } of pairs) {
@@ -384,6 +400,38 @@ export function layRoads(
   });
 
   return { paths, distance: distanceTo(paths, lots) };
+}
+
+/** A binary heap of nodes, the cheapest first. */
+function createQueue(): { push(node: number, cost: number): void; pop(): number; size(): number } {
+  const nodes: number[] = [];
+  const costs: number[] = [];
+  const swap = (i: number, j: number): void => {
+    [nodes[i], nodes[j]] = [nodes[j], nodes[i]];
+    [costs[i], costs[j]] = [costs[j], costs[i]];
+  };
+  return {
+    size: () => nodes.length,
+    push(node, cost) {
+      let i = nodes.push(node) - 1;
+      costs.push(cost);
+      for (let up = (i - 1) >> 1; i > 0 && costs[up] > costs[i]; i = up, up = (i - 1) >> 1) swap(i, up);
+    },
+    pop() {
+      const top = nodes[0];
+      swap(0, nodes.length - 1);
+      nodes.pop();
+      costs.pop();
+      for (let i = 0; ; ) {
+        const left = 2 * i + 1;
+        if (left >= nodes.length) return top;
+        const least = left + 1 < nodes.length && costs[left + 1] < costs[left] ? left + 1 : left;
+        if (costs[least] >= costs[i]) return top;
+        swap(i, least);
+        i = least;
+      }
+    },
+  };
 }
 
 /** Drop points that sit on the line between their neighbours. */

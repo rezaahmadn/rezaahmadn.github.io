@@ -143,7 +143,7 @@ async function boot(): Promise<void> {
 
   // 2) Seeded rng + terrain (the single height authority).
   const { seed, rng } = initRng();
-  const terrain = createTerrain(scene, assets, seed);
+  const terrain = createTerrain(scene, seed);
 
   // 3) Shared game context. colliders start empty; scatter + POIs fill it.
   const colliders: Collider[] = [];
@@ -161,10 +161,11 @@ async function boot(): Promise<void> {
 
   // 4) The procedural world layout, then the lake over the finished ground.
   let roads: RoadLayout | undefined;
-  const { poiSpots, scenery } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)));
-  const water = createWater(scene, assets, (x, z) => terrain.sampleGround(x, z).height);
+  const { poiSpots, scenery } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)), terrain.landform.isField);
+  const water = createWater(scene, (x, z) => terrain.sampleGround(x, z).height);
   const grass = createGrass(ctx, poiSpots, roads, {
     isSand: terrain.isSand,
+    paddy: terrain.landform.paddy,
     density: isCoarsePointer ? 0.55 : 1,
   });
 

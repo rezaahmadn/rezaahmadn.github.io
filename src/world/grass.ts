@@ -1,27 +1,36 @@
 /**
- * grass.ts — tufts of grass over the open ground.
+ * grass.ts — tufts of grass over the open ground, and rice in rows on the terraces.
  *
- * Tufts stand in drifts on the lawns, never on roads, lots, sand or under
- * solid things, and take the colour of the ground they stand on. They are
+ * Tufts stand in drifts on the lawns, never on roads, lots, sand, steep banks or
+ * under solid things, and take the colour of the ground they stand on. They are
  * instanced in square chunks, so only the chunks in view are drawn. The vertex
  * shader sways them in the wind, bends them away from the tank's recent track
  * until they stand up again, and thins them out with distance.
  */
 
 import * as THREE from 'three';
-import { SITE_LOT_RADIUS, WORLD_SIZE } from '../config';
+import { SITE_LOT_RADIUS, WORLD_BOUND, WORLD_SIZE } from '../config';
 import type { GameContext, GrassSystem, PoiSpot, RoadNet } from '../types';
 import { makeRng } from '../util/rng';
-import { grassTone } from './groundPaint';
+import { BARE_SLOPE, grassTone } from './groundPaint';
 import { noise, smoothstep } from './noise';
 import { WIND } from './scenery/models';
 
-const CHUNK = 12.5;
+const CHUNK = 14;
 const CHUNKS = WORLD_SIZE / CHUNK;
 /** Lattice step the tufts are jittered from. */
 const GAP = 0.56;
 const ROAD_MARGIN = 0.75;
 const LOT_MARGIN = 0.7;
+/** Either side of the dashed line at the map's border. */
+const BORDER_MARGIN = 0.8;
+/** The normal's y where the ground gets too steep for grass. */
+const BARE_NORMAL = Math.cos(Math.atan(BARE_SLOPE * 0.9));
+
+const RICE_FROM = 0.6;
+/** Rice stands on the level fields only, not on the banks between them. */
+const RICE_NORMAL = 0.97;
+const RICE = new THREE.Color(0x8fbd48);
 
 const BLADES = 6;
 
@@ -126,7 +135,11 @@ export function createGrass(
   ctx: GameContext,
   spots: readonly PoiSpot[],
   roads: RoadNet | undefined,
-  { isSand = () => false, density = 1 }: { isSand?: (x: number, z: number) => boolean; density?: number } = {},
+  {
+    isSand = () => false,
+    paddy = () => 0,
+    density = 1,
+  }: { isSand?: (x: number, z: number) => boolean; paddy?: (x: number, z: number) => number; density?: number } = {},
 ): GrassSystem {
   const track = createTrack();
   const uniforms = {
@@ -147,11 +160,9 @@ export function createGrass(
     );
   };
 
-  const grows = (x: number, z: number): boolean =>
-    !isSand(x, z) &&
-    (roads?.distance(x, z) ?? Infinity) > ROAD_MARGIN &&
-    spots.every(({ position: p }) => Math.hypot(x - p.x, z - p.z) > SITE_LOT_RADIUS + LOT_MARGIN) &&
-    ctx.colliders.every((c) => Math.hypot(x - c.x, z - c.z) > c.radius);
+  const under = (list: ReadonlyArray<{ x: number; z: number; radius: number }>, x: number, z: number): boolean =>
+    list.some((c) => (x - c.x) ** 2 + (z - c.z) ** 2 < c.radius * c.radius);
+  const lots = spots.map(({ position: p }) => ({ x: p.x, z: p.z, radius: SITE_LOT_RADIUS + LOT_MARGIN }));
 
   const rng = makeRng(ctx.seed + 41);
   const tuft = tuftGeometry();
@@ -165,13 +176,28 @@ export function createGrass(
     const x0 = (c % CHUNKS) * CHUNK - WORLD_SIZE / 2;
     const z0 = Math.floor(c / CHUNKS) * CHUNK - WORLD_SIZE / 2;
     const feet: THREE.Vector3[] = [];
-    for (let dz = 0; dz < CHUNK; dz += GAP) {
+    const covered = [...lots, ...ctx.colliders].filter(
+      (c) => Math.abs(c.x - x0 - CHUNK / 2) < CHUNK / 2 + c.radius && Math.abs(c.z - z0 - CHUNK / 2) < CHUNK / 2 + c.radius,
+    );
+    for (let row = 0; row * GAP < CHUNK; row++) {
       for (let dx = 0; dx < CHUNK; dx += GAP) {
-        const x = x0 + dx + rng() * GAP;
-        const z = z0 + dz + rng() * GAP;
+        const nudge = rng() * GAP;
+        const x = x0 + dx + nudge;
+        const z = z0 + row * GAP + rng() * GAP;
+        if (paddy(x, z) > RICE_FROM) {
+          const inRow = z0 + row * GAP + nudge * 0.2;
+          const { height, normal } = ctx.sampleGround(x, inRow);
+          if (row % 2 === 0 && normal.y > RICE_NORMAL && !under(covered, x, inRow) && (roads?.distance(x, inRow) ?? Infinity) > ROAD_MARGIN) {
+            feet.push(new THREE.Vector3(x, height - 0.03, inRow));
+          }
+          continue;
+        }
         const drift = noise(x, z, 6.5, ctx.seed + 42) * 0.7 + noise(x, z, 2.2, ctx.seed + 43) * 0.3;
-        if (rng() > smoothstep(0.44, 0.72, drift) || !grows(x, z)) continue;
-        feet.push(new THREE.Vector3(x, ctx.sampleGround(x, z).height - 0.03, z));
+        if (rng() > smoothstep(0.44, 0.72, drift) || isSand(x, z) || under(covered, x, z)) continue;
+        if (roads && roads.distance(x, z) < ROAD_MARGIN) continue;
+        const { height, normal } = ctx.sampleGround(x, z);
+        if (normal.y < BARE_NORMAL || Math.abs(Math.max(Math.abs(x), Math.abs(z)) - WORLD_BOUND) < BORDER_MARGIN) continue;
+        feet.push(new THREE.Vector3(x, height - 0.03, z));
       }
     }
     if (feet.length === 0) continue;
@@ -191,7 +217,9 @@ export function createGrass(
       const s = 0.55 + rng() * 0.4;
       turn.setFromAxisAngle(up, rng() * Math.PI * 2);
       mesh.setMatrixAt(i, matrix.compose(foot, turn, new THREE.Vector3(s, s * (0.8 + rng() * 0.4), s)));
-      mesh.setColorAt(i, grassTone(foot.x, foot.z, ctx.seed, tone).multiplyScalar(0.98 + rng() * 0.16));
+      if (paddy(foot.x, foot.z) > RICE_FROM) tone.copy(RICE);
+      else grassTone(foot.x, foot.z, foot.y, ctx.seed, tone);
+      mesh.setColorAt(i, tone.multiplyScalar(0.98 + rng() * 0.16));
     });
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();

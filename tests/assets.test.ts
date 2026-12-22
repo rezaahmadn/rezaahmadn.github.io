@@ -4,7 +4,7 @@ import { neededAssets } from '../src/util/assets';
 
 describe('assets to load', () => {
   it('leave out the stand-in buildings while every site has its own', () => {
-    expect(neededAssets(getGameSites()).sort()).toEqual(['scenery', 'tank', 'terrain']);
+    expect(neededAssets(getGameSites()).sort()).toEqual(['scenery', 'tank']);
   });
 
   it('include a stand-in as soon as a site uses it', () => {
