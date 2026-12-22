@@ -11,10 +11,13 @@ import type { At, Kit, Shapes } from './kit';
 import { GLOW, P } from './palette';
 import { lampPost, place, planter, rectPad, stripe } from './props';
 
-/** The family accent: roofs, trims and sign boards. */
-const ACCENT = P.blue;
-const ACCENT_DARK = P.indigo;
-const SIGN_STYLE = { board: '#1b2450', ink: '#ffdc8f', lit: true } as const;
+/** Jagad's colours, which the whole family shares: violet, with magenta accents. */
+export const JAGAD = {
+  violet: new THREE.Color('#7a35c4'),
+  deep: new THREE.Color('#4a0a7a'),
+  magenta: new THREE.Color('#d946ef'),
+} as const;
+const SIGN_STYLE = { board: '#4a0a7a', ink: '#ffe2a0', lit: true } as const;
 
 /** Unlit colours of the coin face and the paper plane. */
 const COIN_FACE = new THREE.Color('#f2c04c');
@@ -41,6 +44,14 @@ function rupiah(lit: Shapes, size: number, at: { y: number; z: number }): void {
   stroke(t, size * 0.5, -0.06, -0.5, 0.45);
   bowl(0.36, -0.12, 0.25);
   stroke(t * 0.9, size * 0.88, 0.17, -0.74);
+}
+
+/** A point on something tilted back by `at.rx` and turned by `at.ry`. */
+function onTilt(at: At, dx: number, dy: number, dz: number): At {
+  const rx = at.rx ?? 0;
+  const c = Math.cos(rx);
+  const s = Math.sin(rx);
+  return place(at, dx, dy * s + dz * c, dy * c - dz * s);
 }
 
 function column(k: Shapes, x: number, y: number, z: number, h: number, r: number): void {
@@ -76,14 +87,14 @@ function pedimentRoof(k: Kit, w: number, rise: number, depth: number, at: At, co
       z: mid.z + 0.05,
       rz: -s * slope,
     };
-    k.box(run, 0.16, depth + 0.3, ACCENT, slab);
+    k.box(run, 0.16, depth + 0.3, JAGAD.violet, slab);
     const ribs = Math.max(2, Math.round(depth / 0.75));
     for (let i = 0; i < ribs; i++) {
       const z = front - 0.1 - (i + 0.5) * ((depth - 0.1) / ribs);
-      k.box(run - 0.04, 0.24, 0.1, ACCENT_DARK, { ...slab, z });
+      k.box(run - 0.04, 0.24, 0.1, JAGAD.deep, { ...slab, z });
     }
   }
-  k.box(0.3, 0.2, depth + 0.36, ACCENT_DARK, { y: y + rise + 0.02, z: mid.z + 0.05 });
+  k.box(0.3, 0.2, depth + 0.36, JAGAD.magenta, { y: y + rise + 0.02, z: mid.z + 0.05 });
 
   const inner = 0.74;
   k.prism(
@@ -95,23 +106,23 @@ function pedimentRoof(k: Kit, w: number, rise: number, depth: number, at: At, co
   coinEmblem(k, { y: y + rise * 0.42, z: front + 0.16 }, coinR);
 }
 
-/** The family's name board: dark blue, gold letters, gold rails. */
+/** The family's name board: deep violet, gold letters, gold rails. */
 function bankSign(k: Kit, text: string, w: number, h: number, at: At): void {
   const y = at.y ?? 0;
   const z = at.z ?? 0;
-  k.box(w + 0.16, h + 0.16, 0.1, ACCENT_DARK, { ...at, y: y - 0.08, z: z - 0.06 });
+  k.box(w + 0.16, h + 0.16, 0.1, JAGAD.deep, { ...at, y: y - 0.08, z: z - 0.06 });
   for (const ry of [y - 0.12, y + h + 0.04]) k.box(w + 0.24, 0.08, 0.16, P.gold, { ...at, y: ry, z: z - 0.03 });
   k.sign(text, w, h, at, SIGN_STYLE);
 }
 
-/** The bank's flag: a gold field with a blue band. */
-function bankFlag(k: Shapes, x: number, y: number, z: number, h: number): void {
+/** The company flag: a magenta field with a gold band. */
+export function bankFlag(k: Shapes, x: number, y: number, z: number, h: number): void {
   k.cyl(0.05, 0.08, h, 6, P.white, { x, y, z });
   k.ball(0.13, P.gold, { x, y: y + h, z });
   for (const [i, ry] of [0.25, -0.3].entries()) {
     const at = { x: x + 0.4 + i * 0.62, z: z - 0.06 - i * 0.02, ry };
-    k.box(0.68, 0.74, 0.05, P.yellow, { ...at, y: y + h - 0.95 });
-    k.box(0.68, 0.22, 0.07, ACCENT, { ...at, y: y + h - 0.69 });
+    k.box(0.68, 0.74, 0.05, JAGAD.magenta, { ...at, y: y + h - 0.95 });
+    k.box(0.68, 0.2, 0.07, P.yellow, { ...at, y: y + h - 0.68 });
   }
 }
 
@@ -153,20 +164,20 @@ function temple(k: Kit, t: TempleSpec): { front: number; roofY: number } {
   k.box(wallW + 0.12, 0.35, wallD + 0.1, P.stoneDark, { y: floor, z: wallZ - wallD / 2 });
   const doorH = t.columnH * 0.82;
   const doorW = t.columns[0] * 1.35;
-  k.box(doorW + 0.24, doorH + 0.12, 0.1, ACCENT_DARK, { y: floor, z: wallZ + 0.02 });
+  k.box(doorW + 0.24, doorH + 0.12, 0.1, JAGAD.deep, { y: floor, z: wallZ + 0.02 });
   k.lit.box(doorW, doorH, 0.06, GLOW.window, { y: floor, z: wallZ + 0.06 });
-  k.box(0.08, doorH, 0.1, ACCENT_DARK, { y: floor, z: wallZ + 0.07 });
+  k.box(0.08, doorH, 0.1, JAGAD.deep, { y: floor, z: wallZ + 0.07 });
   for (const s of [-1, 1]) {
     for (let i = 0; i + 1 < t.columns.length; i++) {
       const x = (s * (t.columns[i] + t.columns[i + 1])) / 2;
-      k.box(0.72, t.columnH * 0.62, 0.08, ACCENT_DARK, { x, y: floor + 0.42, z: wallZ });
+      k.box(0.72, t.columnH * 0.62, 0.08, JAGAD.deep, { x, y: floor + 0.42, z: wallZ });
       k.lit.box(0.54, t.columnH * 0.54, 0.06, GLOW.window, { x, y: floor + 0.5, z: wallZ + 0.04 });
     }
     const sideX = (s * wallW) / 2;
     const n = Math.max(1, Math.floor(wallD / 1.1));
     for (let i = 0; i < n; i++) {
       const z = wallZ - ((i + 0.5) * wallD) / n;
-      k.box(0.1, t.columnH * 0.6, 0.66, ACCENT_DARK, { x: sideX, y: floor + 0.5, z });
+      k.box(0.1, t.columnH * 0.6, 0.66, JAGAD.deep, { x: sideX, y: floor + 0.5, z });
       k.lit.box(0.1, t.columnH * 0.48, 0.48, GLOW.window, { x: sideX + s * 0.03, y: floor + 0.6, z });
     }
     for (const x of t.columns) column(k, s * x, floor, front - 0.32, t.columnH, t.columnR);
@@ -205,34 +216,67 @@ function forecourt(k: Kit, w: number, d: number, pathW: number, z0: number): voi
   }
 }
 
-/** A standing phone, leaning back so its wallet screen faces the sky a little. */
+/** The app's screens, unlit: near-white pages, lilac cards, violet ink. */
+const APP = {
+  page: new THREE.Color('#fbf9ff'),
+  card: new THREE.Color('#d9cbfa'),
+  ink: new THREE.Color('#4a0a7a'),
+  grey: new THREE.Color('#b9aed0'),
+  scan: new THREE.Color('#8b2cf0'),
+  rows: [new THREE.Color('#2fae62'), new THREE.Color('#ee5a5a'), new THREE.Color('#f59a35')],
+} as const;
+const CARD_STYLE = { board: '#d9cbfa', ink: '#2b0a4a', lit: true, frameless: true } as const;
+const BUTTON_STYLE = { board: '#fbf9ff', ink: '#4a0a7a', lit: true, frameless: true } as const;
+
+/** Where the top edge of a phone of height `h` standing at `at` ends up. */
+function phoneTop(at: At, h: number): THREE.Vector3 {
+  const top = onTilt(at, 0, h, 0);
+  return new THREE.Vector3(top.x, top.y, top.z);
+}
+
+/**
+ * A standing phone, leaning back so the wallet app on it faces the sky a
+ * little: balance card, two buttons, recent activity and the round scan button.
+ */
 function phone(k: Kit, at: At, h: number): void {
-  const w = h * 0.52;
+  const w = h * 0.56;
   const f = k.frame(at);
   f.bevelBox(w, h, h * 0.1, h * 0.03, P.darkMetal);
   f.bevelBox(w * 1.05, h * 0.9, h * 0.06, h * 0.02, P.steelLight, { y: h * 0.05 });
   const z = h * 0.05;
-  const sw = w * 0.88;
-  f.lit.box(sw, h * 0.92, 0.03, ACCENT_DARK, { y: h * 0.04, z });
-  f.box(w * 0.3, h * 0.025, 0.05, P.darkMetal, { y: h * 0.925, z: z + 0.01 });
-  // Balance card, quick actions, then the list of payments.
-  f.lit.box(sw * 0.88, h * 0.27, 0.04, COIN_FACE, { y: h * 0.61, z: z + 0.01 });
-  for (let i = 0; i < 4; i++) {
-    f.lit.cyl(sw * 0.09, sw * 0.09, 0.05, 8, i ? GLOW.screenBlue : GLOW.neonCyan, {
-      x: (i - 1.5) * sw * 0.23,
-      y: h * 0.52,
-      z,
-      rx: Math.PI / 2,
-    });
+  const sw = w * 0.9;
+  const inner = sw * 0.9;
+  f.lit.box(sw, h * 0.94, 0.03, APP.page, { y: h * 0.03, z });
+  f.box(w * 0.3, h * 0.025, 0.05, P.darkMetal, { y: h * 0.935, z: z + 0.01 });
+
+  // The number sits right of the coin, hence the leading spaces.
+  const text = (label: string, dx: number, y: number, tw: number, th: number, style: typeof CARD_STYLE | typeof BUTTON_STYLE): void =>
+    k.sign(label, tw, th, { ...onTilt(at, dx, y, z + 0.045), rx: at.rx }, style);
+  text('\u2003\u200a93.884', 0, h * 0.71, inner, h * 0.2, CARD_STYLE);
+  const coinAt = { x: -inner * 0.34, y: h * 0.81, z: z + 0.03, rx: Math.PI / 2 };
+  f.lit.cyl(h * 0.055, h * 0.055, 0.05, 12, JAGAD.magenta, coinAt);
+  f.lit.cyl(h * 0.036, h * 0.036, 0.06, 10, COIN_FACE, coinAt);
+
+  const bw = inner * 0.48;
+  for (const [s, label] of [[-1, 'TOP UP'], [1, 'REDEEM']] as const) {
+    const x = (s * (inner - bw)) / 2;
+    f.lit.box(bw, h * 0.1, 0.05, APP.ink, { x, y: h * 0.58, z });
+    text(label, x, h * 0.58 + 0.025, bw - 0.05, h * 0.1 - 0.05, BUTTON_STYLE);
   }
-  const amounts = [GLOW.screenGreen, GLOW.lantern, GLOW.screenGreen];
-  amounts.forEach((c, i) => {
-    const y = h * (0.35 - i * 0.12);
-    f.lit.box(sw * 0.88, h * 0.095, 0.035, ACCENT, { y, z: z + 0.01 });
-    f.lit.box(sw * 0.36, h * 0.03, 0.05, GLOW.clockFace, { x: -sw * 0.16, y: y + h * 0.033, z: z + 0.01 });
-    f.lit.box(sw * 0.2, h * 0.04, 0.05, c, { x: sw * 0.28, y: y + h * 0.028, z: z + 0.01 });
+
+  APP.rows.forEach((dot, i) => {
+    const y = h * (0.49 - i * 0.1);
+    f.lit.cyl(h * 0.032, h * 0.032, 0.04, 10, dot, { x: -inner * 0.42, y, z, rx: Math.PI / 2 });
+    f.lit.box(inner * 0.4, h * 0.028, 0.04, APP.grey, { x: -inner * 0.09, y: y - h * 0.014, z });
+    f.lit.box(inner * 0.24, h * 0.036, 0.04, APP.ink, { x: inner * 0.36, y: y - h * 0.018, z });
   });
-  rupiah(f.lit, h * 0.16, { y: h * 0.755, z: z + 0.045 });
+
+  f.lit.box(sw, h * 0.1, 0.035, APP.card, { y: h * 0.03, z });
+  const scan = { y: h * 0.125, z, rx: Math.PI / 2 };
+  f.lit.cyl(h * 0.082, h * 0.082, 0.05, 14, APP.page, scan);
+  f.lit.cyl(h * 0.068, h * 0.068, 0.06, 14, APP.scan, scan);
+  f.lit.box(h * 0.05, h * 0.05, 0.05, APP.page, { y: h * 0.1, z: z + 0.015 });
+  f.lit.box(h * 0.026, h * 0.026, 0.05, APP.scan, { y: h * 0.112, z: z + 0.02 });
 }
 
 function coin(k: Shapes, r: number, h: number, at: At): void {
@@ -280,13 +324,14 @@ export const buildWalletBank: Builder = (k) => {
 
   const phoneAt = { x: 3.35, y: PAD_TOP + 0.14, z: 2.35, ry: 0.05, rx: -0.2 };
   k.bevelBox(2.2, 0.22, 1.1, 0.05, P.concreteMid, { x: phoneAt.x, y: PAD_TOP, z: phoneAt.z - 0.1 });
-  phone(k, phoneAt, 3.4);
+  const phoneH = 3.6;
+  phone(k, phoneAt, phoneH);
 
   // Coins beside the phone; the top one keeps hopping in.
   coinStack(k, 1.95, 2.35, 4, 0.42);
   coinStack(k, 1.2, 3.15, 3, 0.42);
   const from = new THREE.Vector3(1.95, coinStack(k, 1.95, 3.15, 8, 0.44), 3.15);
-  const slot = new THREE.Vector3(phoneAt.x, 3.75, phoneAt.z - 0.65);
+  const slot = phoneTop(phoneAt, phoneH);
   const hop = k.part({ x: from.x, y: from.y, z: from.z });
   coin(hop, 0.42, 0.17, {});
 
@@ -294,17 +339,17 @@ export const buildWalletBank: Builder = (k) => {
   const atm = { x: -3.3, y: PAD_TOP, z: 2.25, ry: 0.12 };
   const a = k.frame(atm);
   a.bevelBox(1.7, 0.2, 1.4, 0.05, P.concreteMid);
-  a.bevelBox(1.4, 2.0, 1.0, 0.08, ACCENT, { y: 0.15 });
+  a.bevelBox(1.4, 2.0, 1.0, 0.08, JAGAD.violet, { y: 0.15 });
   a.box(1.2, 0.95, 0.1, P.darkMetal, { y: 1.02, z: 0.48 });
-  a.lit.box(1.0, 0.72, 0.06, GLOW.neonCyan, { y: 1.14, z: 0.53 });
-  a.lit.box(0.6, 0.12, 0.08, GLOW.clockFace, { y: 1.55, z: 0.53 });
-  a.lit.box(0.6, 0.12, 0.08, ACCENT, { y: 1.3, z: 0.53 });
+  a.lit.box(1.0, 0.72, 0.06, APP.page, { y: 1.14, z: 0.53 });
+  a.lit.box(0.6, 0.12, 0.08, APP.ink, { y: 1.55, z: 0.53 });
+  a.lit.box(0.6, 0.12, 0.08, JAGAD.violet, { y: 1.3, z: 0.53 });
   a.box(1.24, 0.12, 0.5, P.steelLight, { y: 0.82, z: 0.62, rx: 0.2 });
   for (let i = 0; i < 6; i++) {
     a.box(0.1, 0.05, 0.09, P.white, { x: -0.34 + (i % 3) * 0.15, y: 0.93, z: 0.62 + Math.floor(i / 3) * 0.14, rx: 0.2 });
   }
   a.box(1.0, 0.16, 0.08, P.darkMetal, { y: 0.5, z: 0.5 });
-  a.bevelBox(1.6, 0.66, 1.2, 0.06, ACCENT_DARK, { y: 2.12 });
+  a.bevelBox(1.6, 0.66, 1.2, 0.06, JAGAD.deep, { y: 2.12 });
   k.sign('ATM', 1.4, 0.56, place(atm, 0, 0.62, 2.17), SIGN_STYLE);
   const cash = k.part(place(atm, 0, 0.3, 0.53));
   notes(cash, {}, 0.08);
@@ -312,12 +357,10 @@ export const buildWalletBank: Builder = (k) => {
   lampPost(k, { x: -1.75, y: PAD_TOP, z: 1.75 }, 2.2);
   lampPost(k, { x: 1.55, y: PAD_TOP, z: 1.55, ry: Math.PI }, 2.2);
   planter(k, { x: -1.95, y: PAD_TOP, z: 3.2 }, 0.7);
-  planter(k, { x: 3.0, y: PAD_TOP, z: 3.25 }, 0.6);
-  planter(k, { x: 4.1, y: PAD_TOP, z: 3.25 }, 0.6);
 
   return {
     collider: 3.4,
-    clues: [[3.35, 2.8, 2.1], [1.95, 1.2, 3.15], [-3.3, 1.6, 2.9]],
+    clues: [[3.6, 0.8, 2.6], [1.95, 1.2, 3.15], [-3.3, 1.6, 2.9]],
     update(time: number) {
       const t = time % 3.4;
       const u = THREE.MathUtils.clamp((t - 0.9) / 1.0, 0, 1);
@@ -374,7 +417,7 @@ export const buildWalletBranch: Builder = (k) => {
   // Stepped display rack: one row per kind of component, all in the same colours.
   const rack = { x: 2.35, y: PAD_TOP, z: 1.75 };
   const r = k.frame(rack);
-  const colors = [ACCENT, P.gold, P.coral, P.teal];
+  const colors = [JAGAD.violet, JAGAD.magenta, P.gold, P.white];
   for (let row = 0; row < 3; row++) {
     const y = 0.25 + row * 0.55;
     const z = 0.7 - row * 0.62;
@@ -402,7 +445,7 @@ export const buildWalletBranch: Builder = (k) => {
 
   return {
     collider: 2.8,
-    clues: [[-1.6, 1.4, 0], [planeAt.x, planeAt.y, planeAt.z], [2.35, 1.3, 1.75]],
+    clues: [[-1.5, 0.45, 0.45], [planeAt.x, planeAt.y, planeAt.z], [2.35, 1.3, 1.75]],
     update(time: number) {
       const n = plane.node;
       n.position.y = planeAt.y + Math.sin(time * 1.3) * 0.18;
@@ -481,7 +524,7 @@ export const buildWalletVault: Builder = (k) => {
     const x = (i - 1.5) * 1.5;
     const z = -1.35;
     k.bevelBox(1.24, 2.1, 1.0, 0.06, P.gunmetal, { x, y: 3.2, z });
-    k.box(1.3, 0.12, 1.06, ACCENT, { x, y: 5.24, z });
+    k.box(1.3, 0.12, 1.06, JAGAD.violet, { x, y: 5.24, z });
     k.cyl(0.32, 0.36, 0.1, 8, P.darkMetal, { x, y: 5.34, z });
     for (let row = 0; row < 5; row++) {
       const y = 3.36 + row * 0.37;
@@ -508,13 +551,13 @@ export const buildWalletVault: Builder = (k) => {
     k.box(0.95, 0.05, beltLen, P.darkMetal, { x, y: BELT_TOP - 0.04, z: mid });
     for (const lz of [front + 0.9, BELT_END - 0.4]) k.box(1.0, BELT_TOP - 0.3, 0.16, P.gunmetal, { x, z: lz });
     // Hatch in the wall, with its label.
-    k.box(1.4, 1.35, 0.4, ACCENT_DARK, { x, y: BELT_TOP - 0.2, z: front + 0.05 });
+    k.box(1.4, 1.35, 0.4, JAGAD.deep, { x, y: BELT_TOP - 0.2, z: front + 0.05 });
     k.lit.box(1.0, 0.72, 0.42, GLOW.window, { x, y: BELT_TOP, z: front + 0.06 });
     k.box(1.5, 0.12, 0.6, P.gold, { x, y: BELT_TOP + 1.12, z: front + 0.1 });
   }
   k.bevelBox(1.35, 0.85, 0.85, 0.06, P.wood, { x: -BELT_X, y: BELT_TOP - 0.1, z: BELT_END });
   for (const [dx, dz] of [[-0.3, -0.1], [0.28, 0.12], [0, -0.18]]) coin(k, 0.3, 0.12, { x: -BELT_X + dx, y: BELT_TOP + 0.75 + dz * 0.2, z: BELT_END + dz, rx: dz });
-  k.bevelBox(1.35, 0.85, 0.85, 0.06, ACCENT, { x: BELT_X, y: BELT_TOP - 0.1, z: BELT_END });
+  k.bevelBox(1.35, 0.85, 0.85, 0.06, JAGAD.violet, { x: BELT_X, y: BELT_TOP - 0.1, z: BELT_END });
   notes(k, { x: BELT_X, y: BELT_TOP + 0.75, z: BELT_END + 0.1, ry: 0.15 });
   notes(k, { x: BELT_X, y: BELT_TOP + 0.91, z: BELT_END - 0.05, ry: -0.2 });
 
