@@ -23,6 +23,8 @@ const DOOR_W = 4.4;
 const DOOR_H = 2.45;
 const FACADE_W = 6.5;
 const FACADE_H = 3.6;
+/** Base of the name board; the gap below it is where the popup's notch pin hangs. */
+const SIGN_Y = PAD + FACADE_H + 0.95;
 /** Resting fold of the accordion leaves; the doors scale away from it. */
 const LEAF_ANGLE = Math.PI / 4;
 const CYCLE = 9;
@@ -200,9 +202,9 @@ export const buildFoldHangar: Builder = (k) => {
 
   facade(k);
   // Name on top of the screen.
-  for (const sx of [-1, 1]) k.box(0.16, 0.5, 0.16, P.gunmetal, { x: sx * 1.8, y: PAD + FACADE_H - 0.1, z: FRONT_Z });
-  k.bevelBox(5.1, 1.35, 0.26, 0.08, SLATE, { y: PAD + FACADE_H + 0.15, z: FRONT_Z });
-  k.sign(PLACES['fold-hangar'].sign, 4.85, 1.15, { y: PAD + FACADE_H + 0.25, z: FRONT_Z + 0.14 }, { board: '#1a2240', ink: '#f4f6fc', lit: true, frameless: true });
+  for (const sx of [-1, 1]) k.box(0.16, 1.2, 0.16, SLATE, { x: sx * 1.8, y: PAD + FACADE_H - 0.1, z: FRONT_Z });
+  k.bevelBox(5.1, 1.35, 0.26, 0.08, SLATE, { y: SIGN_Y, z: FRONT_Z });
+  k.sign(PLACES['fold-hangar'].sign, 4.85, 1.15, { y: SIGN_Y + 0.1, z: FRONT_Z + 0.14 }, { board: '#1a2240', ink: '#f4f6fc', lit: true, frameless: true });
 
   const doors = ([-1, 1] as const).map((s) => {
     const d = k.part({ x: s * (DOOR_W / 2), y: PAD, z: FRONT_Z + 0.24 });
@@ -218,14 +220,14 @@ export const buildFoldHangar: Builder = (k) => {
   return {
     collider: 3.7,
     clues: [
-      [0, PAD + DOOR_H + 0.55, FRONT_Z + 0.4],
+      [0, PAD + FACADE_H - 0.6, FRONT_Z + 0.3],
       [TRAY.x, 1.0, TRAY.z],
       [3.1, 0.8, 2.6],
     ],
     update(time: number) {
       const fold = foldAmount(time);
-      wings[0].node.rotation.z = -fold * 1.35;
-      wings[1].node.rotation.z = fold * 1.35;
+      wings[0].node.rotation.z = -fold * 0.9;
+      wings[1].node.rotation.z = fold * 0.9;
       // Doors shut a little as the tray tucks in: same leaf length, new angle.
       const a = 1.15 - fold * 0.55;
       for (const d of doors) d.node.scale.set(Math.cos(a) / Math.cos(LEAF_ANGLE), 1, Math.sin(a) / Math.sin(LEAF_ANGLE));
