@@ -16,7 +16,7 @@
   vertical-align: -0.16em;
 }
 
-/* ---- Intro bubble, anchored above the tank ---- */
+/* ---- Intro bubble, anchored to the tank by ui/dialog.ts ---- */
 .bubble {
   --pad-y: 10px;
   z-index: 15; /* over the HUD, until the last line is read */
@@ -25,7 +25,8 @@
   grid-template: 'face who' auto 'face text' auto 'dots dots' auto / auto 1fr;
   column-gap: 16px;
   width: min(500px, 100vw - 24px);
-  translate: -50% calc(-100% - 12px);
+  margin: 8px 0;
+  translate: -50%;
   transform-origin: 50% 100%;
   font-size: 16px;
   line-height: 1.45;
@@ -62,7 +63,7 @@
 }
 .bubble .who {
   grid-area: who;
-  font-size: 17px;
+  font-weight: 900;
 }
 .bubble .text {
   grid-area: text;
@@ -182,9 +183,23 @@
 
 /* Touch: above the stick and the FIRE button, or between them. */
 body.is-touch .comms {
-  bottom: calc(126px + var(--safe-bottom));
+  bottom: calc(122px + var(--safe-bottom));
 }
-@media (max-width: 640px), (max-height: 520px) {
+@media (max-width: 700px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  /* The HUD fills the top: the bubble hangs below the tank, over the controls. */
+  .bubble {
+    margin-bottom: calc(122px + var(--safe-bottom));
+    transform-origin: 50% 0;
+  }
+  .bubble::after {
+    top: -13px;
+    bottom: auto;
+    border-width: 3px 0 0 3px;
+    border-radius: 5px 0 0;
+    background: var(--face);
+    box-shadow: inset 3px 3px 0 var(--white);
+    clip-path: polygon(0 120%, 0 0, 120% 0);
+  }
   .bubble,
   .radio {
     font-size: 15px;
@@ -220,7 +235,7 @@ body.is-touch .comms {
   }
 }
 /* Narrow: the face beside the names, the words over the full width. */
-@media (max-width: 640px) {
+@media (max-width: 700px) and (orientation: portrait) {
   .bubble > svg,
   .radio > svg {
     width: 49px;
@@ -251,8 +266,14 @@ body.is-touch .comms {
   .radio-body {
     clear: left;
   }
+  .hold-fire-plate {
+    --pad-x: 11px;
+  }
+  .hold-fire-head {
+    font-size: 16px;
+  }
 }
-@media (max-height: 520px) {
+@media (max-height: 500px) and (orientation: landscape) {
   .bubble > svg,
   .radio > svg {
     width: 56px;
@@ -260,7 +281,8 @@ body.is-touch .comms {
   }
   .bubble {
     grid-template: 'face who dots' auto 'face text text' auto / auto 1fr auto;
-    width: min(640px, 100vw - 24px);
+    width: calc(100vw - 264px - var(--safe-left) - var(--safe-right));
+    margin-bottom: calc(10px + var(--safe-bottom));
   }
   .bubble .dots {
     gap: 7px;

@@ -1,10 +1,11 @@
 /**
  * ui/dialog.ts — intro speech bubble (PRD §8.3).
  *
- * A cream plate with the pixel commander and a tail, anchored above the tank by
- * projecting the tank's world position to screen space every frame. Three steps
- * of copy (step 2 has a touch variant); advance on SPACE / click / tap; one lamp
- * per step. After step 3 the bubble dismisses permanently (per-visit; done=true).
+ * A cream plate with the pixel commander and a tail, anchored to the tank by
+ * projecting its world position to screen space every frame: above it, or on
+ * phones, where the HUD fills the top, below it. Three steps of copy (step 2 has
+ * a touch variant); advance on SPACE / click / tap; one lamp per step. After
+ * step 3 the bubble dismisses permanently (per-visit; done=true).
  */
 
 import type { IntroDialog } from '../types';
@@ -14,7 +15,13 @@ import { showTyped } from './typewriter';
 
 const WHO = `Commander ${FIRST_NAME}`;
 const TYPE_CPS = 45; // typewriter chars/second
-const TOP_ROOM = 20; // px: the tail below the bubble and a gap above it
+const TAIL = 12; // px
+/** Anchor over the turret to the tank's lower edge, as a share of the screen's height (the camera never zooms). */
+const TANK_HEIGHT = 0.19;
+/** The phones of comms.css. */
+const phone = window.matchMedia(
+  '(max-width: 700px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape)',
+);
 
 interface Step {
   text: string;
@@ -164,9 +171,14 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
       return;
     }
     bubble.classList.remove('hidden');
+    // Without enough room it comes over the tank; its margins stay free.
+    const height = bubble.offsetHeight;
+    const { marginTop, marginBottom } = getComputedStyle(bubble);
+    const top = phone.matches
+      ? Math.min(p.y + TANK_HEIGHT * window.innerHeight + TAIL, window.innerHeight - parseFloat(marginBottom) - height)
+      : Math.max(p.y - TAIL - height, parseFloat(marginTop));
     bubble.style.left = `${p.x}px`;
-    // A tall bubble on a short screen comes down over the tank rather than leave the top.
-    bubble.style.top = `${Math.max(p.y, bubble.offsetHeight + TOP_ROOM)}px`;
+    bubble.style.top = `${top - parseFloat(marginTop)}px`;
   }
 
   return api;
