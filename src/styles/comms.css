@@ -296,6 +296,36 @@ body.is-touch .comms {
     width: calc(100vw - 264px - var(--safe-left) - var(--safe-right));
   }
 }
+/* Phones: the site's sign and its report say enough, so the radio is off and the
+   warning is one line. */
+@media (max-width: 700px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  body.is-touch {
+    .radio {
+      display: none;
+    }
+    .hold-fire {
+      justify-content: center;
+    }
+    .stop-sign {
+      width: 52px;
+      height: 52px;
+      margin-right: -14px;
+    }
+    .hold-fire-plate {
+      --pad-y: 6px;
+      --lip: 5px;
+      flex: none;
+      padding-left: 22px;
+    }
+    .hold-fire-head {
+      font-size: 15px;
+    }
+    .hold-fire-body {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .bubble:not(.hidden),
   .radio:not(.hidden),

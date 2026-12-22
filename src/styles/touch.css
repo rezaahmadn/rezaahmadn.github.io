@@ -78,29 +78,6 @@
   background: conic-gradient(rgba(28, 37, 65, 0.6) var(--sweep, 0deg), transparent 0deg);
   pointer-events: none;
 }
-.rotate-hint {
-  --pad-x: 8px;
-  --pad-y: 5px;
-  --lip: 5px;
-  position: absolute;
-  left: 50%;
-  bottom: var(--corner);
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  width: 124px;
-  border-radius: 15px;
-  font-size: 14px;
-  line-height: 1.2;
-  text-align: center;
-  pointer-events: auto;
-  transform: translateX(-50%);
-  transition: opacity 300ms ease;
-}
-.rotate-hint.hidden {
-  opacity: 0;
-  pointer-events: none;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .fire-btn {

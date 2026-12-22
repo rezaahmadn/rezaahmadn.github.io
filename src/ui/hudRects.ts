@@ -6,7 +6,7 @@
 
 /** The joystick only where it rests: under the thumb it is part of the driving. */
 const PANELS = [
-  '.hud-panel, .minimap, .hud-btn, .fire-btn, .joystick:not(.held), .rotate-hint',
+  '.hud-panel, .minimap, .hud-btn, .fire-btn, .joystick:not(.held)',
   '.radio:not(.hidden), .hold-fire:not(.hidden)', // on a phone they reach far up
 ].join();
 const REFRESH_MS = 500;
@@ -18,7 +18,7 @@ export function createHudRects(): () => readonly DOMRect[] {
     const now = performance.now();
     if (now - measuredAt > REFRESH_MS) {
       measuredAt = now;
-      rects = Array.from(document.querySelectorAll(PANELS), (el) => el.getBoundingClientRect());
+      rects = Array.from(document.querySelectorAll(PANELS), (el) => el.getBoundingClientRect()).filter((r) => r.width > 0);
     }
     return rects;
   };

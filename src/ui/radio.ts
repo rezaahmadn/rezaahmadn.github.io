@@ -4,6 +4,7 @@
  * update(dt, call, open): a non-blocking toast (bottom-center) about the site
  * the tank is at: the commander's picture, his name, the building's name and a
  * typewriter line. What is on the air when is decided by ui/transmission.ts.
+ * Touch phones do not show it (styles/comms.css).
  *
  * warn(company): the hold-fire warning above the toast (ui/holdFire.ts).
  *
