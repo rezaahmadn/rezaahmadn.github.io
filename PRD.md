@@ -109,7 +109,7 @@ y(v, t) = WATER_LEVEL
 - Camera and UI must respect `visualViewport`/safe-area insets (notches).
 
 ### 5.7 Destruction
-What each kind takes is one table, `world/scenery/catalog.ts`: the slowest ram that breaks it, the share of its speed the tank loses, and how it breaks. Nothing gives way below 0.6 units/s, and a ram that is too slow only shakes a thing, or shoves it if it stands on wheels. A shell breaks whatever a ram does.
+What each kind takes is one table, `world/scenery/catalog.ts`: the slowest ram that breaks it, the share of its speed the tank loses, and how it breaks. A tank that stands against something and gets throttle breaks it too: half a second of full throttle, longer at part throttle, counts as a ram at 2.5 units/s. What holds is asked once and then only holds. Nothing gives way below 0.6 units/s, and a ram that is too slow only shakes a thing, or shoves it if it stands on wheels. A shell breaks whatever a ram does.
 
 | What | How | Speed lost |
 |---|---|---|

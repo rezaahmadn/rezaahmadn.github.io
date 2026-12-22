@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { GUN_REACH } from '../src/config';
+import { GUN_REACH, TANK_LENGTH } from '../src/config';
 import type { FX } from '../src/fx/explosion';
 import type { InputSystem, PlacedPOI, POISystem, WaterSystem } from '../src/types';
 import { createProjectiles } from '../src/tank/projectile';
@@ -81,6 +81,29 @@ function range(things: readonly Placed[], site?: { z: number; radius: number }, 
 /** How far from its middle a shell can strike it. */
 const reach = (kind: KindName): number => Math.max(kindOf(kind).hit, ...(kindOf(kind).parts ?? []).map(([x, , radius]) => Math.abs(x) + radius));
 const solidKinds = (Object.keys(KINDS) as KindName[]).filter((k) => kindOf(k).solid.length > 0);
+
+describe('a tank that starts right against something', () => {
+  const breakable = solidKinds.filter((k) => kindOf(k).breaks && k !== 'gapura');
+  const against = (kind: KindName) => {
+    const deep = Math.max(...kindOf(kind).solid.map(([, z, radius]) => Math.abs(z) + radius));
+    return range([{ kind, x: 0, z: -TANK_LENGTH / 2 - deep - 0.05 }]);
+  };
+
+  it.each(breakable)('pushes over a %s, and only with throttle', (kind) => {
+    const r = against(kind);
+    r.run(1.5);
+    expect(r.ctx.colliders.length).toBeGreaterThan(0);
+    r.drive(4);
+    expect(r.ctx.colliders).toHaveLength(0);
+    expect(r.tank.position.z).toBeLessThan(-3);
+  });
+
+  it('is held by a tank on display', () => {
+    const r = against('heavy-tank');
+    r.drive(4);
+    expect(r.ctx.colliders).toHaveLength(kindOf('heavy-tank').solid.length);
+  });
+});
 
 describe('shells fired at close range', () => {
   it('the muzzle is GUN_REACH ahead of the tank', () => {
