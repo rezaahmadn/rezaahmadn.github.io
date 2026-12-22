@@ -65,6 +65,10 @@ function range(things: readonly Placed[], site?: { z: number; radius: number }) 
       controls.throttle = 0;
       run(0.5);
     },
+    aimedAt: () => {
+      const { position, direction } = tank.aim();
+      return shells.aimedAt(position, direction) !== null;
+    },
     fire: () => {
       const { position, direction } = tank.getMuzzle();
       shells.fire(position, direction);
@@ -122,6 +126,16 @@ describe('shells fired at close range', () => {
     r.run(1);
     r.fire();
     expect(r.blasts[0].z).toBeLessThan(-8);
+  });
+
+  it('reach the site that aimedAt promises', () => {
+    for (let z = -6; z > -60; z -= 3) {
+      const r = range([], { z, radius: 4 });
+      const promised = r.aimedAt();
+      r.fire();
+      expect(r.reports(), `site at ${z}`).toBe(promised ? 1 : 0);
+    }
+    expect(range([], { z: 12, radius: 7 }).aimedAt()).toBe(false);
   });
 
   it('open the report of a site ahead, not of one the barrel only starts in', () => {

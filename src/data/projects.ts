@@ -32,6 +32,8 @@ export interface Project {
   building?: PoiBuilding; // omit → auto-alternate wrecked/house by index
   /** Commander Reza's radio quip when the tank first drives near this POI. */
   radioLine?: string;
+  /** The real company this was built for: aiming at its building shows a warning. */
+  company?: string;
   /** Hide from the classic page's project list (still a POI in the game) —
    *  e.g. the About-me HQ, which duplicates the classic page's About section. */
   classicHidden?: boolean;
@@ -54,9 +56,10 @@ const PROJECTS: Project[] = [
     tech: ['React Native', 'TypeScript', 'Solana', 'Zustand', 'Fastlane'],
     url: 'https://play.google.com/store/apps/details?id=to.jagad.wallet',
     building: 'wallet-bank',
+    company: 'Jagad',
     featured: true,
     radioLine:
-      "Bank, main branch, the one with a wallet on the roof. That's J-Wallet, a wallet and payment app for Indonesia, released on Google Play. Fire for the field report. Over.",
+      "Bank, main branch, the one with a wallet on the roof. That's J-Wallet, a wallet and payment app for Indonesia, released on Google Play. Friendly ground, so aim gently. Over.",
   },
   {
     id: 'jwallet-miniapp',
@@ -66,8 +69,9 @@ const PROJECTS: Project[] = [
     tech: ['React', 'TypeScript', 'Vite', 'styled-components', 'TON'],
     url: 'https://t.me/JagadWalletBot',
     building: 'wallet-branch',
+    company: 'Jagad',
     radioLine:
-      'Bank, mini branch, the one with the paper plane. Same wallet, now inside Telegram, at about ninety percent feature parity. Put a shell on it. Over.',
+      'Bank, mini branch, the one with the paper plane. Same wallet, now inside Telegram, at about ninety percent feature parity. Friendly, so aim gently. Over.',
   },
   {
     id: 'jwallet-backend',
@@ -77,8 +81,9 @@ const PROJECTS: Project[] = [
     tech: ['Node.js', 'TypeScript', 'Express', 'Prisma', 'Solana'],
     // No public link — internal backend. The popup shows CLASSIFIED instead.
     building: 'wallet-vault',
+    company: 'Jagad',
     radioLine:
-      "That's the bank vault, soldier. Behind the vault door sits the engine of J-Wallet: escrow workers and crypto-to-fiat settlement. Test the walls. Over.",
+      "That's the bank vault, soldier. Behind the vault door sits the engine of J-Wallet: escrow workers and crypto-to-fiat settlement. Friendly walls. Over.",
   },
   {
     id: 'easyidrbot',
@@ -88,8 +93,9 @@ const PROJECTS: Project[] = [
     tech: ['TypeScript', 'Telegram Bot API'],
     url: 'https://t.me/easyIDRBot',
     building: 'bot-station',
+    company: 'Jagad',
     radioLine:
-      "Robot radio station ahead, under the tall mast. The robot is a Telegram bot made for the Coinfest Asia conference, and it outlived the event as Jagad's onboarding path. Light it up. Over.",
+      "Robot radio station ahead, under the tall mast. The robot is a Telegram bot made for the Coinfest Asia conference, and it outlived the event as Jagad's onboarding path. It's friendly. Over.",
   },
   {
     id: 'adx-asia-2026',
@@ -99,8 +105,9 @@ const PROJECTS: Project[] = [
     tech: ['React', 'TypeScript', 'Node.js', 'Prisma', 'PostgreSQL'],
     // Internal tools — nothing public to link. The popup shows CLASSIFIED.
     building: 'office-hq',
+    company: 'ADX Asia',
     radioLine:
-      'ADX head office, the one with the billboard on the roof. Their trade is out-of-home advertising. Inside: internal apps for approvals, permissions and reports. Classified, but a valid target. Fire. Over.',
+      'ADX head office, the one with the billboard on the roof. Their trade is out-of-home advertising. Inside: internal apps for approvals, permissions and reports. Classified, and friendly. Over.',
   },
   {
     id: 'adx-asia',
@@ -110,8 +117,9 @@ const PROJECTS: Project[] = [
     tech: ['Vue.js', 'SCSS', 'Node.js', 'Firebase'],
     url: 'https://adxasia.co.id/',
     building: 'billboard-yard',
+    company: 'ADX Asia',
     radioLine:
-      'Billboard yard, soldier. ADX Asia, 2022: billboards, videotrons, balihos. The crates are Stack, their operations app, and the fresh poster is the landing page rework. One round, on target. Over.',
+      'Billboard yard, soldier. ADX Asia, 2022: billboards, videotrons, balihos. The crates are Stack, their operations app, and the fresh poster is the landing page rework. Friendly ground. Over.',
   },
   {
     id: 'commander-hq',

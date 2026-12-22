@@ -121,6 +121,9 @@ function projectToScreen(world: THREE.Vector3): { x: number; y: number } | null 
   };
 }
 
+/** Seconds between looks at what the gun points at. */
+const AIM_CHECK_S = 0.1;
+
 // --- Boot -------------------------------------------------------------------
 async function boot(): Promise<void> {
   // 1) Loading screen + asset load.
@@ -272,6 +275,15 @@ async function boot(): Promise<void> {
   const SHADOW_FAR_BIAS = 3;
   let fireTimer = FIRE_COOLDOWN; // ready to fire on the very first press
   let firstShotFired = false;
+  let aimTimer = 0;
+
+  /** The real company the gun points at, until its report has been opened. */
+  function companyInSights(): string | null {
+    if (!dialog.done || input.paused) return null;
+    const { position, direction } = tank.aim();
+    const site = projectiles.aimedAt(position, direction)?.site;
+    return site?.company && !visited.has(site.id) ? site.company : null;
+  }
 
   function tick(): void {
     const dt = Math.min(clock.getDelta(), 0.05); // clamp post-tab-switch spikes
@@ -306,6 +318,11 @@ async function boot(): Promise<void> {
     scenery.update(dt, tank.position);
     projectiles.update(dt);
     poi.update(dt, tank.position);
+    aimTimer += dt;
+    if (aimTimer >= AIM_CHECK_S) {
+      aimTimer = 0;
+      radio.warn(companyInSights());
+    }
     fx.update(dt);
     dialog.update();
 

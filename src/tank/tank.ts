@@ -317,19 +317,24 @@ export function createTank(
     barrel.position.x = barrelRest - RECOIL_DIST * back;
   }
 
-  function getMuzzle(): { position: THREE.Vector3; direction: THREE.Vector3 } {
+  function aim(): { position: THREE.Vector3; direction: THREE.Vector3 } {
     object.updateMatrixWorld(true);
     const position = muzzle.getWorldPosition(new THREE.Vector3());
     const direction = LINE_OF_FIRE.clone().transformDirection(muzzle.matrixWorld);
+    return { position, direction };
+  }
+
+  function getMuzzle(): { position: THREE.Vector3; direction: THREE.Vector3 } {
     // Called exactly once per shot (from main's fire block), so trigger recoil here.
     sinceShot = 0;
     suspension.kick(Math.cos(turret.rotation.y), -Math.sin(turret.rotation.y));
-    return { position, direction };
+    return aim();
   }
 
   return {
     object,
     position: object.position,
+    aim,
     getMuzzle,
     update,
   };

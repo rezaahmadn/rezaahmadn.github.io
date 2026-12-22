@@ -648,16 +648,22 @@ body.is-touch .touch-only {
 /* ============================================================
    Radio transmission toast (bottom-center, above the seed chip)
    ============================================================ */
-.radio {
+.comms {
   position: fixed;
   left: 50%;
   bottom: calc(46px + var(--safe-bottom));
   transform: translateX(-50%);
   width: min(480px, 88vw);
-  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
   text-align: center;
-  transition: opacity 250ms ease;
   z-index: 14;
+}
+.radio {
+  pointer-events: auto;
+  transition: opacity 250ms ease;
   /* Boxed panel (matches the intro bubble) — bare text was unreadable over
      bright terrain. */
   background: var(--panel);
@@ -667,7 +673,7 @@ body.is-touch .touch-only {
   padding: 10px 16px 12px;
 }
 /* Clear of the FIRE button, which the line asks you to press. */
-body.is-touch .radio {
+body.is-touch .comms {
   bottom: calc(116px + var(--safe-bottom));
 }
 .radio.hidden {
@@ -687,6 +693,33 @@ body.is-touch .radio {
   line-height: 1.45;
   color: var(--ink);
   min-height: 1.4em;
+}
+/* The warning over the toast while the gun is on a real company's building. */
+.hold-fire {
+  align-self: center;
+  background: #3a1512;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 8px 14px 10px;
+  transition: opacity 150ms ease;
+}
+.hold-fire.hidden {
+  opacity: 0;
+}
+.hold-fire-head {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffab91;
+}
+.hold-fire-body {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
 }
 
 /* ============================================================

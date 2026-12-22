@@ -74,3 +74,17 @@ describe('landmarks', () => {
     expect(console.error).toHaveBeenCalledTimes(4);
   });
 });
+
+describe('hold-fire warning', () => {
+  it('covers every building made for Jagad and ADX Asia, and nothing else', () => {
+    const warned = getGameSites().flatMap((s) => (s.company ? [`${s.id}: ${s.company}`] : []));
+    expect(warned).toEqual([
+      'jwallet-mobile: Jagad',
+      'jwallet-miniapp: Jagad',
+      'jwallet-backend: Jagad',
+      'easyidrbot: Jagad',
+      'adx-asia-2026: ADX Asia',
+      'adx-asia: ADX Asia',
+    ]);
+  });
+});

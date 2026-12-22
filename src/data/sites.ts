@@ -23,6 +23,8 @@ export interface Site {
   /** Popup link label; the popup falls back to "Deploy to project →". */
   ctaLabel?: string;
   radioLine?: string;
+  /** The real company behind a project; the game warns before you shell it. */
+  company?: string;
   building: PoiBuilding;
   /** What the building is and what its props mean; scenery fallbacks have none. */
   place?: Place;
@@ -44,6 +46,7 @@ export function getGameSites(): Site[] {
     tech: p.tech,
     url: p.url,
     radioLine: p.radioLine,
+    company: p.company,
     // validateProjects() always fills building in.
     building: p.building ?? 'wrecked-building',
     place: placeOf(p.building ?? 'wrecked-building'),

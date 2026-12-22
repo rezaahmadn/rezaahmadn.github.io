@@ -45,6 +45,10 @@ const NOSE = TANK_LENGTH / 2 / GUN_REACH;
 // Scratch, so no Vector3 is allocated per shell per frame.
 const _dir = new THREE.Vector3();
 const _from = new THREE.Vector3();
+const _pos = new THREE.Vector3();
+const _vel = new THREE.Vector3();
+/** Time step of the predicted flight, one frame: longer steps drop short at the end of the range. */
+const AIM_STEP = 1 / 60;
 
 export function createProjectiles(
   ctx: GameContext,
@@ -128,6 +132,19 @@ export function createProjectiles(
     orient(s);
   }
 
+  function aimedAt(origin: THREE.Vector3, dir: THREE.Vector3): PlacedPOI | null {
+    _pos.copy(origin);
+    _vel.copy(dir).normalize().multiplyScalar(SHELL_SPEED);
+    for (let t = 0; t < SHELL_LIFETIME; t += AIM_STEP) {
+      _vel.y += SHELL_GRAVITY * AIM_STEP;
+      _pos.addScaledVector(_vel, AIM_STEP);
+      const site = poi.hitTest(_pos);
+      if (site) return site;
+      if (_pos.y <= ctx.sampleGround(_pos.x, _pos.z).height) return null;
+    }
+    return null;
+  }
+
   function update(dt: number): void {
     sinceLastFire += dt;
 
@@ -188,5 +205,5 @@ export function createProjectiles(
     }
   }
 
-  return { fire, update };
+  return { fire, aimedAt, update };
 }

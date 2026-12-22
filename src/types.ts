@@ -166,12 +166,16 @@ export interface POISystem {
 export interface TankSystem {
   object: THREE.Object3D;
   position: THREE.Vector3;
+  /** Where the bore is and points, without firing. */
+  aim(): { position: THREE.Vector3; direction: THREE.Vector3 };
   getMuzzle(): { position: THREE.Vector3; direction: THREE.Vector3 };
   update(dt: number): void;
 }
 
 export interface ProjectileSystem {
   fire(origin: THREE.Vector3, dir: THREE.Vector3): void;
+  /** The site a shell fired now would reach over open ground. Scenery in the way is not looked at. */
+  aimedAt(origin: THREE.Vector3, dir: THREE.Vector3): PlacedPOI | null;
   update(dt: number): void;
 }
 
@@ -258,6 +262,8 @@ export interface RadioCall {
 export interface RadioSystem {
   /** Once per frame. The radio is silent and hidden while `open` is false. */
   update(dt: number, call: RadioCall | null, open: boolean): void;
+  /** Warn that a real company's building is in the line of fire; null ends it. */
+  warn(company: string | null): void;
   finale(): void;
 }
 

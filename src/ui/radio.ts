@@ -5,12 +5,15 @@
  * the tank is at: a header that names the building and a typewriter body. What
  * is on the air when is decided by ui/transmission.ts.
  *
+ * warn(company): the hold-fire warning above the toast (ui/holdFire.ts).
+ *
  * finale(): the one modal moment, an input-pausing radio card in the popup's
  * style, shown when every site has been visited, with contact and resume links.
  */
 
 import type { InputSystem, RadioCall, RadioSystem } from '../types';
 import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
+import { createHoldFire } from './holdFire';
 import { createModal } from './modal';
 import { createTransmission, type OnAir } from './transmission';
 
@@ -37,7 +40,11 @@ export function createRadio(input: InputSystem): RadioSystem {
   `;
   const head = toast.querySelector('.radio-head') as HTMLElement;
   const body = toast.querySelector('.radio-body') as HTMLElement;
-  root.appendChild(toast);
+  const comms = document.createElement('div');
+  comms.className = 'comms';
+  root.appendChild(comms);
+  const holdFire = createHoldFire(comms);
+  comms.appendChild(toast);
 
   const transmission = createTransmission();
   let shown: OnAir | null = null;
@@ -110,5 +117,5 @@ export function createRadio(input: InputSystem): RadioSystem {
     modal.open();
   }
 
-  return { update, finale };
+  return { update, warn: holdFire.warn, finale };
 }
