@@ -3,9 +3,12 @@
  *
  * A native <dialog>, so the browser keeps focus inside, makes the rest of the
  * page inert, closes on Esc and gives focus back. On top of that it pauses the
- * game's input, closes on a press outside the card, and ignores presses for a
+ * game's input, closes on a click outside the card, and ignores presses for a
  * moment after opening: a player still hammering FIRE must not hit a button
  * that just appeared under their finger.
+ *
+ * iOS before 15.4 does not know <dialog>. There the same element covers the page
+ * by CSS alone, and this file does the closing.
  */
 
 import type { InputSystem } from '../types';
@@ -37,30 +40,57 @@ export function createModal(root: HTMLElement, input: InputSystem, options: Moda
   const card = dialog.firstElementChild as HTMLElement;
   if (options.className) card.classList.add(options.className);
   root.appendChild(dialog);
+  const native = typeof dialog.showModal === 'function';
+  if (!native) {
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+  }
+  const isOpen = (): boolean => dialog.hasAttribute('open');
 
   let openedAt = 0;
   const guarded = (): boolean => performance.now() - openedAt < PRESS_GUARD_MS;
 
   function open(): void {
-    if (dialog.open) return;
+    if (isOpen()) return;
     openedAt = performance.now();
     input.paused = true;
-    dialog.showModal();
+    if (native) {
+      dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+      card.focus();
+    }
     card.scrollTop = 0;
+  }
+
+  function close(): void {
+    if (native) {
+      dialog.close();
+    } else if (isOpen()) {
+      dialog.removeAttribute('open');
+      dialog.dispatchEvent(new Event('close'));
+    }
   }
 
   dialog.addEventListener('close', () => {
     input.paused = false;
   });
+  // Close on the click, the last event of a tap: after an earlier one the click
+  // would land on whatever is under the dialog. A drag that only ends outside the
+  // card is no click outside it.
+  let pressedOutside = false;
   dialog.addEventListener('pointerdown', (e) => {
-    if (e.target === dialog && !guarded()) dialog.close();
+    pressedOutside = e.target === dialog && !guarded();
   });
   dialog.addEventListener(
     'click',
     (e) => {
-      if (!guarded()) return;
-      e.preventDefault();
-      e.stopPropagation();
+      if (guarded()) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (e.target === dialog && pressedOutside) {
+        close();
+      }
     },
     { capture: true },
   );
@@ -69,14 +99,15 @@ export function createModal(root: HTMLElement, input: InputSystem, options: Moda
   dialog.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.code === 'Space' && e.target === card) e.preventDefault();
+    if (e.code === 'Escape' && !native) close();
   });
 
   return {
     card,
     get isOpen() {
-      return dialog.open;
+      return isOpen();
     },
     open,
-    close: () => dialog.close(),
+    close,
   };
 }
