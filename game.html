@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, maximum-scale=1.0"
+    />
+    <meta name="theme-color" content="#77903c" />
+    <title>PLAYER 2 — Reza's playable portfolio</title>
+    <meta
+      name="description"
+      content="PLAYER 2: Reza Ahmad Nurfauzan's portfolio as a 3D world — drive a tank, shoot the buildings, get the field reports. Software engineer at ADX Asia — React, React Native, TypeScript, Node.js. Prefer a normal site? Two doors at the entrance."
+    />
+    <link rel="canonical" href="https://rezaahmadn.github.io/game.html" />
+    <meta property="og:title" content="PLAYER 2 — Reza's playable portfolio" />
+    <meta
+      property="og:description"
+      content="A portfolio you drive a tank through. WASD to move, SPACE to fire — shoot a building to open its field report. By Reza Ahmad Nurfauzan, software engineer at ADX Asia."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rezaahmadn.github.io/game.html" />
+    <meta property="og:image" content="https://rezaahmadn.github.io/og-game.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -3 20 20' shape-rendering='crispEdges'%3E%3Cpath fill='%231c2541' d='M6 0h5v1h-5zM5 1h1v1h-1zM11 1h2v1h-2zM4 2h1v1h-1zM12 2h8v1h-8zM4 3h1v1h-1zM19 3h1v1h-1zM4 4h1v1h-1zM12 4h8v1h-8zM1 5h4v1h-4zM12 5h4v1h-4zM0 6h1v1h-1zM4 6h8v1h-8zM16 6h2v1h-2zM0 7h1v1h-1zM18 7h1v1h-1zM0 8h1v1h-1zM17 8h2v1h-2zM0 9h19v1h-19zM0 10h1v1h-1zM2 10h1v1h-1zM5 10h2v1h-2zM9 10h2v1h-2zM13 10h2v1h-2zM17 10h1v1h-1zM19 10h1v1h-1zM0 11h1v1h-1zM2 11h1v1h-1zM5 11h2v1h-2zM9 11h2v1h-2zM13 11h2v1h-2zM17 11h1v1h-1zM19 11h1v1h-1zM1 12h1v1h-1zM4 12h2v1h-2zM9 12h2v1h-2zM14 12h2v1h-2zM18 12h1v1h-1zM2 13h16v1h-16z'/%3E%3Cpath fill='%23c9a227' d='M10 1h1v1h-1zM6 2h6v1h-6zM6 3h6v1h-6zM5 4h6v1h-6zM5 5h1v1h-1zM15 6h1v1h-1zM2 7h15v1h-15zM1 8h1v1h-1z'/%3E%3Cpath fill='%23f3d774' d='M6 1h4v1h-4zM5 2h1v1h-1zM5 3h1v1h-1zM12 3h7v1h-7zM1 6h3v1h-3zM12 6h3v1h-3zM1 7h1v1h-1z'/%3E%3Cpath fill='%238a6a12' d='M11 4h1v1h-1zM6 5h6v1h-6zM17 7h1v1h-1zM2 8h15v1h-15z'/%3E%3Cpath fill='%23565d78' d='M1 10h1v1h-1zM18 10h1v1h-1zM1 11h1v1h-1zM18 11h1v1h-1zM2 12h2v1h-2zM6 12h3v1h-3zM11 12h3v1h-3zM16 12h2v1h-2z'/%3E%3Cpath fill='%239aa0b4' d='M4 11h1v1h-1zM8 11h1v1h-1zM12 11h1v1h-1zM16 11h1v1h-1z'/%3E%3Cpath fill='%23c7cad6' d='M3 10h2v1h-2zM7 10h2v1h-2zM11 10h2v1h-2zM15 10h2v1h-2zM3 11h1v1h-1zM7 11h1v1h-1zM11 11h1v1h-1zM15 11h1v1h-1z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="app"></canvas>
+    <div id="ui">
+      <div id="loading">
+        <picture class="start-ground">
+          <source media="(orientation: portrait)" srcset="/start/tall.webp" />
+          <img src="/start/wide.webp" alt="" fetchpriority="high" />
+        </picture>
+      </div>
+      <div id="hud"></div>
+      <div id="dialog"></div>
+      <div id="radio"></div>
+      <div id="popup"></div>
+      <div id="touch-controls"></div>
+      <div id="hud-buttons"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

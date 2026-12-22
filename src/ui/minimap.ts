@@ -1,148 +1,153 @@
 /**
- * ui/minimap.ts — top-right navigation radar (PRD §8.2-adjacent).
+ * ui/minimap.ts — the round map in the top right corner (PRD §8.2).
  *
- * A HEADING-UP radar: the player tank sits locked at the centre pointing up, and
- * the whole world rotates around it as the hull turns (like a car sat-nav).
- *   - a STATIC whole-world terrain/water texture, sampled once from
- *     ctx.sampleGround over the full terrain mesh, then blitted each frame under
- *     a translate(to tank) + rotate(to heading) transform;
- *   - every POI as a dot — amber while unvisited, dim teal once its field report
- *     has been opened — with POIs beyond the view radius pinned to the rim as a
- *     chevron pointing the way there;
- *   - a rotating "N" tick around the rim so true north is always readable.
+ * It stands still, turned like the camera, which never turns either: what is up on
+ * the screen is up on the map. The whole world fits, so only the tank moves.
+ *   - the ground is a picture painted once in flat colours from ctx.sampleGround,
+ *     the higher the lighter, with the roads on top;
+ *   - a dashed line runs where the tank has to stop, darker ground beyond it;
+ *   - every site is a red mark, yellow once visited: a dot for a project, a
+ *     diamond for a landmark;
+ *   - the navy arrow is the tank, pointing the way it faces. In a far corner of the
+ *     square world, outside the round map, it waits on the rim.
  *
- * Area past the mapped terrain is filled with an open-ground tone (not a dark
- * void), so the disc always reads as full even when the tank hugs an edge.
- *
- * Per frame only cheap work happens (one transformed image blit + a few markers);
- * there is no per-frame raycasting.
+ * Per frame only cheap work happens (one image and a few marks).
  */
 
 import * as THREE from 'three';
 import type { GameContext, MinimapSystem, PlacedPOI } from '../types';
-import { WORLD_SIZE, WATER_LEVEL } from '../config';
+import { CAMERA_OFFSET, WATER_LEVEL, WORLD_BOUND, WORLD_SIZE } from '../config';
+import type { RoadLayout } from '../world/roads';
 
-// --- Layout (CSS px) --------------------------------------------------------
-const SIZE_DESKTOP = 132; // disc diameter
-const SIZE_TOUCH = 92; // smaller on phones — leaves the corner uncluttered
-const PAD = 3; // inset from canvas edge to the disc rim
-const GRID = 72; // terrain sample resolution (GRID×GRID one-time casts at build)
-const PPU_BASE = 5; // px per world unit in the pre-rendered world texture
-/** World units from the tank to the disc rim (the radar's zoom). */
-const VIEW_RADIUS = 50;
-/** The terrain texture spans the full mesh (±WORLD_SIZE/2). */
-const SAMPLE_BOUND = WORLD_SIZE / 2;
-const SAMPLE_SPAN = WORLD_SIZE;
+/** World units between ground samples, taken once. */
+const CELL = 0.7;
+const GRID = Math.round(WORLD_SIZE / CELL);
+const PPU = 5; // px per world unit in the picture of the world
+/** World units from the middle of the world to the rim: the border just shows. */
+const VIEW_RADIUS = WORLD_BOUND + 3;
+/** Turns the way the camera looks to the top of the map. */
+const TURN = -Math.PI / 2 - Math.atan2(-CAMERA_OFFSET.z, -CAMERA_OFFSET.x);
+/** The picture spans the whole terrain. */
+const HALF_WORLD = WORLD_SIZE / 2;
+/** Ground this close above the water is drawn as beach. */
+const BEACH_RISE = 0.45;
+/** Wider than life, so that roads and the border read at this scale. */
+const ROAD_WIDTH = 3.4;
+const BORDER_WIDTH = 1.3;
+const BORDER_DASH = [5, 3.25];
+/** Steeper ground than this (the normal's y) is drawn dark. */
+const BANK_NORMAL = 0.93;
 
-// --- Palette (dusk / military, tuned to style.css) --------------------------
-const COL_OOB = 'rgb(45, 53, 39)'; // open-ground fill beyond the mapped terrain
-const COL_RING = '#2c3852';
-const COL_WATER_SHALLOW = [44, 82, 100] as const;
-const COL_WATER_DEEP = [24, 50, 66] as const;
-const COL_LAND_LO = [52, 60, 42] as const; // dark olive (low ground)
-const COL_LAND_HI = [96, 108, 74] as const; // lit olive (high ground)
-const COL_POI = '#e8a23d'; // amber — unvisited
-const COL_POI_DONE = 'rgba(111, 211, 198, 0.75)'; // dim teal — visited
-const COL_TANK = '#f4f6ff';
-
-const clamp01 = (t: number): number => (t < 0 ? 0 : t > 1 ? 1 : t);
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-const lerpRgb = (a: readonly number[], b: readonly number[], t: number): string =>
-  `rgb(${Math.round(lerp(a[0], b[0], t))}, ${Math.round(lerp(a[1], b[1], t))}, ${Math.round(
-    lerp(a[2], b[2], t),
-  )})`;
+const COLOR = {
+  /** Ground from each height up. */
+  land: [[-Infinity, '#4db547'], [0.6, '#5cc04b'], [2, '#78cb50'], [3.6, '#9bd45a']] as const,
+  bank: '#3f9c3f',
+  beyond: '#3d9444',
+  sand: '#f2d684',
+  water: '#3bb5f0',
+  road: '#fffaf0',
+  site: '#d92c23',
+  visited: '#ffcb1f',
+  ink: '#1c2541',
+  white: '#ffffff',
+};
 
 export function createMinimap(
   ctx: GameContext,
   pois: PlacedPOI[],
-  isTouch: boolean,
+  roads?: RoadLayout,
 ): MinimapSystem {
   const root = document.getElementById('hud');
   if (!root) throw new Error('[minimap] missing #hud root element');
 
-  const size = isTouch ? SIZE_TOUCH : SIZE_DESKTOP;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const center = size / 2;
-  const R = size / 2 - PAD;
-  const scaleWorld = R / VIEW_RADIUS; // CSS px per world unit on the disc
-
-  // --- DOM -----------------------------------------------------------------
   const el = document.createElement('div');
   el.className = 'minimap';
-  el.style.width = `${size}px`;
-  el.style.height = `${size}px`;
-
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
-  canvas.style.width = `${size}px`;
-  canvas.style.height = `${size}px`;
   el.appendChild(canvas);
   root.appendChild(el);
 
+  // hud.css sizes the map; marks keep their size on a small one.
+  const size = canvas.clientWidth || 100;
+  const R = size / 2;
+  const scaleWorld = R / VIEW_RADIUS; // CSS px per world unit
+  const mark = size > 140 ? 4.5 : 3.6;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(size * dpr);
+  canvas.height = Math.round(size * dpr);
   const g = canvas.getContext('2d');
   if (!g) throw new Error('[minimap] 2D context unavailable');
-  g.scale(dpr, dpr); // draw in CSS px; the dpr base transform persists
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = 'high';
+  g.scale(dpr, dpr);
 
-  // Rim vignette (built once) — subtle darkening toward the edge for radar depth
-  // and to soften the seam where mapped terrain meets the open-ground fill.
-  const vignette = g.createRadialGradient(center, center, R * 0.6, center, center, R);
-  vignette.addColorStop(0, 'rgba(8, 12, 18, 0)');
-  vignette.addColorStop(1, 'rgba(8, 12, 18, 0.32)');
+  const cos = Math.cos(TURN);
+  const sin = Math.sin(TURN);
+  /** World offset from the middle → offset on the map. */
+  const onMap = (x: number, z: number): { x: number; y: number } => ({
+    x: (x * cos - z * sin) * scaleWorld,
+    y: (x * sin + z * cos) * scaleWorld,
+  });
 
-  // --- Static whole-world terrain texture, rendered ONCE -------------------
-  // Its pixel (0,0) is world (−SAMPLE_BOUND, −SAMPLE_BOUND); +x → world +x,
-  // +y → world +z. Blitted each frame under a tank-centred, heading-up transform.
-  const worldPx = Math.round(SAMPLE_SPAN * PPU_BASE);
-  const worldCanvas = document.createElement('canvas');
-  worldCanvas.width = worldPx;
-  worldCanvas.height = worldPx;
-  renderWorld(worldCanvas);
+  const ground = document.createElement('canvas');
+  ground.width = canvas.width;
+  ground.height = canvas.height;
+  paintGround();
 
-  function renderWorld(c: HTMLCanvasElement): void {
+  /** The world's picture, turned and scaled to the map. */
+  function paintGround(): void {
+    const world = document.createElement('canvas');
+    world.width = world.height = WORLD_SIZE * PPU;
+    paintWorld(world);
+    const c = ground.getContext('2d');
+    if (!c) throw new Error('[minimap] ground 2D context unavailable');
+    c.imageSmoothingQuality = 'high';
+    // The corners are cut off by hud.css.
+    c.fillStyle = COLOR.beyond;
+    c.fillRect(0, 0, ground.width, ground.height);
+    c.translate(ground.width / 2, ground.height / 2);
+    c.rotate(TURN);
+    c.scale(scaleWorld * dpr, scaleWorld * dpr);
+    c.drawImage(world, -HALF_WORLD, -HALF_WORLD, WORLD_SIZE, WORLD_SIZE);
+  }
+
+  /** Pixel (0,0) is the world's (-x, -z) corner. */
+  function paintWorld(c: HTMLCanvasElement): void {
     const w = c.getContext('2d');
     if (!w) throw new Error('[minimap] world 2D context unavailable');
+    w.fillStyle = COLOR.beyond;
+    w.fillRect(0, 0, c.width, c.height);
 
-    // Open-ground base so out-of-mesh corners never read as a void.
-    w.fillStyle = COL_OOB;
-    w.fillRect(0, 0, worldPx, worldPx);
-
-    const cell = SAMPLE_SPAN / GRID;
-    const cellPx = cell * PPU_BASE;
-
-    // Pass 1: sample heights; track land min/max for relief shading.
-    const heights = new Float32Array(GRID * GRID);
-    let lo = Infinity;
-    let hi = -Infinity;
+    const px = (v: number): number => (v + HALF_WORLD) * PPU;
     for (let j = 0; j < GRID; j++) {
       for (let i = 0; i < GRID; i++) {
-        const wx = -SAMPLE_BOUND + (i + 0.5) * cell;
-        const wz = -SAMPLE_BOUND + (j + 0.5) * cell;
-        const h = ctx.sampleGround(wx, wz).height;
-        heights[j * GRID + i] = h;
-        if (h >= WATER_LEVEL) {
-          if (h < lo) lo = h;
-          if (h > hi) hi = h;
-        }
+        const x = -HALF_WORLD + (i + 0.5) * CELL;
+        const z = -HALF_WORLD + (j + 0.5) * CELL;
+        if (Math.max(Math.abs(x), Math.abs(z)) > WORLD_BOUND) continue;
+        const { height, normal } = ctx.sampleGround(x, z);
+        if (height < WATER_LEVEL) w.fillStyle = COLOR.water;
+        else if (height < WATER_LEVEL + BEACH_RISE) w.fillStyle = COLOR.sand;
+        else if (normal.y < BANK_NORMAL) w.fillStyle = COLOR.bank;
+        else for (const [from, tone] of COLOR.land) if (height >= from) w.fillStyle = tone;
+        w.fillRect(px(x - CELL / 2), px(z - CELL / 2), CELL * PPU + 0.5, CELL * PPU + 0.5);
       }
     }
-    const span = hi - lo > 1e-3 ? hi - lo : 1;
 
-    // Pass 2: paint each cell (water shaded by depth, land by relief).
-    for (let j = 0; j < GRID; j++) {
-      for (let i = 0; i < GRID; i++) {
-        const h = heights[j * GRID + i];
-        if (h < WATER_LEVEL) {
-          w.fillStyle = lerpRgb(COL_WATER_SHALLOW, COL_WATER_DEEP, clamp01((WATER_LEVEL - h) / 3));
-        } else {
-          w.fillStyle = lerpRgb(COL_LAND_LO, COL_LAND_HI, clamp01((h - lo) / span));
-        }
-        // +1 overlap hides seams between neighbouring cells.
-        w.fillRect(i * cellPx, j * cellPx, cellPx + 1, cellPx + 1);
-      }
+    w.lineCap = 'round';
+    w.lineJoin = 'round';
+    w.strokeStyle = COLOR.road;
+    w.lineWidth = ROAD_WIDTH * PPU;
+    for (const { points } of roads?.paths ?? []) {
+      w.beginPath();
+      for (const p of points) w.lineTo(px(p.x), px(p.z));
+      w.stroke();
     }
+
+    w.strokeStyle = COLOR.white;
+    w.lineWidth = BORDER_WIDTH * PPU;
+    w.lineCap = 'butt';
+    w.setLineDash(BORDER_DASH.map((d) => d * PPU));
+    // A dash turns every corner, as on the ground.
+    w.lineDashOffset = (BORDER_DASH[0] / 2) * PPU;
+    w.strokeRect(px(-WORLD_BOUND), px(-WORLD_BOUND), 2 * WORLD_BOUND * PPU, 2 * WORLD_BOUND * PPU);
   }
 
   // --- Dynamic layer -------------------------------------------------------
@@ -152,124 +157,61 @@ export function createMinimap(
     visited.add(id);
   }
 
-  /** Small filled triangle at (x,y) pointing along `angle` (rim indicator). */
-  function chevron(x: number, y: number, angle: number, fill: string): void {
-    g!.save();
-    g!.translate(x, y);
-    g!.rotate(angle);
-    g!.beginPath();
-    g!.moveTo(4.5, 0);
-    g!.lineTo(-3, -3.4);
-    g!.lineTo(-3, 3.4);
-    g!.closePath();
+  /** Fills the current path in `fill` with a navy outline around it. */
+  function inkAndFill(fill: string): void {
+    g!.lineJoin = 'round';
+    g!.lineWidth = 2;
+    g!.strokeStyle = COLOR.ink;
+    g!.stroke();
     g!.fillStyle = fill;
     g!.fill();
-    g!.restore();
+  }
+
+  function dot(x: number, y: number): void {
+    g!.beginPath();
+    g!.arc(x, y, mark, 0, Math.PI * 2);
+  }
+
+  function diamond(x: number, y: number): void {
+    const d = mark * 1.35;
+    g!.beginPath();
+    g!.moveTo(x, y - d);
+    g!.lineTo(x + d, y);
+    g!.lineTo(x, y + d);
+    g!.lineTo(x - d, y);
+    g!.closePath();
   }
 
   function update(tankPos: THREE.Vector3, forward: THREE.Vector3): void {
-    // Rotate the map so the tank's forward points to the top of the disc.
-    // θ = −π/2 − atan2(fz, fx): forward (0,0,−1) → 0 (already north-up).
-    const theta = -Math.PI / 2 - Math.atan2(forward.z, forward.x);
-    const cos = Math.cos(theta);
-    const sin = Math.sin(theta);
+    g!.drawImage(ground, 0, 0, size, size);
 
-    g!.clearRect(0, 0, size, size);
-
-    // Clip everything to the disc.
-    g!.save();
-    g!.beginPath();
-    g!.arc(center, center, R, 0, Math.PI * 2);
-    g!.clip();
-
-    // Open-ground backdrop, then the world texture under the heading-up,
-    // tank-centred transform.
-    g!.fillStyle = COL_OOB;
-    g!.fillRect(0, 0, size, size);
-    g!.save();
-    g!.translate(center, center);
-    g!.rotate(theta);
-    g!.scale(scaleWorld, scaleWorld);
-    g!.translate(-tankPos.x, -tankPos.z);
-    g!.drawImage(worldCanvas, -SAMPLE_BOUND, -SAMPLE_BOUND, SAMPLE_SPAN, SAMPLE_SPAN);
-    g!.restore();
-
-    // Rim vignette (over terrain, under the markers).
-    g!.fillStyle = vignette;
-    g!.fillRect(0, 0, size, size);
-
-    // POIs — project each into disc pixels; pin far ones to the rim.
-    const rimAt = R - 6; // radius the clamped chevrons sit at
-    const inMax = R - 4; // beyond this a POI counts as "off radar"
     for (const p of pois) {
-      const dx = (p.position.x - tankPos.x) * scaleWorld;
-      const dz = (p.position.z - tankPos.z) * scaleWorld;
-      const ox = dx * cos - dz * sin; // rotate offset into disc space
-      const oy = dx * sin + dz * cos;
-      const done = visited.has(p.project.id);
-      const dist = Math.hypot(ox, oy);
-
-      if (dist > inMax) {
-        const a = Math.atan2(oy, ox);
-        chevron(center + Math.cos(a) * rimAt, center + Math.sin(a) * rimAt, a, done ? COL_POI_DONE : COL_POI);
-        continue;
-      }
-
-      const px = center + ox;
-      const py = center + oy;
-      if (done) {
-        g!.beginPath();
-        g!.arc(px, py, 2.6, 0, Math.PI * 2);
-        g!.fillStyle = COL_POI_DONE;
-        g!.fill();
-      } else {
-        g!.beginPath();
-        g!.arc(px, py, 5.5, 0, Math.PI * 2);
-        g!.fillStyle = 'rgba(232, 162, 61, 0.18)'; // amber glow halo
-        g!.fill();
-        g!.beginPath();
-        g!.arc(px, py, 3.2, 0, Math.PI * 2);
-        g!.fillStyle = COL_POI;
-        g!.fill();
-        g!.lineWidth = 1;
-        g!.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-        g!.stroke();
-      }
+      const at = onMap(p.position.x, p.position.z);
+      if (p.site.kind === 'landmark') diamond(R + at.x, R + at.y);
+      else dot(R + at.x, R + at.y);
+      inkAndFill(visited.has(p.site.id) ? COLOR.visited : COLOR.site);
     }
 
-    // Tank — locked at the centre, always pointing up.
+    const t = mark * 1.9;
+    const at = onMap(tankPos.x, tankPos.z);
+    const pull = Math.min(1, (R - t) / Math.max(1e-3, Math.hypot(at.x, at.y)));
+    const facing = onMap(forward.x, forward.z);
     g!.save();
-    g!.translate(center, center);
+    g!.translate(R + at.x * pull, R + at.y * pull);
+    g!.rotate(Math.atan2(facing.y, facing.x) + Math.PI / 2);
     g!.beginPath();
-    g!.moveTo(0, -5.8); // nose
-    g!.lineTo(3.8, 4.4);
-    g!.lineTo(0, 2.3);
-    g!.lineTo(-3.8, 4.4);
+    g!.moveTo(0, -t);
+    g!.lineTo(t * 0.75, t * 0.8);
+    g!.lineTo(0, t * 0.4);
+    g!.lineTo(-t * 0.75, t * 0.8);
     g!.closePath();
-    g!.fillStyle = COL_TANK;
-    g!.fill();
-    g!.lineWidth = 1;
-    g!.strokeStyle = 'rgba(10, 14, 20, 0.9)';
-    g!.stroke();
     g!.restore();
-
-    g!.restore(); // un-clip
-
-    // Rim + rotating north tick (drawn last, unclipped, crisp on the edge).
-    g!.beginPath();
-    g!.arc(center, center, R, 0, Math.PI * 2);
-    g!.lineWidth = 1.5;
-    g!.strokeStyle = COL_RING;
+    g!.lineJoin = 'round';
+    g!.lineWidth = 4;
+    g!.strokeStyle = COLOR.white;
     g!.stroke();
-
-    // North (world −z) direction in disc space = (sinθ, −cosθ).
-    const nX = center + sin * (R - 8);
-    const nY = center - cos * (R - 8);
-    g!.fillStyle = 'rgba(154, 167, 189, 0.95)';
-    g!.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
-    g!.textAlign = 'center';
-    g!.textBaseline = 'middle';
-    g!.fillText('N', nX, nY);
+    g!.fillStyle = COLOR.ink;
+    g!.fill();
   }
 
   // First paint (tank at origin, facing north) so the disc isn't blank pre-loop.

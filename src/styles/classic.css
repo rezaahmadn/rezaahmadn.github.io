@@ -1,0 +1,312 @@
+/* ============================================================
+   Résumé page, the main page: the game's type, colours and plates on
+   cream paper, calm because it is for reading. A line holds about 70 letters.
+   ============================================================ */
+html:has(> .classic-page) {
+  height: auto;
+  overflow: visible;
+  background: var(--cream);
+}
+body.classic-page {
+  height: auto;
+  overflow: visible;
+  background: var(--cream);
+  font-size: 17px;
+  line-height: 1.6;
+}
+#classic {
+  max-width: 664px;
+  margin: 0 auto;
+  padding: calc(40px + var(--safe-top)) calc(24px + var(--safe-right)) calc(56px + var(--safe-bottom))
+    calc(24px + var(--safe-left));
+}
+#classic :is(h1, h2, h3, p, ul, dl, dd) {
+  margin: 0;
+}
+#classic :is(h1, h2, h3, dt) {
+  font-weight: 900;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+#classic :is(p, li, dd) {
+  text-wrap: pretty;
+}
+#classic a:not(.plate) {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+#classic a:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+#classic .plate:focus-visible {
+  border-radius: 18px;
+}
+#classic .press {
+  --lip: 6px;
+  --pad-x: 16px;
+  --pad-y: 7px;
+  min-height: 50px;
+  box-shadow:
+    inset 0 0 0 var(--rim) var(--white),
+    inset 0 calc(-1 * (var(--lip) + var(--rim))) 0 0 var(--edge);
+  font-size: 17px;
+}
+
+.c-hero h1 {
+  font-size: clamp(33px, 7.6vw, 48px);
+  letter-spacing: -0.015em;
+}
+#classic .c-hero p {
+  margin-top: 6px;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.c-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+#classic section {
+  margin-top: 52px;
+}
+#classic h2 {
+  margin-bottom: 14px;
+  color: var(--green);
+  font-size: 30px;
+}
+#classic h3 {
+  font-size: 20px;
+}
+.c-skills {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 10px 18px;
+}
+#classic .c-skills dt {
+  line-height: inherit;
+}
+.c-exp + .c-exp {
+  margin-top: 34px;
+}
+.c-when {
+  color: var(--navy-soft);
+  white-space: nowrap;
+}
+#classic .c-exp ul {
+  margin-top: 10px;
+  padding-left: 22px;
+}
+.c-exp li + li {
+  margin-top: 7px;
+}
+.c-exp li::marker {
+  color: var(--green);
+}
+
+/* The whole section leads to the game, not only its button. */
+.c-door {
+  position: relative;
+}
+.c-door img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 4px solid var(--navy);
+  border-radius: 20px;
+  background: var(--grass);
+  object-fit: cover;
+}
+#classic .c-door p {
+  margin: 16px 0;
+}
+.c-door a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.c-project-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.c-project-head > :last-child {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-weight: 900;
+}
+/* Finger-sized, without spreading the lines. */
+.c-project-head > a {
+  margin-block: -9px;
+  padding-block: 9px;
+}
+.c-foot a {
+  padding-block: 9px;
+}
+.c-project:not(.plate) {
+  margin-top: 6px;
+  border-top: 0;
+}
+.c-project.plate h4 {
+  font-size: 22px;
+}
+.c-project {
+  padding: 18px 0;
+}
+.c-project + .c-project {
+  border-top: 2px solid var(--cream-lip);
+}
+#classic h2 + .c-project {
+  padding-top: 0;
+}
+#classic .c-project p {
+  margin-top: 6px;
+}
+.c-project .c-tech {
+  color: var(--navy-soft);
+  font-size: 16px;
+}
+.c-locked {
+  color: var(--navy-soft);
+}
+
+#classic .c-edu {
+  padding: 0;
+  list-style: none;
+}
+.c-edu li {
+  display: grid;
+}
+.c-edu li + li {
+  margin-top: 10px;
+}
+.c-foot {
+  margin-top: 60px;
+  padding-top: 24px;
+  border-top: 2px solid var(--cream-lip);
+}
+
+@media (max-width: 599px) {
+  body.classic-page {
+    font-size: 16.5px;
+    line-height: 1.55;
+  }
+  #classic {
+    padding-inline: calc(16px + var(--safe-left)) calc(16px + var(--safe-right));
+    padding-top: calc(16px + var(--safe-top));
+  }
+  .c-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  #classic .press {
+    --pad-x: 6px;
+    gap: 7px;
+    font-size: 16.5px;
+    white-space: nowrap;
+  }
+  #classic section {
+    margin-top: 42px;
+  }
+  #classic h2 {
+    font-size: 27px;
+  }
+  .c-skills {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .c-skills dd + dt {
+    margin-top: 10px;
+  }
+}
+
+/* On paper: ink on white, no plates, no way into the game, sizes in points. */
+@media print {
+  html:has(> .classic-page),
+  body.classic-page {
+    background: none;
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+  #classic {
+    max-width: none;
+    padding: 0;
+  }
+  #classic .plate {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--navy);
+  }
+  #classic section {
+    margin-top: 14pt;
+  }
+  .c-links {
+    display: flex;
+    margin-top: 6pt;
+  }
+  #classic h1 {
+    font-size: 22pt;
+  }
+  #classic h2 {
+    margin-bottom: 4pt;
+    font-size: 14pt;
+  }
+  #classic h3 {
+    font-size: 11.5pt;
+  }
+  .c-skills {
+    row-gap: 2pt;
+  }
+  .c-project .c-tech {
+    font-size: inherit;
+  }
+  .c-exp + .c-exp {
+    margin-top: 10pt;
+  }
+  .c-exp li + li,
+  .c-edu li + li,
+  #classic .c-exp ul,
+  #classic .c-project p {
+    margin-top: 2pt;
+  }
+  .c-exp-head,
+  .c-edu li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12pt;
+  }
+  #classic .c-project {
+    padding: 4pt 0;
+    border: 0;
+  }
+  #classic .press {
+    display: inline;
+    min-height: 0;
+    font-size: inherit;
+    text-decoration: underline;
+  }
+  #classic .press svg,
+  .c-project-head svg,
+  .c-door,
+  .c-foot {
+    display: none !important;
+  }
+  .c-exp li,
+  .c-project,
+  .c-edu li {
+    break-inside: avoid;
+  }
+  #classic :is(h2, h3) {
+    break-after: avoid;
+  }
+}

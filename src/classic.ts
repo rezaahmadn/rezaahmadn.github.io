@@ -1,36 +1,62 @@
 /**
- * classic.ts — the traditional single-page portfolio ("Just the facts").
+ * classic.ts — the main page: Reza's résumé as one page to read.
  *
- * Rendered from the same `getProjects()` data as the game world, so adding a
- * project to data/projects.ts updates both. Content is a web-safe subset of the
- * resume: NO phone number, NO address. Links back to the game — the two sites
- * are two doors into the same portfolio.
+ * Content is a web-safe version of the résumé PDF: NO phone number, NO address.
+ * The projects are those done for a company, from data/projects.ts, which the game
+ * uses too; the game shows more. A section near the end is the door to the game,
+ * which loads nothing here but one lazy picture.
+ * The look is the game's, kept calm for reading: plates only for the
+ * things to press.
  */
 
-import { getProjects } from './data/projects';
-
-const LINKEDIN = 'https://www.linkedin.com/in/rezaahmadn/';
-const GITHUB = 'https://github.com/rezaahmadn';
-const EMAIL = 'rezaahmadn@gmail.com';
+import { getClassicProjects, type Project } from './data/projects';
+import {
+  EMAIL_URL,
+  GITHUB_URL,
+  HEADLINE,
+  LINKEDIN_URL,
+  NAME,
+  RESUME_LABEL,
+  RESUME_URL,
+} from './data/profile';
+import { icon, type IconName } from './ui/icons';
+import { sprite } from './ui/pixels';
 
 const ABOUT =
-  'Software engineer with a frontend focus and ~4 years of experience building web and mobile applications. At Jagad I work on J-Wallet across a React Native mobile app and a React/TypeScript Telegram Mini App, and ship payment and settlement features into the Node.js/TypeScript backend. I enjoy building reusable UI components and delivering features end to end.';
+  'Software engineer with 4+ years building web and mobile products end to end: React and React Native frontends, Node.js/TypeScript backends, mostly for fintech payments. I shipped a crypto-to-fiat e-wallet at Jagad and now build internal business platforms at ADX Asia. Open to English-speaking roles anywhere in Japan, and to relocating there.';
 
 const SKILLS: Array<[string, string]> = [
-  ['Languages', 'JavaScript, TypeScript, SQL, HTML, CSS'],
+  ['Languages', 'JavaScript, TypeScript, SQL, HTML, CSS, Swift, Rust'],
   ['Frontend', 'React, React Native, Vue.js, Vite, Zustand, styled-components, Tailwind, Storybook'],
-  ['Backend', 'Node.js, Express, Prisma, REST APIs'],
-  ['Databases', 'MySQL, PostgreSQL, Firebase'],
-  ['Other', 'Git, Solana, TON, Telegram Mini Apps & Bot API, Fastlane (iOS/Android CI/CD)'],
+  ['Backend', 'Node.js, Express, Prisma, REST APIs, hexagonal architecture / DDD'],
+  ['Databases', 'PostgreSQL, MySQL, Firebase'],
+  ['Testing & Ops', 'Playwright, Vitest, Jest, Supertest, Sentry, Docker, GitHub Actions'],
+  [
+    'Other',
+    'Git, AI coding agents (Claude Code, Codex), MCP, Solana, TON, Telegram Mini Apps & Bot API, Fastlane (iOS/Android CI/CD)',
+  ],
 ];
 
+// Newest first.
 const EXPERIENCE: Array<{ role: string; where: string; when: string; points: string[] }> = [
+  {
+    role: 'Software Engineer (Contract, Remote)',
+    where: 'ADX Asia',
+    when: 'Aug 2026 – Present',
+    points: [
+      'Build internal business applications end to end, from requirements and specs to production (React, Vite, TypeScript; Node.js/Express, Prisma, PostgreSQL on a hexagonal, domain-driven backend).',
+      'Built multi-step approval workflows, role-based permissions, notifications and an audit trail, plus PDF/Excel reports and dashboards.',
+      'Co-built the evaluation workflow and release gate for an in-app AI assistant; wrote an AI security-review agent that reproduces each finding with a runnable test.',
+      'Cut CI pipeline time by ~70% (14 min to 4 min); end-to-end and API tests with Playwright, Vitest and Supertest.',
+      'Led architecture planning for the next version of the company platform.',
+    ],
+  },
   {
     role: 'Software Engineer',
     where: 'PT Jagadraya Jaring Terdistribusi (Jagad)',
-    when: 'Dec 2022 – Present',
+    when: 'Dec 2022 – Aug 2026',
     points: [
-      'Work on J-Wallet across two frontend codebases — a React Native mobile app and a React/TypeScript Telegram Mini App — plus the shared Node.js/TypeScript backend.',
+      'Worked on J-Wallet across two frontend codebases — a React Native mobile app and a React/TypeScript Telegram Mini App — plus the shared Node.js/TypeScript backend.',
       'Ported ~90% of the mobile wallet into a TON-based Telegram Mini App, building the Storybook component library from scratch.',
       'Built backend features (Express, Prisma): crypto-to-fiat settlement, payment-link APIs, escrow workers, bank virtual-account top-ups — with Jest/Supertest coverage.',
       'Shipped money-movement and onboarding flows: P2P transfers with QR codes, top-ups, redemptions, payment links, referrals, bill payments, Sumsub KYC, biometric/PIN auth.',
@@ -48,11 +74,24 @@ const EXPERIENCE: Array<{ role: string; where: string; when: string; points: str
   },
 ];
 
+/** "How I work with AI" — provisional copy, swap freely. */
+const AI_WORKFLOW =
+  'I build with AI coding agents (Claude Code, Codex) every day, with guardrails: I set the requirements and constraints, an agent drafts one plan per phase that I review, a fresh agent follows one plan exactly and stops at the first mismatch, builds and tests are re-run independently, and releases are gated on tests and my own use. At ADX Asia I co-built the evaluation workflow and release gate for an in-app AI assistant, and wrote an AI security-review agent that reproduces each finding with a runnable test.';
+
 const EDUCATION: Array<[string, string]> = [
   ['Full-Stack JavaScript Coding Bootcamp — Hacktiv8, Indonesia', '2022'],
   ['MBA, International Business Management — Khon Kaen University, Thailand', '2019 – 2021'],
   ['B.Eng, Telecommunication Engineering — Telkom University, Indonesia', '2014 – 2018'],
 ];
+
+const GAME_URL = 'game.html';
+const GAME_PICTURE = `${import.meta.env.BASE_URL}start/wide.webp`;
+const GAME_PICTURE_ALT =
+  "The game seen from above: a tank on grass between a lake and a road, beside a small house and Reza's command post.";
+const GAME_TEXT =
+  'These projects and a few more, as a small 3D game I built with TypeScript and three.js. Drive a tank around the map and shell a building to see what is behind it.';
+
+const SPOKEN_LANGUAGES = 'Indonesian (native) · English · Japanese (beginner, studying for JLPT N5)';
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -75,10 +114,38 @@ function link(label: string, href: string, newTab = true): HTMLAnchorElement {
   return a;
 }
 
+/** A link as a plate to press. */
+function plateLink(face: 'blue' | 'cream' | 'yellow', label: string, href: string, name?: IconName, newTab = true): HTMLAnchorElement {
+  const a = link(label, href, newTab);
+  a.className = `plate press ${face}`;
+  if (name) a.prepend(icon(name, 20));
+  return a;
+}
+
 function section(title: string): HTMLElement {
   const s = el('section');
   s.appendChild(el('h2', undefined, title));
   return s;
+}
+
+function projectCard(p: Project): HTMLElement {
+  const card = el('article', 'c-project');
+  const head = el('div', 'c-project-head');
+  head.appendChild(el('h3', undefined, p.title));
+  if (p.url) {
+    const visit = link('Visit', p.url);
+    visit.setAttribute('aria-label', `Visit ${p.title}`);
+    visit.append(icon('right', 18));
+    head.appendChild(visit);
+  } else {
+    const classified = el('span', 'c-locked');
+    classified.append(icon('lock', 18), 'Classified');
+    head.appendChild(classified);
+  }
+  card.appendChild(head);
+  card.appendChild(el('p', undefined, p.blurb));
+  card.appendChild(el('p', 'c-tech', `Built with ${p.tech.join(', ')}`));
+  return card;
 }
 
 const root = document.getElementById('classic');
@@ -86,12 +153,13 @@ if (!root) throw new Error('[classic] missing #classic root');
 
 // --- Hero -------------------------------------------------------------------
 const hero = el('header', 'c-hero');
-hero.appendChild(el('h1', undefined, 'Reza Ahmad Nurfauzan'));
-hero.appendChild(el('p', 'c-role', 'Software Engineer — React · React Native · TypeScript · Node.js'));
+hero.appendChild(el('h1', undefined, NAME));
+hero.appendChild(el('p', undefined, HEADLINE));
 const heroLinks = el('div', 'c-links');
-heroLinks.appendChild(link('LinkedIn', LINKEDIN));
-heroLinks.appendChild(link('GitHub', GITHUB));
-heroLinks.appendChild(link('Email', `mailto:${EMAIL}`, false));
+heroLinks.appendChild(plateLink('blue', RESUME_LABEL, RESUME_URL, 'page'));
+heroLinks.appendChild(plateLink('cream', 'Email', EMAIL_URL, 'mail', false));
+heroLinks.appendChild(plateLink('cream', 'LinkedIn', LINKEDIN_URL));
+heroLinks.appendChild(plateLink('cream', 'GitHub', GITHUB_URL));
 hero.appendChild(heroLinks);
 root.appendChild(hero);
 
@@ -125,27 +193,14 @@ for (const e of EXPERIENCE) {
 }
 root.appendChild(exp);
 
+// --- How I work with AI -----------------------------------------------------
+const ai = section('How I work with AI');
+ai.appendChild(el('p', undefined, AI_WORKFLOW));
+root.appendChild(ai);
+
 // --- Projects (from the shared data) ---------------------------------------
 const projects = section('Projects');
-const gameDoor = el('a', 'c-game-door', '🎮 Or drive a tank through all this instead →');
-(gameDoor as HTMLAnchorElement).href = './';
-projects.appendChild(gameDoor);
-for (const p of getProjects().filter((p) => !p.classicHidden)) {
-  const card = el('article', 'c-project');
-  const head = el('div', 'c-project-head');
-  head.appendChild(el('h3', undefined, p.title));
-  if (p.url) {
-    head.appendChild(link('Visit →', p.url));
-  } else {
-    head.appendChild(el('span', 'c-classified', 'Classified'));
-  }
-  card.appendChild(head);
-  card.appendChild(el('p', undefined, p.blurb));
-  const chips = el('div', 'chips');
-  for (const t of p.tech) chips.appendChild(el('span', 'chip', t));
-  card.appendChild(chips);
-  projects.appendChild(card);
-}
+for (const p of getClassicProjects()) projects.appendChild(projectCard(p));
 root.appendChild(projects);
 
 // --- Education --------------------------------------------------------------
@@ -160,15 +215,36 @@ for (const [what, when] of EDUCATION) {
 edu.appendChild(eduList);
 root.appendChild(edu);
 
+// --- Spoken languages -------------------------------------------------------
+const langs = section('Spoken Languages');
+langs.appendChild(el('p', undefined, SPOKEN_LANGUAGES));
+root.appendChild(langs);
+
+// --- The door to the game ---------------------------------------------------
+const door = section('This portfolio is also a game');
+door.className = 'c-door';
+const picture = el('img');
+picture.loading = 'lazy'; // before src, or it loads at once
+picture.width = 1950;
+picture.height = 1235;
+picture.alt = GAME_PICTURE_ALT;
+picture.src = GAME_PICTURE;
+const play = plateLink('yellow', 'Play the game', GAME_URL, undefined, false);
+play.prepend(sprite('tank', 2));
+play.append(icon('right'));
+door.append(picture, el('p', undefined, GAME_TEXT), play);
+root.appendChild(door);
+
 // --- Footer -----------------------------------------------------------------
 const foot = el('footer', 'c-foot');
 const footLine = el('p');
 footLine.append('Open a channel: ');
-footLine.appendChild(link('Email', `mailto:${EMAIL}`, false));
+footLine.appendChild(link('Email', EMAIL_URL, false));
 footLine.append(' · ');
-footLine.appendChild(link('LinkedIn', LINKEDIN));
+footLine.appendChild(link('LinkedIn', LINKEDIN_URL));
 footLine.append(' · ');
-footLine.appendChild(link('GitHub', GITHUB));
+footLine.appendChild(link('GitHub', GITHUB_URL));
+footLine.append(' · ');
+footLine.appendChild(link(RESUME_LABEL, RESUME_URL));
 foot.appendChild(footLine);
-foot.appendChild(el('p', 'c-fine', '— this page and the tank world are rendered from the same data —'));
 root.appendChild(foot);

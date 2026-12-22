@@ -1,16 +1,27 @@
 /**
  * ui/dialog.ts — intro speech bubble (PRD §8.3).
  *
- * A DOM bubble with a CSS tail, anchored above the tank by projecting the
- * tank's world position to screen space every frame. Three steps of copy
- * (step 2 has a touch variant); advance on SPACE / click / tap; step dots
- * shown. After step 3 the bubble dismisses permanently (per-visit; done=true).
+ * A cream plate with the pixel commander and a tail, anchored to the tank by
+ * projecting its world position to screen space every frame: above it, or on
+ * phones, where the HUD fills the top, below it. Three steps of copy (step 2 has
+ * a touch variant); advance on SPACE / click / tap; one lamp per step. After
+ * step 3 the bubble dismisses permanently (per-visit; done=true).
  */
 
 import type { IntroDialog } from '../types';
+import { FIRST_NAME } from '../data/profile';
+import { sprite } from './pixels';
+import { showTyped } from './typewriter';
 
-const WHO = 'Commander Reza — Transmission';
+const WHO = `Commander ${FIRST_NAME}`;
 const TYPE_CPS = 45; // typewriter chars/second
+const TAIL = 12; // px
+/** Anchor over the turret to the tank's lower edge, as a share of the screen's height (the camera never zooms). */
+const TANK_HEIGHT = 0.19;
+/** The phones of comms.css. */
+const phone = window.matchMedia(
+  '(max-width: 700px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape)',
+);
 
 interface Step {
   text: string;
@@ -19,7 +30,7 @@ interface Step {
 
 const STEPS: Step[] = [
   {
-    text: '*bzzt* Commander Reza here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.',
+    text: `*bzzt* Commander ${FIRST_NAME} here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.`,
   },
   {
     text: 'Controls, listen up: WASD drives. ◄ ► swings the turret. SPACE fires. Go on — squeeze one off. Over.',
@@ -27,7 +38,7 @@ const STEPS: Step[] = [
       'Controls, listen up: left stick drives. Drag the right side to swing the turret. Tap FIRE. Go on — squeeze one off. Over.',
   },
   {
-    text: "No missions. No score. No ending. See a building with a floating sign? That's one of my projects — put a shell near it and I'll send you the field report. Out.",
+    text: "No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.",
   },
 ];
 
@@ -41,16 +52,17 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
   const root = mustGet('dialog');
 
   const bubble = document.createElement('div');
-  bubble.className = 'bubble hidden';
+  bubble.className = 'bubble plate hidden';
   // #dialog is an absolute 0-size container at viewport (0,0); positioning the
   // bubble absolutely lets left/top read as viewport coordinates.
   bubble.style.position = 'absolute';
   bubble.innerHTML = `
-    <div class="who"></div>
+    <div class="who"><b class="commander-name"></b> Transmission</div>
     <div class="text"></div>
     <div class="dots"></div>
   `;
-  (bubble.querySelector('.who') as HTMLElement).textContent = WHO;
+  bubble.prepend(sprite('commander', 5));
+  (bubble.querySelector('.commander-name') as HTMLElement).textContent = WHO;
   const textEl = bubble.querySelector('.text') as HTMLElement;
   const dotsEl = bubble.querySelector('.dots') as HTMLElement;
 
@@ -78,34 +90,29 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
 
   // Typewriter reveal: first advance-press skips to the full line, the next
   // one moves to the following step (radio-transmission feel, PRD §8.3).
-  let typing = 0; // interval id (0 = not typing)
   let fullText = '';
+  let age = 0; // seconds since the line began
+  let typed = 0; // characters shown
 
   function render(): void {
     const s = STEPS[step];
     fullText = isTouch && s.touch ? s.touch : s.text;
     dotEls.forEach((d, i) => d.classList.toggle('on', i === step));
 
-    window.clearInterval(typing);
-    textEl.textContent = '';
-    let i = 0;
-    typing = window.setInterval(() => {
-      i++;
-      textEl.textContent = fullText.slice(0, i);
-      if (i >= fullText.length) {
-        window.clearInterval(typing);
-        typing = 0;
-      }
-    }, 1000 / TYPE_CPS);
+    age = 0;
+    type(0);
+  }
+
+  function type(count: number): void {
+    typed = Math.min(fullText.length, count);
+    showTyped(textEl, fullText, typed);
   }
 
   function advance(): void {
     if (api.done || !started) return;
-    if (typing !== 0) {
+    if (typed < fullText.length) {
       // Mid-type: complete the current line instead of advancing.
-      window.clearInterval(typing);
-      typing = 0;
-      textEl.textContent = fullText;
+      type(fullText.length);
       return;
     }
     step++;
@@ -118,8 +125,6 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
 
   function finish(): void {
     api.done = true;
-    window.clearInterval(typing);
-    typing = 0;
     bubble.classList.add('hidden');
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('pointerdown', onPointer);
@@ -135,7 +140,9 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
     }
   }
 
-  function onPointer(): void {
+  function onPointer(e: PointerEvent): void {
+    // A press on a card, the menu or a button of the HUD is meant for that.
+    if ((e.target as Element).closest('dialog, button, a')) return;
     advance();
   }
 
@@ -150,8 +157,11 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
     window.addEventListener('pointerdown', onPointer);
   }
 
-  function update(): void {
+  function update(dt: number): void {
     if (api.done || !started || !anchorFn) return;
+    age += dt;
+    const due = Math.floor(age * TYPE_CPS);
+    if (due > typed && typed < fullText.length) type(due);
     const p = anchorFn();
     if (!p) {
       // Tank not on screen (behind camera): hide the bubble this frame.
@@ -159,8 +169,14 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
       return;
     }
     bubble.classList.remove('hidden');
+    // Without enough room it comes over the tank; its margins stay free.
+    const height = bubble.offsetHeight;
+    const { marginTop, marginBottom } = getComputedStyle(bubble);
+    const top = phone.matches
+      ? Math.min(p.y + TANK_HEIGHT * window.innerHeight + TAIL, window.innerHeight - parseFloat(marginBottom) - height)
+      : Math.max(p.y - TAIL - height, parseFloat(marginTop));
     bubble.style.left = `${p.x}px`;
-    bubble.style.top = `${p.y}px`;
+    bubble.style.top = `${top - parseFloat(marginTop)}px`;
   }
 
   return api;

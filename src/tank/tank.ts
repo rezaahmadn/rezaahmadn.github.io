@@ -1,84 +1,76 @@
 /**
- * tank/tank.ts — the player tank (PRD §5.1, §5.2, §5.5-context).
+ * tank/tank.ts — the player's tank (PRD §5.1, §5.2, §6.3).
  *
- * Responsibilities:
- *  - Clone the 'tank' GLB, measure its hull bbox and scale so hull length ≈ TANK_LENGTH.
- *  - Drive from InputSystem.drive() (throttle/steer) — forward/reverse + hull yaw, all × dt.
- *  - Terrain follow: y from sampleGround under hull center; pitch/roll from the ground
- *    normal, lerped ~10%/frame.
- *  - Cylinder collision against ctx.colliders with slide-along resolution; clamp to WORLD_BOUND.
- *  - Water rule: while wading, speed × TANK_WATER_SPEED_MULT and spawn wake ripples.
- *  - Turret yaw from InputSystem.turret(); optional roadwheel/sprocket spin while driving.
- *  - getMuzzle(): world position + barrel direction of the 'muzzle' node.
- *  - Barrel recoil on fire (§6.1) and wading wake rings every 0.3 s (§6.3).
+ * Every frame it runs as many fixed steps as fit the time gone by, each one
+ * driver.ts → physics.ts → obstacles.ts over surface.ts, and draws the state between
+ * the last two steps. So the tank drives the same at any frame rate, and the wheels,
+ * belts and hull on screen are the ones that carry it.
+ *
+ * `object` is what the camera and the map follow: the tank's place, with its height
+ * smoothed, and its heading. The tilting hull hangs inside it. Moving `position` from
+ * outside puts the tank there.
+ *
+ * Also here: the stabilised gun and its recoil, dust, track marks, wake and ripples.
  */
 
 import * as THREE from 'three';
-import type { GameContext, InputSystem, WaterSystem, TankSystem } from '../types';
+import type { GameContext, InputSystem, RoadNet, WaterSystem, TankSystem } from '../types';
 import type { FX } from '../fx/explosion';
-import {
-  TANK_LENGTH,
-  TANK_FORWARD_SPEED,
-  TANK_REVERSE_SPEED,
-  TANK_YAW_SPEED,
-  TANK_WATER_SPEED_MULT,
-  WATER_LEVEL,
-  WORLD_BOUND,
-  RIPPLE_TANK_INTERVAL,
-  RIPPLE_TANK_AMP,
-} from '../config';
+import type { Rock } from '../world/rocks';
+import { RIPPLE_TANK_AMP, RIPPLE_TANK_INTERVAL, TANK_FORWARD_SPEED, TANK_LENGTH, WATER_LEVEL } from '../config';
+import { createDriver } from './driver';
+import type { Profile } from './gear';
+import { createObstacles } from './obstacles';
+import { axesOf, createPhysics, LIFT, RUN, STEP_S, TURN } from './physics';
+import { createRig, SIDES } from './rig';
+import { createSurface } from './surface';
+import { createTrackMarks } from './trackMarks';
 
-// --- Local (non-config) tuning: aesthetic / spec-described, not named in config.ts ---
-const NORMAL_LERP = 0.1; // ~10%/frame slope alignment (PRD §5.1)
-const WHEEL_SPIN_PER_UNIT = 6; // radians of wheel roll per world unit travelled
-const TRACK_CYCLE_K = 2.4; // track-belt loop-slots advanced per world unit travelled
-const PIVOT_TRACK_SPEED = 4; // per-track belt speed (world u/s) added/subtracted at full steer
-const COLLISION_ITERATIONS = 3; // slide-resolution passes per frame
-const RADIUS_PADDING = 1.15; // grow footprint radius a touch beyond half-width
-
-// The tank GLB is authored forward = +X (hull long axis on X, tracks split on ±Z,
-// barrel runs mantlet→muzzle along +X). The game drives/aims toward −Z at heading 0,
-// so the model gets a base yaw that maps its authored +X onto world −Z.
+// The rig faces +X; the game drives toward −Z at heading 0.
 const BASE_YAW = Math.PI / 2;
 
-// Barrel recoil (§6.1): kick back 0.15 world units, ease back over 150 ms.
-const RECOIL_DIST = 0.15;
-const RECOIL_S = 0.15;
-// Visible white wake ring while wading (§6.3), on its own cadence.
+/** Barrel recoil (§6.1): metres back, then seconds out and home again. */
+const RECOIL_DIST = 0.42;
+const RECOIL_OUT_S = 0.05;
+const RECOIL_HOME_S = 0.42;
+/** Speed a shot gives the hull (m/s, times its mass of 1). */
+const KICK = 0.75;
+
+/** The gun holds the slope of the open ground under the tank; this is how fast it takes on a new one (1/s). */
+const LEVEL_RATE = 5;
+/** How far the gun can turn down and up from the hull (rad). */
+const GUN_DOWN = -0.21;
+const GUN_UP = 0.38;
+
+/** How fast the height of `object` follows the hull (1/s). */
+const RIDE_RATE = 7;
+
+/** Tilt at which the tank counts as fallen over (cosine), for how long, and how it gets up. */
+const FALLEN = 0.4;
+const FALLEN_S = 1;
+const RIGHT_S = 0.9;
+const RIGHT_LIFT = 1.1;
+
+/** Water this deep on the hull (Physics.wet) makes a wake. */
+const WADING = 0.05;
 const WAKE_INTERVAL = 0.3;
+/** World units a belt runs, or slides, per puff of dust. */
+const DUST_EVERY = 1.1;
+/** A sliding belt throws up this much more than a rolling one. */
+const DUST_SLIDE = 2;
+/** Least share of the tank's weight on a track that marks the ground. */
+const PRESSES = 0.05;
+/** How thick the dust is over each kind of ground, and how wide the bare verge of a road is. */
+const DUST_ON = { sand: 0.8, grass: 0.32, asphalt: 0.1 } as const;
+const VERGE = 0.45;
 
-const UP = new THREE.Vector3(0, 1, 0);
-// In the 'muzzle' node's local frame the barrel points +Y (the node carries a +90°
-// Z rotation; local +Y maps to turret +X, the physical barrel axis).
-const MUZZLE_FORWARD = new THREE.Vector3(0, 1, 0);
+const LINE_OF_FIRE = new THREE.Vector3(1, 0, 0);
 
-/**
- * A small, seamlessly-tiling tank-tread texture: dark metal with recessed cleat
- * bars that run ACROSS the track (perpendicular to travel). The track meshes are
- * UV-mapped (in Blender) so U runs along the belt tangent (the link's short local
- * X axis) and V across its width, so scrolling this texture's U-offset makes the
- * tread visibly travel front-to-back along the track.
- */
-function makeTreadTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 16;
-  c.height = 16;
-  const g = c.getContext('2d');
-  if (g) {
-    g.fillStyle = '#3a3e45'; // dark metal base
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle = '#1f2228'; // recessed cleat bar (vertical → spans the track width)
-    g.fillRect(0, 0, 7, 16);
-    g.fillStyle = '#4b515a'; // cleat highlight edge
-    g.fillRect(7, 0, 2, 16);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(2, 1); // cleats repeat along the belt (U), single band across width (V)
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter; // crisp low-poly cleats
-  return t;
+/** What the tank drives on. Without it everything counts as open grass. */
+export interface Ground {
+  isSand?: (x: number, z: number) => boolean;
+  roads?: RoadNet;
+  rocks?: readonly Rock[];
 }
 
 export function createTank(
@@ -86,227 +78,258 @@ export function createTank(
   input: InputSystem,
   water: WaterSystem,
   fx: FX,
+  ground: Ground = {},
 ): TankSystem {
-  // ----- Build the visual -----
   const object = new THREE.Group();
   object.name = 'tank-rig';
-
-  const model = ctx.assets.clone('tank');
-  model.updateMatrixWorld(true);
-
-  // Measure hull length (fall back to the whole tank if 'hull' is missing).
-  const hull = model.getObjectByName('hull') ?? model;
-  const hullBox = new THREE.Box3().setFromObject(hull);
-  const hullSize = hullBox.getSize(new THREE.Vector3());
-  const hullLength = Math.max(hullSize.z, hullSize.x, 1e-3);
-  const scale = TANK_LENGTH / hullLength;
+  const rig = createRig(ctx.assets.clone('tank'));
+  const { model, turret, barrel, muzzle, gear } = rig;
+  const { comY } = gear.body;
+  const scale = TANK_LENGTH / rig.hullLength;
   model.scale.setScalar(scale);
-  // Align the authored +X-forward model with the game's −Z forward.
-  model.rotation.y = BASE_YAW;
-
-  // Footprint radius for collision (half-WIDTH of the hull — the minor xz axis —
-  // padded, in scaled units). Using the major axis would over-inflate the radius.
-  const hullWidth = Math.min(hullSize.x, hullSize.z);
-  const tankRadius = 0.5 * Math.max(hullWidth, 1e-3) * scale * RADIUS_PADDING;
-
-  // Enable shadows on the tank meshes (renderer decides whether they're used).
-  model.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
-  });
-
   object.add(model);
   ctx.scene.add(object);
 
-  // ----- Sub-nodes -----
-  const turretNode = model.getObjectByName('turret');
-  const muzzleNode = model.getObjectByName('muzzle');
-  const barrelNode = model.getObjectByName('barrel');
-  // The barrel node's local +X runs toward the muzzle; recoil pushes it −X. Cache
-  // its base local X and convert the world-space kick into local (unscaled) units.
-  const barrelBaseX = barrelNode ? barrelNode.position.x : 0;
-  const recoilLocal = RECOIL_DIST / scale;
-  // Road wheels + drive sprockets, split by side so each rolls with its own track
-  // (so they counter-rotate when pivoting).
-  const leftWheels: THREE.Object3D[] = [];
-  const rightWheels: THREE.Object3D[] = [];
-  model.traverse((o) => {
-    const n = o.name.toLowerCase();
-    if (n.includes('roadwheel') || n.includes('sprocket')) {
-      if (n.includes('left')) leftWheels.push(o);
-      else if (n.includes('right')) rightWheels.push(o);
-    }
-  });
-
-  // Scrolling track belt: every track mesh shares the 'track' material and is
-  // UV-mapped (in Blender) so V runs along the belt tangent. Assigning one shared
-  // tread texture and scrolling its V-offset with travel makes the belt visibly
-  // move; because links on the top vs bottom of the loop face opposite ways, the
-  // top scrolls back and the bottom forward — like a real track.
-  const trackTex = makeTreadTexture();
-  model.traverse((o) => {
-    const mat = (o as THREE.Mesh).material;
-    if (!mat) return;
-    for (const m of Array.isArray(mat) ? mat : [mat]) {
-      if (m.name && m.name.toLowerCase().includes('track')) {
-        const sm = m as THREE.MeshStandardMaterial;
-        sm.map = trackTex;
-        sm.color.set(0xffffff); // show the tread texture at its own tones
-        sm.needsUpdate = true;
-      }
-    }
-  });
-
-  // Real belt motion: the 26 link objects per side are identity-parented to
-  // 'Node_*' empties that hold each link's loop-slot transform (the tank was
-  // built procedurally then exported to GLB, which baked the links but kept the
-  // per-slot transforms on the parents). Cycling those node transforms — each
-  // steps to the next slot's transform as the tank drives — moves the whole belt
-  // around the loop. Link index 0..25 is the loop order; the lug children ride along.
-  const collectLinkNodes = (side: 'left' | 'right'): THREE.Object3D[] => {
-    const nodes: THREE.Object3D[] = [];
-    for (let i = 0; ; i++) {
-      const link = model.getObjectByName(`track_${side}_link_${i}`);
-      if (!link || !link.parent) break;
-      nodes.push(link.parent);
-    }
-    return nodes;
-  };
-  const recordRest = (nodes: THREE.Object3D[]) =>
-    nodes.map((n) => ({ p: n.position.clone(), q: n.quaternion.clone() }));
-  const leftNodes = collectLinkNodes('left');
-  const rightNodes = collectLinkNodes('right');
-  const leftRest = recordRest(leftNodes);
-  const rightRest = recordRest(rightNodes);
-  let leftPhase = 0;
-  let rightPhase = 0;
+  const surface = createSurface(ctx, ground.rocks ?? []);
+  const body = createPhysics(gear, (x, z) => surface.height(x * scale, z * scale) / scale, WATER_LEVEL / scale);
+  const obstacles = createObstacles(body, gear, ctx.colliders, scale);
+  const driver = createDriver(body, gear, obstacles, scale);
+  const marks = createTrackMarks(ctx.scene, ctx.sampleGround);
 
   // ----- State -----
-  let heading = 0; // hull yaw about Y (radians)
-  const smoothNormal = new THREE.Vector3(0, 1, 0);
+  const { pose, axes } = body;
+  /** Pose one step ago, the one drawn between the two, and what follows from it. */
+  const before = new Float64Array(pose.length);
+  const view = new Float64Array(pose.length);
+  const viewAxes = new Float64Array(9);
+  const profiles: [Profile, Profile] = [new Float64Array(gear.points), new Float64Array(gear.points)];
+  /** Smoothed height of the tank's foot and its speed (metres), now and one step ago. */
+  const ride = new Float64Array(2);
+  let rideBefore = 0;
+  let owed = 0;
+  /** Parked, and drawn since, so the running gear need not be posed again. */
+  let drawn = false;
+  let heading = 0;
+  let fallen = 0;
+  /** Seconds into getting up; negative while it stands on its own. */
+  let righting = -1;
+  const fell = new THREE.Quaternion();
+  let fellY = 0;
+
+  let aimYaw = 0;
+  const level = new THREE.Vector3(0, 1, 0);
+  const barrelRest = barrel.position.x;
+  let sinceShot = Infinity;
+  const dustDue = [0, 0];
   let rippleTimer = 0;
   let wakeTimer = 0;
-  let recoilTimer = 0; // counts down from RECOIL_S after each shot
-
-  // Place at origin on the ground.
-  {
-    const g = ctx.sampleGround(0, 0);
-    object.position.set(0, g.height, 0);
-    smoothNormal.copy(g.normal);
-  }
+  const placed = new THREE.Vector3(0, NaN, 0);
 
   // Scratch objects (avoid per-frame allocation).
-  const qTilt = new THREE.Quaternion();
-  const qYaw = new THREE.Quaternion();
-  const muzzlePos = new THREE.Vector3();
-  const muzzleQuat = new THREE.Quaternion();
-  const muzzleDir = new THREE.Vector3();
-  const nodeScratchP = new THREE.Vector3();
-  const nodeScratchQ = new THREE.Quaternion();
+  const point = new THREE.Vector3();
+  const slope = new THREE.Vector3();
+  const upright = new THREE.Quaternion();
+  const turned = new THREE.Quaternion();
+  const UP = new THREE.Vector3(0, 1, 0);
 
-  // Shift each link-node one loop-slot along the belt as `phase` advances, reading
-  // from the immutable rest transforms so links follow the real track path (incl.
-  // the curve over the sprockets). frac interpolates between adjacent slots.
-  function cycleBelt(
-    nodes: THREE.Object3D[],
-    rest: Array<{ p: THREE.Vector3; q: THREE.Quaternion }>,
-    phase: number,
-  ): void {
-    const n = nodes.length;
-    if (n === 0) return;
-    const shift = ((phase % n) + n) % n;
-    const whole = Math.floor(shift);
-    const frac = shift - whole;
-    for (let i = 0; i < n; i++) {
-      const a = (i + whole) % n;
-      const b = (a + 1) % n;
-      nodeScratchP.copy(rest[a].p).lerp(rest[b].p, frac);
-      nodeScratchQ.copy(rest[a].q).slerp(rest[b].q, frac);
-      nodes[i].position.copy(nodeScratchP);
-      nodes[i].quaternion.copy(nodeScratchQ);
-    }
+  function put(x: number, z: number): void {
+    surface.near(x, z, 1);
+    surface.near(x, z, 1);
+    body.place(x / scale, z / scale, heading + BASE_YAW);
+    before.set(pose);
+    ride[0] = rideBefore = pose[1] - comY;
+    ride[1] = 0;
+    owed = 0;
+    righting = -1;
+    fallen = 0;
+    readGround(level);
   }
 
-  function resolveCollisions(nx: number, nz: number): { x: number; z: number } {
-    let x = nx;
-    let z = nz;
-    for (let iter = 0; iter < COLLISION_ITERATIONS; iter++) {
-      let moved = false;
-      for (const c of ctx.colliders) {
-        const dx = x - c.x;
-        const dz = z - c.z;
-        const minDist = c.radius + tankRadius;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < minDist * minDist) {
-          const d = Math.sqrt(d2);
-          if (d > 1e-4) {
-            // Push out along the surface normal → cancels the into-collider component (slide).
-            x = c.x + (dx / d) * minDist;
-            z = c.z + (dz / d) * minDist;
-          } else {
-            // Degenerate: dead-center. Nudge out along +X.
-            x = c.x + minDist;
-            z = c.z;
-          }
-          moved = true;
-        }
+  // ----- Steps -----
+
+  function step(throttle: number, steer: number): void {
+    before.set(pose);
+    rideBefore = ride[0];
+    if (righting >= 0) getUp();
+    else {
+      driver.drive(throttle, steer);
+      body.accelerate();
+      obstacles.resolve(throttle);
+      body.move();
+      fallen = axes[4] < FALLEN ? fallen + STEP_S : 0;
+      if (fallen > FALLEN_S) {
+        righting = 0;
+        fell.fromArray(pose, TURN);
+        fellY = pose[1];
       }
-      if (!moved) break;
     }
-    return { x, z };
+    // A critically damped spring: quick on hills, blind to the hull's bouncing.
+    ride[1] += ((pose[1] - comY - ride[0]) * RIDE_RATE * RIDE_RATE - 2 * RIDE_RATE * ride[1]) * STEP_S;
+    ride[0] += ride[1] * STEP_S;
   }
+
+  /** Lift the fallen tank, turn it the right way up and let it drop. */
+  function getUp(): void {
+    righting += STEP_S;
+    const t = Math.min(1, righting / RIGHT_S);
+    const ease = t * t * (3 - 2 * t);
+    const foot = surface.height(pose[0] * scale, pose[2] * scale) / scale;
+    turned.copy(fell).slerp(upright.setFromAxisAngle(UP, heading + BASE_YAW), ease);
+    turned.toArray(pose, TURN);
+    pose[1] = fellY + (foot + comY + RIGHT_LIFT - fellY) * ease;
+    axesOf(pose, axes);
+    body.speed.fill(0);
+    body.spin.fill(0);
+    body.belts.fill(0);
+    if (t === 1) {
+      righting = -1;
+      fallen = 0;
+      body.wake();
+    }
+  }
+
+  // ----- A frame -----
 
   function update(dt: number): void {
+    if (object.position.x !== placed.x || object.position.z !== placed.z || Number.isNaN(placed.y)) {
+      put(object.position.x, object.position.z);
+    }
     const active = !input.paused;
+    let throttle = 0;
+    let steer = 0;
+    if (active) {
+      const drive = input.drive();
+      throttle = THREE.MathUtils.clamp(drive.throttle, -1, 1);
+      steer = THREE.MathUtils.clamp(drive.steer, -1, 1);
+      // Negative, so ArrowRight and a drag to the right swing the turret to the viewer's right.
+      aimYaw -= input.turret();
+    }
 
-    // --- Drive intent ---
-    const drive = active ? input.drive() : { throttle: 0, steer: 0 };
-    const throttle = THREE.MathUtils.clamp(drive.throttle, -1, 1);
-    const steer = THREE.MathUtils.clamp(drive.steer, -1, 1);
+    if (surface.near(pose[0] * scale, pose[2] * scale, dt)) body.wake();
+    const parked = body.parked;
+    owed += dt;
+    // The sliver keeps a frame of exactly two steps from running one or three.
+    while (owed >= STEP_S - 1e-9) {
+      owed -= STEP_S;
+      step(throttle, steer);
+    }
 
-    // --- Water: sample under the current hull centre to decide wading ---
-    const hereGround = ctx.sampleGround(object.position.x, object.position.z);
-    const depth = WATER_LEVEL - hereGround.height;
-    const wading = depth > 0;
-    const speedMult = wading ? TANK_WATER_SPEED_MULT : 1;
+    lookBetween(Math.max(0, owed / STEP_S));
+    if (!parked || !body.parked) drawn = false;
+    if (!drawn) draw();
+    drawn = parked && body.parked;
+    stabilise(dt);
+    trail(dt);
+    marks.update(dt);
+    object.updateMatrixWorld(true);
+  }
 
-    // --- Hull yaw ---
-    heading -= steer * TANK_YAW_SPEED * dt;
+  /** The state `t` of the way from the last step but one to the last. */
+  function lookBetween(t: number): void {
+    const flip = before[TURN] * pose[TURN] + before[TURN + 1] * pose[TURN + 1] + before[TURN + 2] * pose[TURN + 2] + before[TURN + 3] * pose[TURN + 3] < 0;
+    for (let i = 0; i < pose.length; i++) {
+      const from = flip && i >= TURN && i < TURN + 4 ? -before[i] : before[i];
+      view[i] = from + (pose[i] - from) * t;
+    }
+    const long = Math.hypot(view[TURN], view[TURN + 1], view[TURN + 2], view[TURN + 3]);
+    for (let i = TURN; i < TURN + 4; i++) view[i] /= long;
+    axesOf(view, viewAxes);
+    // Nose straight up or down it has no heading; keep the last one.
+    if (Math.hypot(viewAxes[0], viewAxes[6]) > 0.3) heading = Math.atan2(-viewAxes[6], viewAxes[0]) - BASE_YAW;
+    object.position.set(view[0] * scale, (rideBefore + (ride[0] - rideBefore) * t) * scale, view[2] * scale);
+    placed.copy(object.position);
+    object.quaternion.setFromAxisAngle(UP, heading);
+  }
 
-    // --- Forward / reverse translation ---
-    const baseSpeed = throttle >= 0 ? TANK_FORWARD_SPEED : TANK_REVERSE_SPEED;
-    const travel = throttle * baseSpeed * speedMult * dt; // signed world units this frame
+  /** World position of the hull's point (x, y, z), given in metres. */
+  function onHull(x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+    const h = y - comY;
+    return out
+      .set(
+        view[0] + viewAxes[0] * x + viewAxes[1] * h + viewAxes[2] * z,
+        view[1] + viewAxes[3] * x + viewAxes[4] * h + viewAxes[5] * z,
+        view[2] + viewAxes[6] * x + viewAxes[7] * h + viewAxes[8] * z,
+      )
+      .multiplyScalar(scale);
+  }
 
-    const fwdX = -Math.sin(heading);
-    const fwdZ = -Math.cos(heading);
-    let nx = object.position.x + fwdX * travel;
-    let nz = object.position.z + fwdZ * travel;
+  function draw(): void {
+    upright.copy(object.quaternion).invert();
+    onHull(0, 0, 0, model.position).sub(object.position).applyQuaternion(upright);
+    model.quaternion.fromArray(view, TURN).premultiply(upright);
+    body.trace(view, viewAxes, profiles);
+    const road = gear.roadX.length;
+    for (let side = 0; side < 2; side++) {
+      rig.poseTrack(side, view[RUN + side], view, LIFT + side * road, profiles[side]);
+    }
+  }
 
-    // --- Collision slide ---
-    ({ x: nx, z: nz } = resolveCollisions(nx, nz));
+  // ----- Gun -----
 
-    // --- World bounds clamp ---
-    nx = THREE.MathUtils.clamp(nx, -WORLD_BOUND, WORLD_BOUND);
-    nz = THREE.MathUtils.clamp(nz, -WORLD_BOUND, WORLD_BOUND);
+  /** Height of the open ground `along` ahead of the tank and `across` to its right. */
+  function openGround(along: number, across: number): number {
+    const c = -Math.sin(heading);
+    const s = -Math.cos(heading);
+    return ctx.sampleGround(pose[0] * scale + c * along - s * across, pose[2] * scale + s * along + c * across).height;
+  }
 
-    object.position.x = nx;
-    object.position.z = nz;
+  /** Normal of the open ground under the tank, without rocks and heaps; straight up when afloat. */
+  function readGround(out: THREE.Vector3): THREE.Vector3 {
+    if (body.wet > 0.6) return out.set(0, 1, 0);
+    const c = -Math.sin(heading);
+    const s = -Math.cos(heading);
+    const long = 1.7;
+    const wide = 1.2;
+    const climb = (openGround(long, 0) - openGround(-long, 0)) / (2 * long);
+    const bank = (openGround(0, wide) - openGround(0, -wide)) / (2 * wide);
+    return out.set(-climb * c + bank * s, 1, -climb * s - bank * c).normalize();
+  }
 
-    // --- Terrain follow: height + pitch/roll ---
-    const g = ctx.sampleGround(nx, nz);
-    object.position.y = g.height;
-    smoothNormal.lerp(g.normal, NORMAL_LERP);
-    if (smoothNormal.lengthSq() < 1e-6) smoothNormal.copy(UP);
-    smoothNormal.normalize();
+  /** Hold the gun on its line while the hull moves under it. */
+  function stabilise(dt: number): void {
+    level.lerp(readGround(slope), 1 - Math.exp(-LEVEL_RATE * dt)).normalize();
+    const yaw = heading + BASE_YAW + aimYaw;
+    const dx = Math.cos(yaw);
+    const dz = -Math.sin(yaw);
+    const dy = -(level.x * dx + level.z * dz) / level.y;
+    const long = Math.hypot(dx, dy, dz);
+    const x = (viewAxes[0] * dx + viewAxes[3] * dy + viewAxes[6] * dz) / long;
+    const y = (viewAxes[1] * dx + viewAxes[4] * dy + viewAxes[7] * dz) / long;
+    const z = (viewAxes[2] * dx + viewAxes[5] * dy + viewAxes[8] * dz) / long;
+    turret.rotation.y = Math.atan2(-z, x);
+    barrel.rotation.z = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(y, -1, 1)), GUN_DOWN, GUN_UP);
 
-    qTilt.setFromUnitVectors(UP, smoothNormal);
-    qYaw.setFromAxisAngle(UP, heading);
-    object.quaternion.copy(qTilt).multiply(qYaw);
+    sinceShot += dt;
+    const back =
+      sinceShot < RECOIL_OUT_S
+        ? sinceShot / RECOIL_OUT_S
+        : Math.max(0, 1 - (sinceShot - RECOIL_OUT_S) / RECOIL_HOME_S) ** 2;
+    barrel.position.x = barrelRest - RECOIL_DIST * back;
+  }
 
-    // --- Wake ripples (sim displacement) + wake rings (visible surface, §6.3) ---
-    if (wading && Math.abs(travel) > 1e-5) {
+  function aim(): { position: THREE.Vector3; direction: THREE.Vector3 } {
+    object.updateMatrixWorld(true);
+    const position = muzzle.getWorldPosition(new THREE.Vector3());
+    const direction = LINE_OF_FIRE.clone().transformDirection(muzzle.matrixWorld);
+    return { position, direction };
+  }
+
+  function getMuzzle(): { position: THREE.Vector3; direction: THREE.Vector3 } {
+    // Called exactly once per shot (from main's fire block), so the recoil starts here.
+    const shot = aim();
+    sinceShot = 0;
+    barrel.getWorldPosition(point).multiplyScalar(1 / scale);
+    const { x, y, z } = shot.direction;
+    body.push(point.x - pose[0], point.y - pose[1], point.z - pose[2], -KICK * x, -KICK * y, -KICK * z);
+    return shot;
+  }
+
+  // ----- What the tracks leave behind -----
+
+  function trail(dt: number): void {
+    const wading = body.wet > WADING;
+    const speed = Math.hypot(body.speed[0], body.speed[2]) * scale;
+    if (wading && speed > 0.3) {
       rippleTimer += dt;
       while (rippleTimer >= RIPPLE_TANK_INTERVAL) {
         rippleTimer -= RIPPLE_TANK_INTERVAL;
@@ -322,68 +345,53 @@ export function createTank(
       wakeTimer = 0;
     }
 
-    // --- Barrel recoil easing (§6.1): eases from −RECOIL_DIST back to base ---
-    if (barrelNode) {
-      if (recoilTimer > 0) {
-        recoilTimer = Math.max(0, recoilTimer - dt);
-        const frac = recoilTimer / RECOIL_S; // 1 at the kick, → 0 as it returns
-        barrelNode.position.x = barrelBaseX - recoilLocal * frac;
-      } else {
-        barrelNode.position.x = barrelBaseX;
+    for (let side = 0; side < 2; side++) {
+      if (wading || body.load[side] < PRESSES) {
+        marks.lift(side);
+        continue;
       }
+      const middle = Math.round(-gear.firstX / gear.step);
+      onHull(0, profiles[side][middle], SIDES[side] * gear.half, point);
+      const half = 0.45 * gear.width * scale;
+      // No marks on stone, nor in the air.
+      if (Math.abs(point.y - ctx.sampleGround(point.x, point.z).height) > 0.06) marks.lift(side);
+      else marks.lay(side, point.x, point.z, Math.cos(heading) * half, -Math.sin(heading) * half);
+      dust(side, dt);
     }
-
-    // --- Turret yaw (input.turret() is a per-frame radian delta, per types.ts) ---
-    // Negate so ArrowRight/right-drag swings the turret to the viewer's right
-    // (inverts keyboard AND touch consistently at the single application point).
-    if (turretNode && active) {
-      turretNode.rotation.y -= input.turret();
-    }
-
-    // --- Per-track belt + wheel motion ---
-    // Translation moves both tracks together; steering adds an opposite component
-    // per side, so pivoting counter-rotates them: steer right → right track back,
-    // left track forward (and while driving, the outer track runs faster than the
-    // inner), like a real tank. Wheels roll about local Z (authored forward = +X).
-    const turn = steer * PIVOT_TRACK_SPEED * dt;
-    const leftAdvance = travel + turn;
-    const rightAdvance = travel - turn;
-    if (Math.abs(leftAdvance) > 1e-6) {
-      for (const w of leftWheels) w.rotation.z += leftAdvance * WHEEL_SPIN_PER_UNIT;
-      leftPhase -= leftAdvance * TRACK_CYCLE_K;
-      cycleBelt(leftNodes, leftRest, leftPhase);
-    }
-    if (Math.abs(rightAdvance) > 1e-6) {
-      for (const w of rightWheels) w.rotation.z += rightAdvance * WHEEL_SPIN_PER_UNIT;
-      rightPhase -= rightAdvance * TRACK_CYCLE_K;
-      cycleBelt(rightNodes, rightRest, rightPhase);
-    }
-
-    object.updateMatrixWorld(true);
   }
 
-  function getMuzzle(): { position: THREE.Vector3; direction: THREE.Vector3 } {
-    object.updateMatrixWorld(true);
-    // Called exactly once per shot (from main's fire block), so trigger recoil here.
-    recoilTimer = RECOIL_S;
-    if (muzzleNode) {
-      muzzleNode.getWorldPosition(muzzlePos);
-      muzzleNode.getWorldQuaternion(muzzleQuat);
-      muzzleDir.copy(MUZZLE_FORWARD).applyQuaternion(muzzleQuat).normalize();
-    } else {
-      // Fallback: fire from hull centre along hull forward.
-      muzzlePos.copy(object.position);
-      muzzleDir.set(-Math.sin(heading), 0, -Math.cos(heading)).normalize();
-    }
-    return {
-      position: muzzlePos.clone(),
-      direction: muzzleDir.clone(),
-    };
+  function dust(side: number, dt: number): void {
+    const belt = body.belts[side] * scale;
+    const slide = body.slide[side] * scale;
+    const stir = Math.abs(belt) + DUST_SLIDE * slide;
+    dustDue[side] += stir * dt;
+    if (dustDue[side] < DUST_EVERY) return;
+    dustDue[side] = 0;
+    // Thrown up where the belt leaves the ground, the way the belt is moving there.
+    onHull(belt >= 0 ? gear.rearX - 0.2 : gear.frontX + 0.2, 0, SIDES[side] * gear.half, point);
+    const drift = -belt * 0.12;
+    const pace = Math.min(1, stir / TANK_FORWARD_SPEED);
+    fx.dust(
+      point.x,
+      ctx.sampleGround(point.x, point.z).height,
+      point.z,
+      -Math.sin(heading) * drift,
+      -Math.cos(heading) * drift,
+      0.7 + 0.6 * pace,
+      dustiness(point.x, point.z) * (0.4 + 0.6 * pace),
+    );
+  }
+
+  function dustiness(x: number, z: number): number {
+    const road = ground.roads?.distance(x, z) ?? Infinity;
+    if (road < 0) return DUST_ON.asphalt;
+    return road < VERGE || ground.isSand?.(x, z) ? DUST_ON.sand : DUST_ON.grass;
   }
 
   return {
     object,
     position: object.position,
+    aim,
     getMuzzle,
     update,
   };

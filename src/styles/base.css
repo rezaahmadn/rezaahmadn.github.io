@@ -1,0 +1,95 @@
+/* ============================================================
+   PLAYER 2 — tokens and page ground.
+   The look: Indonesian road signs moulded as thick, bright toy plastic, with
+   pixel pictures from the Famicom years. Words are round type, pictures are
+   pixels. #ui is a pointer-events:none overlay; children re-enable as needed.
+   ============================================================ */
+
+/* M PLUS Rounded 1c, latin subset (SIL OFL, see src/fonts/OFL.txt). */
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../fonts/mplus-rounded-700-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-weight: 800 900;
+  font-display: swap;
+  src: url('../fonts/mplus-rounded-900-latin.woff2') format('woff2');
+}
+
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* Every face colour has a darker lip. White reads at 4.5:1 on green, blue
+     and red; navy reads on cream, yellow and stone. */
+  --navy: #1c2541;
+  --navy-soft: #4b5270;
+  --white: #ffffff;
+  --cream: #fffaf0;
+  --cream-lip: #d9cfb8;
+  --stone: #e6e1d4;
+  --stone-lip: #bdb5a0;
+  --green: #0b8040;
+  --green-lip: #075a2c;
+  --blue: #1c64d8;
+  --blue-lip: #12459b;
+  --yellow: #ffcb1f;
+  --yellow-lip: #d99400;
+  --red: #d92c23;
+  --red-lip: #961a14;
+  /* The meadow: ground of the start screen until its picture is there. */
+  --grass: #77903c;
+
+  --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+  /* Overshoots a little and settles: the bounce of a panel arriving. */
+  --bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--navy);
+  color: var(--navy);
+  font-family: var(--font);
+  font-weight: 700;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: var(--yellow);
+  color: var(--navy);
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  touch-action: none;
+}
+
+#ui {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+#ui > div {
+  position: absolute;
+}

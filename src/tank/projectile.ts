@@ -3,13 +3,26 @@
  *
  * A fixed pool of SHELL_POOL shells (small stretched spheres). `fire` activates
  * one at the muzzle with a velocity along the aim direction and triggers the
- * muzzle flash. `update` integrates gravity and, per active shell, tests impacts
- * in order: POI hit → water splash (over the lake) → ground explosion → expire.
+ * muzzle flash. The barrel reaches past whatever stops the tank, so scenery between
+ * the turret and the muzzle takes the shell at once. `update` integrates gravity
+ * and, per active shell, tests impacts in order: POI hit → scenery hit → water splash
+ * (over the lake) → ground explosion → expire.
  */
 
 import * as THREE from 'three';
-import type { GameContext, FXSystem, POISystem, WaterSystem, PlacedPOI, ProjectileSystem } from '../types';
+import type {
+  GameContext,
+  FXSystem,
+  POISystem,
+  WaterSystem,
+  PlacedPOI,
+  ProjectileSystem,
+  ScenerySystem,
+} from '../types';
+import type { Rocks } from '../world/rocks';
 import {
+  GUN_REACH,
+  TANK_LENGTH,
   SHELL_POOL,
   SHELL_SPEED,
   SHELL_GRAVITY,
@@ -28,15 +41,24 @@ interface Shell {
 
 // Local long axis of the shell geometry (stretched along +Z below).
 const FORWARD = new THREE.Vector3(0, 0, 1);
-// Scratch reused by orient() so no Vector3 is allocated per shell per frame.
+/** Along the barrel, where the tank's own nose ends: nothing explodes nearer than this. */
+const NOSE = TANK_LENGTH / 2 / GUN_REACH;
+// Scratch, so no Vector3 is allocated per shell per frame.
 const _dir = new THREE.Vector3();
+const _from = new THREE.Vector3();
+const _pos = new THREE.Vector3();
+const _vel = new THREE.Vector3();
+/** Time step of the predicted flight, one frame: longer steps drop short at the end of the range. */
+const AIM_STEP = 1 / 60;
 
 export function createProjectiles(
   ctx: GameContext,
   fx: FXSystem,
   poi: POISystem,
   water: WaterSystem,
+  scenery: ScenerySystem,
   onPoiHit: (p: PlacedPOI) => void,
+  rocks?: Pick<Rocks, 'hitTest'>,
 ): ProjectileSystem {
   // Shared geometry: a small sphere stretched along Z into a shell-like slug.
   const geometry = new THREE.SphereGeometry(0.12, 8, 6);
@@ -94,6 +116,14 @@ export function createProjectiles(
     if (sinceLastFire < FIRE_COOLDOWN) return;
     if (dir.lengthSq() < 1e-8) return;
     sinceLastFire = 0;
+    fx.muzzleFlash(origin, dir);
+
+    _from.copy(origin).addScaledVector(_dir.copy(dir).normalize(), -GUN_REACH);
+    const blocked = scenery.hitTest(_from, origin);
+    if (blocked !== null) {
+      fx.groundExplosion(_from.lerp(origin, Math.max(blocked, NOSE)));
+      return;
+    }
 
     const s = acquire();
     s.age = 0;
@@ -102,8 +132,19 @@ export function createProjectiles(
     s.mesh.position.copy(origin);
     s.mesh.visible = true;
     orient(s);
+  }
 
-    fx.muzzleFlash(origin, dir);
+  function aimedAt(origin: THREE.Vector3, dir: THREE.Vector3): PlacedPOI | null {
+    _pos.copy(origin);
+    _vel.copy(dir).normalize().multiplyScalar(SHELL_SPEED);
+    for (let t = 0; t < SHELL_LIFETIME; t += AIM_STEP) {
+      _vel.y += SHELL_GRAVITY * AIM_STEP;
+      _pos.addScaledVector(_vel, AIM_STEP);
+      const site = poi.hitTest(_pos);
+      if (site) return site;
+      if (_pos.y <= ctx.sampleGround(_pos.x, _pos.z).height) return null;
+    }
+    return null;
   }
 
   function update(dt: number): void {
@@ -115,6 +156,7 @@ export function createProjectiles(
       s.age += dt;
 
       // Ballistic integration (semi-implicit Euler): gravity, then position.
+      _from.copy(s.mesh.position);
       s.velocity.y += SHELL_GRAVITY * dt;
       s.mesh.position.addScaledVector(s.velocity, dt);
       orient(s);
@@ -131,7 +173,16 @@ export function createProjectiles(
         continue;
       }
 
-      // 2) Water splash — below the surface while over the lake. The lakebed is
+      // 2) Scenery hit — trees snap, vehicles and houses take the shell, rocks give off dust.
+      const met = scenery.hitTest(_from, pos) ?? rocks?.hitTest(_from, pos) ?? null;
+      if (met !== null) {
+        pos.lerpVectors(_from, pos, met);
+        fx.groundExplosion(pos);
+        deactivate(s);
+        continue;
+      }
+
+      // 3) Water splash — below the surface while over the lake. The lakebed is
       // the only terrain that dips beneath WATER_LEVEL, so a ground sample below
       // the surface reliably identifies "over the lake".
       const ground = ctx.sampleGround(pos.x, pos.z);
@@ -142,19 +193,19 @@ export function createProjectiles(
         continue;
       }
 
-      // 3) Ground explosion — at or below the terrain surface.
+      // 4) Ground explosion — at or below the terrain surface.
       if (pos.y <= ground.height) {
         fx.groundExplosion(pos);
         deactivate(s);
         continue;
       }
 
-      // 4) Expire after its lifetime with no impact.
+      // 5) Expire after its lifetime with no impact.
       if (s.age > SHELL_LIFETIME) {
         deactivate(s);
       }
     }
   }
 
-  return { fire, update };
+  return { fire, aimedAt, update };
 }

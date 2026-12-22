@@ -1,26 +1,31 @@
 /**
  * ui/radio.ts — Commander Reza's radio.
  *
- * say(text): queued, non-blocking transmission toast (bottom-center, above the
- * seed chip): "COMMANDER REZA — INCOMING TRANSMISSION" header + typewriter body.
- * One toast at a time; auto-dismisses a few seconds after the text completes;
- * never pauses input.
+ * update(dt, call, open): a non-blocking toast (bottom-center) about the site
+ * the tank is at: the commander's picture, his name, the building's name and a
+ * typewriter line. What is on the air when is decided by ui/transmission.ts.
  *
- * finale(): the one modal moment — an input-pausing radio card (reuses the
- * popup's styling) shown when every site has been visited, with contact links.
+ * warn(company): the hold-fire warning above the toast (ui/holdFire.ts).
+ *
+ * finale(): the one modal moment, an input-pausing card in the field report's
+ * style, shown when every site has been visited: a village with one lit house per
+ * site, the commander's thanks, and the contact and resume links.
  */
 
-import type { InputSystem, RadioSystem } from '../types';
+import type { InputSystem, RadioCall, RadioSystem } from '../types';
+import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
+import { getGameSites } from '../data/sites';
+import { cardButton, cardLink } from './cardButton';
+import { createHoldFire } from './holdFire';
+import { createModal } from './modal';
+import { sprite } from './pixels';
+import { createTransmission, type OnAir } from './transmission';
+import { showTyped } from './typewriter';
 
-const HEADER = 'COMMANDER REZA — INCOMING TRANSMISSION';
-const TYPE_CPS = 45; // typewriter chars/second
-const HOLD_MS = 5500; // toast lifetime after the text completes
-const FADE_MS = 250;
+const SENDER = `Commander ${FIRST_NAME}`;
 
 const FINALE_TEXT =
-  "*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.";
-const EMAIL_URL = 'mailto:rezaahmadn@gmail.com';
-const LINKEDIN_URL = 'https://www.linkedin.com/in/rezaahmadn/';
+  `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander ${FIRST_NAME}, out.`;
 
 function mustGet(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -33,69 +38,49 @@ export function createRadio(input: InputSystem): RadioSystem {
 
   // --- Transmission toast ----------------------------------------------------
   const toast = document.createElement('div');
-  toast.className = 'radio hidden';
+  toast.className = 'radio plate hidden';
   toast.innerHTML = `
-    <div class="radio-head"></div>
-    <div class="radio-body"></div>
+    <div class="radio-text">
+      <div class="radio-head"><b class="commander-name"></b> <span class="radio-about"></span></div>
+      <div class="radio-body"></div>
+    </div>
   `;
-  (toast.querySelector('.radio-head') as HTMLElement).textContent = HEADER;
+  toast.prepend(sprite('commander', 5));
+  (toast.querySelector('.commander-name') as HTMLElement).textContent = SENDER;
+  const about = toast.querySelector('.radio-about') as HTMLElement;
   const body = toast.querySelector('.radio-body') as HTMLElement;
-  root.appendChild(toast);
+  const comms = document.createElement('div');
+  comms.className = 'comms';
+  root.appendChild(comms);
+  const holdFire = createHoldFire(comms);
+  comms.appendChild(toast);
 
-  const queue: string[] = [];
-  let current: string | null = null; // full text of the toast on screen
-  let typing = 0; // interval id (0 = not typing)
-  let holdTimer = 0;
-  let fadeTimer = 0;
+  const transmission = createTransmission();
+  let shown: OnAir | null = null;
+  let shownChars = 0;
 
-  function showNext(): void {
-    const text = queue.shift();
-    if (text === undefined) {
-      current = null;
-      return;
+  function render(): void {
+    const { onAir } = transmission;
+    const typed = onAir?.typed ?? 0;
+    if (onAir === shown && typed === shownChars) return;
+    if (onAir !== shown) toast.classList.toggle('hidden', !onAir);
+    // A line that ended keeps its words while the toast fades out.
+    if (onAir) {
+      if (onAir !== shown) about.textContent = onAir.about;
+      showTyped(body, onAir.text, typed);
     }
-    current = text;
-
-    window.clearTimeout(fadeTimer);
-    toast.classList.remove('hidden');
-    body.textContent = '';
-
-    let i = 0;
-    typing = window.setInterval(() => {
-      i++;
-      body.textContent = text.slice(0, i);
-      if (i >= text.length) {
-        window.clearInterval(typing);
-        typing = 0;
-        holdTimer = window.setTimeout(dismiss, HOLD_MS);
-      }
-    }, 1000 / TYPE_CPS);
+    shown = onAir;
+    shownChars = typed;
   }
 
-  function dismiss(): void {
-    window.clearInterval(typing);
-    window.clearTimeout(holdTimer);
-    typing = 0;
-    toast.classList.add('hidden');
-    fadeTimer = window.setTimeout(showNext, FADE_MS);
+  function update(dt: number, call: RadioCall | null, open: boolean): void {
+    transmission.update(dt, call, open);
+    render();
   }
 
-  function say(text: string): void {
-    queue.push(text);
-    if (current === null) showNext();
-  }
-
-  // Tapping the toast: skip typing to the full text, or dismiss if complete.
   toast.addEventListener('pointerdown', () => {
-    if (current === null) return;
-    if (typing !== 0) {
-      window.clearInterval(typing);
-      typing = 0;
-      body.textContent = current;
-      holdTimer = window.setTimeout(dismiss, HOLD_MS);
-    } else {
-      dismiss();
-    }
+    transmission.tap();
+    render();
   });
 
   // --- Finale card -----------------------------------------------------------
@@ -105,54 +90,38 @@ export function createRadio(input: InputSystem): RadioSystem {
     if (finaleShown) return;
     finaleShown = true;
 
-    const container = document.createElement('div');
-    container.className = 'popup finale';
-    container.innerHTML = `
-      <div class="backdrop"></div>
-      <div class="popup-card" role="dialog" aria-modal="true">
-        <h2>TOUR COMPLETE</h2>
-        <p class="blurb"></p>
-        <div class="actions">
-          <a class="btn primary"></a>
-          <a class="btn ghost link"></a>
-          <button class="btn ghost" type="button"></button>
-        </div>
-        <div class="footer">— end of transmission —</div>
-      </div>
-    `;
-    (container.querySelector('.blurb') as HTMLElement).textContent = FINALE_TEXT;
-    const emailBtn = container.querySelector('.btn.primary') as HTMLAnchorElement;
-    emailBtn.textContent = '✉ Open a channel';
-    emailBtn.href = EMAIL_URL;
-    const liBtn = container.querySelector('.btn.ghost.link') as HTMLAnchorElement;
-    liBtn.textContent = 'LinkedIn';
-    liBtn.href = LINKEDIN_URL;
-    liBtn.target = '_blank';
-    liBtn.rel = 'noopener';
-    const closeBtn = container.querySelector('button.btn.ghost') as HTMLButtonElement;
-    closeBtn.textContent = 'Keep roaming';
-
-    root.appendChild(container);
-    // Next frame so the .open transition runs.
-    requestAnimationFrame(() => container.classList.add('open'));
-    input.paused = true;
-
-    const close = (): void => {
-      container.classList.remove('open');
-      input.paused = false;
-      window.removeEventListener('keydown', onKey);
-      window.setTimeout(() => container.remove(), 200);
-    };
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') close();
-    };
-    closeBtn.addEventListener('click', close);
-    container.addEventListener('pointerdown', (e) => {
-      if (e.target === container || (e.target as HTMLElement).classList?.contains('backdrop'))
-        close();
+    const modal = createModal(root, input, {
+      className: 'finale',
+      labelledBy: 'finale-title',
+      html: `
+        <div class="village vista" aria-hidden="true"></div>
+        <h2 id="finale-title">Tour complete</h2>
+        <div class="message plate"><p></p></div>
+        <div class="actions"></div>
+      `,
     });
-    window.addEventListener('keydown', onKey);
+    const find = (selector: string): HTMLElement => modal.card.querySelector(selector) as HTMLElement;
+    const tank = sprite('tank', 4);
+    tank.classList.add('tank');
+    find('.village').append(
+      ...getGameSites().map((_, i) => {
+        const house = sprite('house', 5);
+        house.classList.add('house');
+        house.style.setProperty('--nth', String(i));
+        return house;
+      }),
+      tank,
+    );
+    find('.message').prepend(sprite('commander', 5));
+    find('.message p').textContent = FINALE_TEXT;
+    find('.actions').append(
+      cardLink('yellow', { label: 'Open a channel', href: EMAIL_URL, newTab: false, icon: 'mail' }),
+      cardLink('blue', { label: 'LinkedIn', href: LINKEDIN_URL, newTab: true }),
+      cardLink('blue', { label: RESUME_LABEL, href: RESUME_URL, newTab: true, icon: 'page' }),
+      cardButton('blue', 'Keep roaming', modal.close),
+    );
+    modal.open();
   }
 
-  return { say, finale };
+  return { update, warn: holdFire.warn, finale };
 }

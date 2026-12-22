@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as THREE from 'three';
 import { generateWorld } from '../src/world/scatter';
-import { getProjects } from '../src/data/projects';
+import { getGameSites } from '../src/data/sites';
 import type { AssetKey, GameContext, Collider, GroundSample } from '../src/types';
 
 /**
@@ -42,6 +42,7 @@ function makeFakeContext(seed: number): GameContext {
     seed,
     sampleGround,
     colliders,
+    bumps: [],
   };
 }
 
@@ -74,12 +75,12 @@ describe('scatter determinism (PRD §5.3, §10 P5)', () => {
     expect(flat(a)).not.toEqual(flat(b));
   });
 
-  it('places every project as a POI on a flat, unobstructed map', () => {
+  it('places every site (projects + landmarks) as a POI on a flat, unobstructed map', () => {
     const r = generateWorld(makeFakeContext(555));
-    // Every project should place comfortably on flat ground — derived from the
-    // data so adding a project needs no test edit (§7.4).
-    expect(r.poiSpots.length).toBe(getProjects().length);
-    // Rocks register colliders; there should be some.
+    // Every game-visible site should place comfortably on flat ground —
+    // derived from the data so adding a project needs no test edit (§7.4).
+    expect(r.poiSpots.map((s) => s.site.id)).toEqual(getGameSites().map((s) => s.id));
+    // Trees and houses register colliders; there should be some.
     expect(r.colliders.length).toBeGreaterThan(0);
   });
 });

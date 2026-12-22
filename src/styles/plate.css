@@ -1,0 +1,142 @@
+/* ============================================================
+   Plate: the one material every panel, sign and button is made of.
+   Navy outline, white rim, coloured face, thick lower lip.
+   Pick a face with a colour class; the lip needs --lip px of extra
+   padding at the bottom, which .plate adds through --pad-y.
+   ============================================================ */
+.plate {
+  --face: var(--cream);
+  --edge: var(--cream-lip);
+  --lip: 7px;
+  --rim: 3px;
+  --pad-y: 12px;
+  --pad-x: 16px;
+  padding: calc(var(--pad-y) + var(--rim)) calc(var(--pad-x) + var(--rim))
+    calc(var(--pad-y) + var(--rim) + var(--lip));
+  border: 3px solid var(--navy);
+  border-radius: 18px;
+  background: var(--face);
+  box-shadow:
+    inset 0 0 0 var(--rim) var(--white),
+    inset 0 calc(-1 * (var(--lip) + var(--rim))) 0 0 var(--edge),
+    0 8px 14px rgba(20, 28, 20, 0.32);
+  color: var(--navy);
+}
+.plate.green {
+  --face: var(--green);
+  --edge: var(--green-lip);
+  color: var(--white);
+}
+.plate.blue {
+  --face: var(--blue);
+  --edge: var(--blue-lip);
+  color: var(--white);
+}
+.plate.red {
+  --face: var(--red);
+  --edge: var(--red-lip);
+  color: var(--white);
+}
+.plate.yellow {
+  --face: var(--yellow);
+  --edge: var(--yellow-lip);
+  color: var(--navy);
+}
+.plate.stone {
+  --face: var(--stone);
+  --edge: var(--stone-lip);
+  color: var(--navy-soft);
+}
+
+/* A plate you can press: it travels down by its lip. */
+.press {
+  --lip: 8px;
+  --pad-y: 10px;
+  --pad-x: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 56px;
+  font: 900 19px/1.15 var(--font);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    translate 90ms ease-out,
+    box-shadow 90ms ease-out,
+    filter 120ms ease-out;
+}
+@media (hover: hover) {
+  .press:hover {
+    filter: brightness(1.07);
+  }
+}
+.press:active {
+  translate: 0 5px;
+  box-shadow:
+    inset 0 0 0 var(--rim) var(--white),
+    inset 0 calc(-1 * (3px + var(--rim))) 0 0 var(--edge),
+    0 2px 4px rgba(20, 28, 20, 0.35);
+}
+.press:focus-visible {
+  outline: 4px solid var(--yellow);
+  outline-offset: 3px;
+}
+.press.yellow:focus-visible {
+  outline-color: var(--blue);
+}
+
+/* Yellow number block: a clue on the building and in the list. */
+.num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding-bottom: 4px;
+  border: 3px solid var(--navy);
+  border-radius: 11px;
+  background: var(--yellow);
+  box-shadow:
+    inset 0 -4px 0 var(--yellow-lip),
+    inset 0 2px 0 #ffe88a;
+  color: var(--navy);
+  font: 900 18px/1 var(--font);
+}
+
+/* Keyboard key. */
+.key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 32px;
+  padding: 0 7px 4px;
+  border: 2.5px solid var(--navy);
+  border-radius: 8px;
+  background: var(--white);
+  box-shadow: inset 0 -4px 0 #c9d3e6;
+  color: var(--navy);
+  font: 900 14px/1 var(--font);
+}
+
+/* Arrives with a small bounce when it gets .pop. */
+@keyframes pop {
+  from {
+    transform: scale(0.82);
+  }
+}
+.pop {
+  animation: pop 320ms var(--bounce);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop {
+    animation: none;
+  }
+  .press {
+    transition: none;
+  }
+}

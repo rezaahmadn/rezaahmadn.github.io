@@ -1,0 +1,341 @@
+/* ============================================================
+   Start screen: plates over a picture of the real game.
+   One column; on phones held sideways, two. Sizes start at the
+   phone and step up once, for desktops.
+   ============================================================ */
+.start-ground {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--grass);
+}
+.start-ground img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 101;
+  display: grid;
+  grid-template-columns: min(100%, 420px);
+  align-content: center;
+  justify-content: center;
+  gap: clamp(10px, 2.4vh, 24px);
+  padding: calc(14px + var(--safe-top)) calc(16px + var(--safe-right)) calc(14px + var(--safe-bottom))
+    calc(16px + var(--safe-left));
+  overflow-y: auto;
+  pointer-events: auto;
+  text-align: center;
+}
+.loading h1 {
+  justify-self: center;
+  margin: 0 0 clamp(0px, 1.5vh, 16px);
+}
+.title-wide,
+.title-tall {
+  display: grid;
+  justify-items: center;
+}
+.brick-word {
+  display: block;
+  height: auto;
+  filter: drop-shadow(0 8px 6px rgba(20, 28, 20, 0.35));
+}
+.title-wide .brick-word {
+  /* 5.9 times as wide as it is tall. */
+  width: min(1224px, 84vw, 135vh);
+}
+.title-tall {
+  display: none;
+  gap: 6px;
+}
+.title-tall .brick-word {
+  width: min(100%, 62vh);
+}
+.title-tall .brick-word:last-child {
+  width: auto;
+  height: clamp(72px, 16vh, 150px);
+}
+
+/* Lettering with the outline of the bricks, no plate: a plate looks like a button. */
+.start-name {
+  margin: 0;
+  color: var(--white);
+  font-weight: 900;
+  font-size: clamp(24px, 7vw, 28px);
+  line-height: 1.25;
+  -webkit-text-stroke: 8px var(--navy);
+  paint-order: stroke fill;
+  text-shadow: 0 6px 6px rgba(20, 28, 20, 0.35);
+}
+
+.choices {
+  display: grid;
+  gap: clamp(10px, 1.7vh, 16px);
+}
+.choice,
+.progress {
+  position: relative;
+  min-height: 60px;
+  border-radius: 22px;
+}
+.choice.start,
+.progress {
+  height: clamp(66px, 9.6vh, 80px);
+  font-size: 25px;
+}
+.loading:not(.ready) .choice.start,
+.loading.ready .progress {
+  display: none;
+}
+
+/* The bar fills the plate from inside its rim, lip and all. */
+.progress {
+  display: grid;
+  place-items: center;
+}
+.bar {
+  position: absolute;
+  inset: var(--rim);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.bar > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--yellow);
+  box-shadow: inset 0 calc(-1 * var(--lip)) 0 var(--yellow-lip), 3px 0 0 var(--navy);
+  transition: width 180ms ease-out;
+}
+.progress-text {
+  position: relative;
+  color: var(--navy);
+  font-weight: 900;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The menu cursor drives up once, when the game is ready; after that it jumps
+   from choice to choice, as it did in 1985. */
+.cursor {
+  position: absolute;
+  left: 20px;
+  top: calc(50% - var(--lip) / 2);
+  width: 48px;
+  height: auto;
+  translate: 0 -50%;
+}
+.loading:not(.ready) .cursor {
+  display: none;
+}
+.cursor.arriving {
+  animation: drive-up 700ms steps(9);
+}
+@keyframes drive-up {
+  from {
+    translate: var(--drive, -90px) -50%;
+  }
+}
+
+.load-links {
+  --pad-y: 0px;
+  --pad-x: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+.load-links a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  color: var(--navy);
+  font-weight: 900;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.load-links a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+.load-links a:focus-visible {
+  outline: 4px solid var(--blue);
+  outline-offset: -4px;
+}
+
+@media (orientation: portrait) and (max-width: 640px) {
+  .title-wide {
+    display: none;
+  }
+  .title-tall {
+    display: grid;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .loading {
+    grid-template-columns: minmax(0, 390px) minmax(0, 330px);
+    column-gap: 16px;
+  }
+  .loading h1 {
+    grid-column: 1 / -1;
+  }
+  .choices {
+    grid-area: 2 / 2 / span 2;
+    align-content: space-between;
+  }
+  .title-wide .brick-word {
+    width: min(84vw, 160vh);
+  }
+  .cursor {
+    --drive: -36px;
+  }
+}
+@media (min-width: 900px) and (min-height: 700px) {
+  .loading {
+    grid-template-columns: 650px;
+  }
+  .loading .plate {
+    --lip: 9px;
+    --rim: 4px;
+  }
+  .start-name {
+    font-size: 40px;
+    -webkit-text-stroke-width: 10px;
+  }
+  .choices {
+    justify-self: center;
+    width: 500px;
+  }
+  .choice {
+    min-height: 74px;
+    font-size: 23px;
+  }
+  .choice.start,
+  .progress {
+    height: 90px;
+    border-radius: 28px;
+    font-size: 32px;
+  }
+  .bar {
+    border-radius: 21px;
+  }
+  .progress-text {
+    font-size: 24px;
+  }
+  .cursor {
+    --drive: -320px;
+    left: -110px;
+    width: 84px;
+  }
+  .load-links {
+    --pad-x: 20px;
+    border-radius: 22px;
+  }
+  .load-links a {
+    min-height: 48px;
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cursor.arriving {
+    animation: none;
+  }
+  .bar > span {
+    transition: none;
+  }
+}
+
+/* ============================================================
+   Battle City stage wipe (entry transition into the game)
+   NES-gray curtains close over the start screen, a STAGE card
+   shows, then they open onto the world.
+   ============================================================ */
+.curtain {
+  position: fixed;
+  left: 0;
+  width: 100vw;
+  height: 51vh; /* slight overlap so no seam shows when closed */
+  background: #7c7c7c; /* the console's own gray */
+  z-index: 120; /* above the start screen (101) */
+  pointer-events: auto;
+  transition: transform 350ms ease-in-out;
+}
+.curtain-top {
+  top: 0;
+  transform: translateY(-101%);
+}
+.curtain-bottom {
+  bottom: 0;
+  transform: translateY(101%);
+}
+.curtain.closed {
+  transform: translateY(0);
+}
+.stage-card {
+  position: fixed;
+  inset: 0;
+  z-index: 121;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  visibility: hidden;
+  color: #000;
+  font: 900 clamp(38px, 6vw, 64px) / 1 var(--font);
+  letter-spacing: 0.12em;
+  word-spacing: 0.35em;
+}
+.stage-card.show {
+  visibility: visible;
+}
+/* Below the stage, once the world takes longer to build than the card is held. */
+.stage-wait {
+  position: absolute;
+  top: calc(50% + 60px);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  opacity: 0;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.stage-wait svg {
+  display: block;
+}
+.stage-card.show .stage-wait {
+  animation: stage-wait-in 200ms 700ms forwards;
+}
+.stage-card.show .stage-wait > div {
+  animation: stage-drive 1600ms linear infinite;
+}
+@keyframes stage-wait-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes stage-drive {
+  0% {
+    transform: translateX(-70px);
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(70px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-card.show .stage-wait > div {
+    animation: none;
+  }
+}

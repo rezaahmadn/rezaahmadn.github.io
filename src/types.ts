@@ -5,7 +5,9 @@
  */
 
 import * as THREE from 'three';
-import type { Project } from './data/projects';
+import type { Site } from './data/sites';
+import type { Layout } from './world/scenery/layout';
+import type { Rocks } from './world/rocks';
 
 // ---------------------------------------------------------------------------
 // Core value shapes
@@ -17,11 +19,26 @@ export interface GroundSample {
   normal: THREE.Vector3;
 }
 
-/** A cylinder collider registered by buildings and rocks. */
+/** An upright cylinder that stands in the tank's way. */
 export interface Collider {
   x: number;
   z: number;
   radius: number;
+  /**
+   * The tank runs into it at `speed` (world units/s) along the unit direction (dx, dz).
+   * Returns the share of that speed the tank loses (0..1) if the thing gives way, or
+   * null if it holds. Without it the thing always holds. What gave way takes itself
+   * out of `GameContext.colliders`.
+   */
+  ram?(speed: number, dx: number, dz: number): number | null;
+}
+
+/** Something low the tracks climb over: a round heap on the ground, highest in the middle. */
+export interface Bump {
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
 }
 
 /** Normalized drive intent; throttle & steer each in [-1, 1]. */
@@ -30,19 +47,21 @@ export interface DriveInput {
   steer: number;
 }
 
-/** A project that has been placed into the world as a building POI. */
+/** A site (project or landmark) placed into the world as a building POI. */
 export interface PlacedPOI {
-  project: Project;
+  site: Site;
   position: THREE.Vector3;
   radius: number;
   /** World Y of the building's top — used to gate mid-air hit tests (§5.5). */
   top: number;
   mesh: THREE.Object3D;
+  /** Where each of the site's clues stands, in the mesh's local space (same order). */
+  clues: readonly THREE.Vector3[];
 }
 
 /** A chosen POI location before the building mesh is instantiated. */
 export interface PoiSpot {
-  project: Project;
+  site: Site;
   position: THREE.Vector3;
   yaw: number;
 }
@@ -53,19 +72,9 @@ export interface PoiSpot {
 
 export type AssetKey =
   | 'tank'
-  | 'terrain'
   | 'wrecked-building'
   | 'low-poly-house'
-  | 'low-poly-bank'
-  | 'watchtower'
-  | 'concrete-bunker'
-  | 'relay-station'
-  | 'billboard-tower'
-  | 'command-post'
-  | 'low-poly-tree'
-  | 'lowpoly-oak-tree'
-  | 'low-poly-bush'
-  | 'low-poly-rocks';
+  | 'scenery';
 
 /** Loaded GLB registry. `scene` returns the shared loaded group; `clone` a deep copy. */
 export interface AssetLibrary {
@@ -86,6 +95,8 @@ export interface GameContext {
   seed: number;
   sampleGround(x: number, z: number): GroundSample;
   colliders: Collider[];
+  /** Wrecks and rubble. Added and removed while the game runs. */
+  bumps: Bump[];
 }
 
 // ---------------------------------------------------------------------------
@@ -124,6 +135,8 @@ export interface FXSystem {
 export interface TerrainSystem {
   sampleGround(x: number, z: number): GroundSample;
   mesh: THREE.Object3D;
+  /** Level the lots, lay the roads between them and paint both onto the ground. */
+  prepare(spots: readonly PoiSpot[]): RoadNet;
 }
 
 export interface WaterSystem {
@@ -131,10 +144,35 @@ export interface WaterSystem {
   addRipple(x: number, z: number, amp: number): void;
 }
 
+/** The roads between sites, as seen by anything that must stay off them. */
+export interface RoadNet {
+  /** Distance from (x, z) to the nearest road edge; negative on the road. */
+  distance(x: number, z: number): number;
+}
+
+/** Trees, bushes, houses and vehicles that react to the tank and its shells. */
+export interface ScenerySystem {
+  update(dt: number, tank: Pick<THREE.Object3D, 'position' | 'quaternion'>): void;
+  /**
+   * The first thing a shell flies into between `from` and `to`, which then reacts:
+   * how far along that is (0..1), or null. What `from` is already inside does not count.
+   */
+  hitTest(from: THREE.Vector3, to: THREE.Vector3): number | null;
+  /** A puff of dust within `spread` of a point. */
+  dust(x: number, y: number, z: number, spread: number): void;
+}
+
+export interface GrassSystem {
+  update(dt: number, tankPos: THREE.Vector3): void;
+}
+
 export interface ScatterResult {
   colliders: Collider[];
   poiSpots: PoiSpot[];
   decoration: THREE.Object3D[];
+  layout: Layout;
+  scenery: ScenerySystem;
+  rocks: Rocks;
 }
 
 export interface POISystem {
@@ -142,18 +180,24 @@ export interface POISystem {
   hitTest(p: THREE.Vector3): PlacedPOI | null;
   /** Kick off the building scale-pulse (1 → 1.06 → 1, 200 ms) on a POI hit (§5.5). */
   pulse(target: PlacedPOI): void;
+  /** Put the "visited" check on a site's label. */
+  setVisited(id: string): void;
   update(dt: number, tankPos: THREE.Vector3): void;
 }
 
 export interface TankSystem {
   object: THREE.Object3D;
   position: THREE.Vector3;
+  /** Where the bore is and points, without firing. */
+  aim(): { position: THREE.Vector3; direction: THREE.Vector3 };
   getMuzzle(): { position: THREE.Vector3; direction: THREE.Vector3 };
   update(dt: number): void;
 }
 
 export interface ProjectileSystem {
   fire(origin: THREE.Vector3, dir: THREE.Vector3): void;
+  /** The site a shell fired now would reach over open ground. Scenery in the way is not looked at. */
+  aimedAt(origin: THREE.Vector3, dir: THREE.Vector3): PlacedPOI | null;
   update(dt: number): void;
 }
 
@@ -177,14 +221,40 @@ export interface LoadingUI {
 
 export interface IntroDialog {
   start(anchor: () => { x: number; y: number } | null): void;
-  update(): void;
+  /** Types on by `dt` seconds and keeps the bubble at its anchor. */
+  update(dt: number): void;
   done: boolean;
 }
 
+/** A point in a picture: fractions of its width and height from the top left. */
+export interface PicturePoint {
+  x: number;
+  y: number;
+}
+
+/** The window on the page a picture is for, in CSS pixels. */
+export interface PictureFrame {
+  width: number;
+  height: number;
+  /** Edge of the number blocks that will stand on the picture. */
+  number: number;
+}
+
+/** Takes the pictures of buildings that the field report shows. */
+export interface PortraitStudio {
+  /**
+   * Where the number of each of the POI's clues goes, and the picture itself: the
+   * building on a transparent ground, in the shape of `frame` and sharp enough for it.
+   */
+  shoot(poi: PlacedPOI, frame: PictureFrame): { pins: PicturePoint[]; image: Promise<ImageData> };
+  /** Compile every shader the pictures need, so the first card opens without a hitch. */
+  warmUp(pois: readonly PlacedPOI[]): void;
+}
+
 export interface Popup {
-  open(project: Project): void;
+  open(poi: PlacedPOI): void;
   close(): void;
-  isOpen: boolean;
+  readonly isOpen: boolean;
 }
 
 export interface HUD {
@@ -194,11 +264,7 @@ export interface HUD {
   element: HTMLElement;
 }
 
-/**
- * Top-right navigation radar (§8.2-adjacent). North-up disc of the whole
- * playfield: static terrain/water base, every POI as a dot (amber = unvisited,
- * teal = visited), and the tank as an arrow that rotates with the hull heading.
- */
+/** The round map in the corner (§8.2): heading up, every site a mark, yellow once visited. */
 export interface MinimapSystem {
   /** Redraw the dynamic layer. `forward` is the tank's world-space heading. */
   update(tankPos: THREE.Vector3, forward: THREE.Vector3): void;
@@ -207,13 +273,25 @@ export interface MinimapSystem {
   element: HTMLElement;
 }
 
+/** The site the tank is at, as the radio talks about it. */
+export interface RadioCall {
+  siteId: string;
+  /** Names the building in the toast's header. */
+  about: string;
+  /** What to say; left out when there is nothing (more) to say about the site. */
+  text?: string;
+}
+
 /**
- * Commander Reza's radio: non-blocking transmission toasts (proximity quips)
+ * Commander Reza's radio: a non-blocking toast about the site the tank is at,
  * plus the one input-pausing finale card shown when every site is visited.
  */
 export interface RadioSystem {
-  say(text: string): void;
+  /** Once per frame. The radio is silent and hidden while `open` is false. */
+  update(dt: number, call: RadioCall | null, open: boolean): void;
+  /** Warn that a real company's building is in the line of fire; null ends it. */
+  warn(company: string | null): void;
   finale(): void;
 }
 
-export type { Project };
+export type { Site };

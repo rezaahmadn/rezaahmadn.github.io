@@ -2,8 +2,8 @@
  * input.ts — unified keyboard + touch input (PRD §5.6).
  *
  * Keyboard: WASD/arrows drive & turret, Space fires (edge-triggered).
- * Touch:    left-half floating joystick drives; right-half horizontal drag
- *           rotates the turret; a fixed round FIRE button (bottom-right) fires
+ * Touch:    left-half floating joystick drives, resting in the corner until a
+ *           thumb lands; right-half horizontal drag rotates the turret; a fixed round FIRE button (bottom-right) fires
  *           with a visual cooldown sweep.
  *
  * `paused` (set by popup/dialog) forces drive/turret/fire to read neutral.
@@ -13,6 +13,7 @@
  */
 
 import type { InputSystem, DriveInput } from './types';
+import { icon } from './ui/icons';
 import { TURRET_YAW_SPEED, FIRE_COOLDOWN } from './config';
 
 const JOY_RADIUS = 56; // px the joystick nub travels for full deflection
@@ -63,8 +64,8 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
   // Keyboard
   // ==========================================================================
   window.addEventListener('keydown', (e) => {
-    // Edge-detect Space before recording it (keydown auto-repeats while held).
-    if (e.code === 'Space' && !keys.has('Space') && !obj.paused) {
+    // A held Space repeats: that is not another press, nor is one that closed a menu.
+    if (e.code === 'Space' && !e.repeat && !obj.paused) {
       fireQueued = true;
     }
     keys.add(e.code);
@@ -109,14 +110,13 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
 
     joystickEl = document.createElement('div');
     joystickEl.className = 'joystick';
-    joystickEl.style.display = 'none';
     nubEl = document.createElement('div');
     nubEl.className = 'nub';
     joystickEl.appendChild(nubEl);
     root.appendChild(joystickEl);
 
     fireBtn = document.createElement('div');
-    fireBtn.className = 'fire-btn';
+    fireBtn.className = 'plate red fire-btn';
     fireBtn.setAttribute('role', 'button');
     fireBtn.setAttribute('aria-label', 'Fire');
     sweepEl = document.createElement('div');
@@ -131,25 +131,29 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
       'touchstart',
       (e) => {
         e.preventDefault();
+        fireBtn?.classList.add('down');
         if (!obj.paused) fireQueued = true;
       },
       { passive: false },
     );
+    for (const end of ['touchend', 'touchcancel']) {
+      fireBtn.addEventListener(end, () => fireBtn?.classList.remove('down'));
+    }
 
     maybeShowRotateHint(root);
 
     requestAnimationFrame(sweepTick);
   }
 
-  // Portrait-only, dismissible "↻ rotate for the best view" hint, shown once (§5.6).
+  // Portrait-only, dismissible "rotate for the best view" hint, shown once (§5.6).
   function maybeShowRotateHint(root: HTMLElement): void {
     if (rotateHintShown) return;
     if (window.innerHeight <= window.innerWidth) return; // landscape already
     rotateHintShown = true;
 
     const hint = document.createElement('div');
-    hint.className = 'rotate-hint';
-    hint.textContent = '↻ rotate for the best view';
+    hint.className = 'plate rotate-hint';
+    hint.append(icon('rotate', 20), 'Rotate for the best view');
     root.appendChild(hint);
 
     let removed = false;
@@ -190,7 +194,7 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
         if (joystickEl) {
           joystickEl.style.left = `${joyOX}px`;
           joystickEl.style.top = `${joyOY}px`;
-          joystickEl.style.display = 'block';
+          joystickEl.classList.add('held');
         }
         if (nubEl) nubEl.style.transform = 'translate(0px, 0px)';
         e.preventDefault();
@@ -227,6 +231,15 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
     }
   }
 
+  /** Back to its corner, where touch.css keeps it. */
+  function restJoystick(): void {
+    if (!joystickEl || !nubEl) return;
+    joystickEl.classList.remove('held');
+    joystickEl.style.left = '';
+    joystickEl.style.top = '';
+    nubEl.style.transform = '';
+  }
+
   function onTouchEnd(e: TouchEvent): void {
     for (let i = 0; i < e.changedTouches.length; i++) {
       const t = e.changedTouches[i];
@@ -234,7 +247,7 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
         joyId = null;
         joyX = 0;
         joyY = 0;
-        if (joystickEl) joystickEl.style.display = 'none';
+        restJoystick();
       } else if (t.identifier === turretId) {
         turretId = null;
       }
