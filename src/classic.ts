@@ -5,8 +5,8 @@
  * The projects are those done for a company, from data/projects.ts, which the game
  * uses too; the game shows more. A section near the end is the door to the game,
  * which loads nothing here but one lazy picture.
- * The look is the game's, kept calm for reading: plates only for the header
- * and the things to press.
+ * The look is the game's, kept calm for reading: plates only for the
+ * things to press.
  */
 
 import { getClassicProjects, type Project } from './data/projects';
@@ -153,10 +153,8 @@ if (!root) throw new Error('[classic] missing #classic root');
 
 // --- Hero -------------------------------------------------------------------
 const hero = el('header', 'c-hero');
-const sign = el('div', 'c-sign plate green');
-sign.appendChild(el('h1', undefined, NAME));
-sign.appendChild(el('p', undefined, HEADLINE));
-hero.appendChild(sign);
+hero.appendChild(el('h1', undefined, NAME));
+hero.appendChild(el('p', undefined, HEADLINE));
 const heroLinks = el('div', 'c-links');
 heroLinks.appendChild(plateLink('blue', RESUME_LABEL, RESUME_URL, 'page'));
 heroLinks.appendChild(plateLink('cream', 'Email', EMAIL_URL, 'mail', false));

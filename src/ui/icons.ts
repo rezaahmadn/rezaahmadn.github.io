@@ -6,8 +6,8 @@
 const PATHS = {
   left: 'M20 12H6M12 5l-7 7 7 7',
   right: 'M4 12h14M12 5l7 7-7 7',
-  sound: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
-  mute: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5',
+  sound: 'M2.5 9.5v5h3l4 4v-13l-4 4zM7 11v2M14 9a4.2 4.2 0 0 1 0 6M17.8 5.5a9 9 0 0 1 0 13',
+  mute: 'M2.5 9.5v5h3l4 4v-13l-4 4zM7 11v2M14.5 8.5l7 7M21.5 8.5l-7 7',
   page: 'M6 3h8l4 4v14H6zM9.5 11h5M9.5 15h5',
   mail: 'M3 6h18v12H3zM3.5 7l8.5 6.5L20.5 7',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',

@@ -54,20 +54,13 @@ body.classic-page {
   font-size: 17px;
 }
 
-.c-sign {
-  --pad-y: 22px;
-  --pad-x: 28px;
-  --lip: 10px;
-  border-width: 4px;
-  border-radius: 26px;
+.c-hero h1 {
+  font-size: clamp(33px, 7.6vw, 48px);
+  letter-spacing: -0.015em;
 }
-.c-sign h1 {
-  font-size: clamp(30px, 6.4vw, 46px);
-  letter-spacing: -0.01em;
-}
-#classic .c-sign p {
+#classic .c-hero p {
   margin-top: 6px;
-  line-height: 1.4;
+  font-weight: 700;
   text-wrap: balance;
 }
 .c-links {
@@ -208,11 +201,6 @@ body.classic-page {
   #classic {
     padding-inline: calc(16px + var(--safe-left)) calc(16px + var(--safe-right));
     padding-top: calc(16px + var(--safe-top));
-  }
-  .c-sign {
-    --pad-y: 14px;
-    --pad-x: 16px;
-    --lip: 8px;
   }
   .c-links {
     display: grid;

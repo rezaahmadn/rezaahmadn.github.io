@@ -5,7 +5,8 @@
  * called AFTER the loading screen's "press to enter" resolves (see boot() in
  * main.ts). The <audio> element loops a single track at a gentle volume, lower
  * while the pause menu is open and silent while the tab is hidden; a small button
- * in the HUD toggles el.muted and swaps its icon.
+ * in the HUD toggles el.muted, swaps its icon and turns gray while the music is
+ * off. The choice is kept for the next visit.
  * A failed media load is logged once and otherwise ignored: the game runs fine
  * without music.
  */
@@ -16,6 +17,23 @@ import { ASSET_BASE } from './util/assets';
 const MUSIC_SRC = `${ASSET_BASE}music.mp3`;
 const VOLUME = 0.2;
 const QUIET_VOLUME = 0.06;
+const MUTED_KEY = 'player2.muted';
+
+// Storage throws where the browser blocks it: the choice then lasts for this visit.
+function loadMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function saveMuted(muted: boolean): void {
+  try {
+    localStorage.setItem(MUTED_KEY, muted ? '1' : '0');
+  } catch {
+    /* see above */
+  }
+}
 
 export interface AudioController {
   /** Begin (or resume) playback. Safe to call after the enter gesture. */
@@ -32,6 +50,7 @@ export function createAudio(): AudioController {
   const el = new Audio(MUSIC_SRC);
   el.loop = true;
   el.volume = VOLUME;
+  el.muted = loadMuted();
   el.preload = 'auto';
 
   // If the file 404s or the codec is unsupported, degrade to silence.
@@ -46,7 +65,7 @@ export function createAudio(): AudioController {
   // Prefer the dedicated root, then fall back to the overlay, then the body —
   // never throw on a missing node.
   const btn = document.createElement('button');
-  btn.className = 'plate yellow press hud-btn';
+  btn.className = 'plate press hud-btn';
   btn.type = 'button';
   // The next SPACE belongs to the gun, so a click does not take the focus.
   btn.addEventListener('mousedown', (e) => e.preventDefault());
@@ -59,14 +78,16 @@ export function createAudio(): AudioController {
 
   function syncIcon(): void {
     btn.replaceChildren(icon(el.muted ? 'mute' : 'sound', 24));
+    btn.classList.toggle('yellow', !el.muted);
+    btn.classList.toggle('stone', el.muted);
     btn.setAttribute('aria-label', el.muted ? 'Unmute music' : 'Mute music');
-    btn.setAttribute('aria-pressed', String(el.muted));
   }
 
   syncIcon();
 
   function toggleMute(): void {
     el.muted = !el.muted;
+    saveMuted(el.muted);
     syncIcon();
   }
 

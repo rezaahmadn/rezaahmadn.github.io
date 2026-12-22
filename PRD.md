@@ -12,7 +12,7 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 
 ## 2. Player experience (end-to-end flow)
 
-0. **The résumé page** (`/`) is the main page. A section near its end and a small link at the top lead to the game (`/game.html`, §2b).
+0. **The résumé page** (`/`) is the main page. A section near its end leads to the game (`/game.html`, §2b).
 1. **Loading screen** covers everything while assets load: the title, Reza's name and a progress bar. When loaded, `Start` takes the bar's place (§8.1).
 2. On enter, the camera is on the tank at the world center. A **speech bubble above the tank** introduces Commander Reza and teaches the controls in 3 short steps (copy in §8.3).
 3. Player drives with **WASD**, rotates the turret with **←/→ arrows**, fires with **SPACE**. Shots produce a muzzle flash; impacts produce a low-poly explosion (or a splash if they land in the lake).
@@ -255,7 +255,7 @@ Esc, the pause button and leaving the tab while playing open it, also during the
 |---|---|
 | `Resume game` (yellow, has the focus) | closes the menu |
 | `Controls` | shows or hides the keys, or the touch controls, below the list |
-| `Sound: on` / `Sound: off` | switches the music, like the button in the HUD |
+| `Sound: on` / `Sound: off` | switches the music, like the button in the HUD, which is gray while the music is off; the choice is kept for the next visit |
 | `Title screen` | loads the start screen again, same address |
 | `Read my résumé` | goes to `/` |
 
