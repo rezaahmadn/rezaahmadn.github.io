@@ -233,11 +233,7 @@ export interface HUD {
   element: HTMLElement;
 }
 
-/**
- * Top-right navigation radar (§8.2-adjacent). North-up disc of the whole
- * playfield: static terrain/water base, every POI as a dot (amber = unvisited,
- * teal = visited), and the tank as an arrow that rotates with the hull heading.
- */
+/** The round map in the corner (§8.2): heading up, every site a mark, yellow once visited. */
 export interface MinimapSystem {
   /** Redraw the dynamic layer. `forward` is the tank's world-space heading. */
   update(tankPos: THREE.Vector3, forward: THREE.Vector3): void;
