@@ -1,5 +1,5 @@
 /**
- * models.ts — one geometry per scenery model and the material they all share.
+ * models.ts — one geometry per scenery model and the materials that draw them.
  *
  * Models come from scenery.glb (scripts/build-scenery.mjs) and from houses.ts. Their
  * vertex colour is linear RGBA, where alpha is the tint mask: the instance colour
@@ -7,12 +7,13 @@
  *
  * Each instance also carries `aFx`: x = opacity (a felled tree
  * dissolves) and y = how far it sways in the wind (0 for anything that is not a plant).
+ * Wrecks and ruins are drawn by the same shader with another way to bend it (`Bend`).
  */
 
 import * as THREE from 'three';
 import type { AssetLibrary } from '../../types';
 import { buildKit } from '../buildings/kit';
-import { houseKits } from './houses';
+import { HOUSE_NAMES, houseKit } from './houses';
 
 /** Shared by everything that moves in the wind. */
 export const WIND = { time: { value: 0 }, x: 0.8, z: 0.6 };
@@ -21,7 +22,7 @@ export const WIND = { time: { value: 0 }, x: 0.8, z: 0.6 };
 const WALL_MIN = 0.79;
 
 /** Flat-shaded copy with float attributes, in the model's own frame. */
-function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
+export function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
   const src = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
   const pos = src.getAttribute('position');
   const col = src.getAttribute('color');
@@ -43,7 +44,7 @@ function unpack(mesh: THREE.Mesh): THREE.BufferGeometry {
   return geo;
 }
 
-/** Every model by name; trees also have a `<name>-stump`. */
+/** Every model by name; some also have a `<name>-stump` or a `<name>-wreck`. */
 export function sceneryModels(assets: AssetLibrary): Map<string, THREE.BufferGeometry> {
   const models = new Map<string, THREE.BufferGeometry>();
   const add = (name: string, root: THREE.Object3D): void => {
@@ -53,7 +54,7 @@ export function sceneryModels(assets: AssetLibrary): Map<string, THREE.BufferGeo
     });
   };
   for (const node of assets.scene('scenery').children) add(node.name, node);
-  for (const [name, kit] of Object.entries(houseKits())) add(name, buildKit(kit).object);
+  for (const name of HOUSE_NAMES) add(name, buildKit(houseKit(name)).object);
   return models;
 }
 
@@ -73,20 +74,37 @@ const IN_FRONT = { solid: [0.9, 2.2], plant: [0.2, 1] } as const;
 const FILM = 0.25;
 
 const VERTEX_HEAD = /* glsl */ `
-attribute vec2 aFx;
-uniform float uWind;
 uniform vec3 uTank;
 varying float vOpacity;
 varying float vPlant;
+varying float vClears;
 varying vec3 vFrom;
 varying vec3 vTank;
 `;
 
+/**
+ * How a model's vertices move: GLSL that changes `transformed` and sets the varyings
+ * vOpacity, vPlant (1 for a plant) and vClears (1 for what turns to film over the tank).
+ */
+export interface Bend {
+  name: string;
+  head: string;
+  body: string;
+  uniforms?: Record<string, THREE.IUniform>;
+}
+
 /** Bends with the square of the height, so trunks stay rooted and crowns travel. */
-const SWAY = /* glsl */ `
-#include <begin_vertex>
+const SWAY: Bend = {
+  name: 'sway',
+  uniforms: { uWind: WIND.time },
+  head: /* glsl */ `
+attribute vec2 aFx;
+uniform float uWind;
+`,
+  body: /* glsl */ `
 vOpacity = aFx.x;
 vPlant = step(0.001, aFx.y);
+vClears = 1.0;
 #ifdef USE_INSTANCING
 if (aFx.y > 0.0) {
   vec2 root = instanceMatrix[3].xz;
@@ -98,18 +116,20 @@ if (aFx.y > 0.0) {
   transformed += (push * mat3(instanceMatrix)) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
 }
 #endif
-`;
+`,
+};
 
 const NOISE = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
 
 const FRAGMENT_HEAD = /* glsl */ `
 varying float vOpacity;
 varying float vPlant;
+varying float vClears;
 varying vec3 vFrom;
 varying vec3 vTank;
 // 1 for a surface in the window; across = its distance from the tank as seen on screen.
 float inWindow(float across) {
-  return (1.0 - smoothstep(${WINDOW[0].toFixed(1)}, ${WINDOW[1].toFixed(1)}, across))
+  return vClears * (1.0 - smoothstep(${WINDOW[0].toFixed(1)}, ${WINDOW[1].toFixed(1)}, across))
     * smoothstep(
       mix(${IN_FRONT.solid[0].toFixed(1)}, ${IN_FRONT.plant[0].toFixed(1)}, vPlant),
       mix(${IN_FRONT.solid[1].toFixed(1)}, ${IN_FRONT.plant[1].toFixed(1)}, vPlant),
@@ -137,15 +157,17 @@ const SHADOW = /* glsl */ `
 if (vOpacity * (1.0 - vPlant * inWindow(length(vFrom.xy - vTank.xy))) <= ${NOISE} * 0.99) discard;
 `;
 
-function patch(material: THREE.Material, chunk: string, code: (multisampled: boolean) => string): void {
+function patch(material: THREE.Material, bend: Bend, chunk: string, code: (multisampled: boolean) => string): void {
+  // Three keeps compiled shaders by the text of onBeforeCompile, which is the same for every bend.
+  material.customProgramCacheKey = () => `scenery-${bend.name}`;
   material.onBeforeCompile = (shader, renderer) => {
     const gl = renderer.getContext();
-    shader.uniforms.uWind = WIND.time;
-    shader.uniforms.uTank = TANK_SPOT;
+    Object.assign(shader.uniforms, bend.uniforms, { uTank: TANK_SPOT });
     shader.vertexShader =
       VERTEX_HEAD +
+      bend.head +
       shader.vertexShader
-        .replace('#include <begin_vertex>', SWAY)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n${bend.body}`)
         .replace(
           '#include <project_vertex>',
           '#include <project_vertex>\nvFrom = mvPosition.xyz;\nvTank = (viewMatrix * vec4(uTank, 1.0)).xyz;',
@@ -162,10 +184,20 @@ function patch(material: THREE.Material, chunk: string, code: (multisampled: boo
   };
 }
 
-export const SCENERY_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, alphaToCoverage: true });
-SCENERY_MATERIAL.name = 'scenery';
-patch(SCENERY_MATERIAL, '#include <color_fragment>', coverage);
+export interface SceneryMaterials {
+  material: THREE.MeshStandardMaterial;
+  /** The same bend for the shadow pass, so shadows match what casts them. */
+  depth: THREE.MeshDepthMaterial;
+}
 
-/** Same sway for the shadow pass, so shadows match what casts them. */
-export const SCENERY_DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-patch(SCENERY_DEPTH, '#include <clipping_planes_fragment>', () => SHADOW);
+export function sceneryMaterials(bend: Bend, flatShading = false): SceneryMaterials {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, alphaToCoverage: true, flatShading });
+  material.name = `scenery-${bend.name}`;
+  patch(material, bend, '#include <color_fragment>', coverage);
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  patch(depth, bend, '#include <clipping_planes_fragment>', () => SHADOW);
+  return { material, depth };
+}
+
+/** What stands, falls or sways. */
+export const STANDING = sceneryMaterials(SWAY);

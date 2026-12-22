@@ -175,7 +175,7 @@ async function boot(): Promise<void> {
   //    time the loop asks.
   const input = createInput(canvas);
   const radio = createRadio(input);
-  const poi = createPOIs(ctx, poiSpots, radio, () => dialog.done && !input.paused, createHudRects());
+  const poi = createPOIs(ctx, poiSpots, radio, () => dialog.done && !input.paused, createHudRects(), scenery.dust);
 
   // FX is built before the tank so the tank can spawn its wading wake rings
   // (§6.3) through the shared FX system.
@@ -327,7 +327,7 @@ async function boot(): Promise<void> {
     sun.update(_shadowCenter);
     water.update(dt);
     grass.update(dt, tank.position);
-    scenery.update(dt, tank.position);
+    scenery.update(dt, tank.object);
     rocks.update(dt);
     projectiles.update(dt);
     poi.update(dt, tank.position);

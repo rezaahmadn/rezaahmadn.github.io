@@ -9,6 +9,8 @@
  * active site's label grows, brightens and stays inside the view, brackets appear on
  * the ground around its lot, and Commander Reza's radio line about it plays the
  * first time.
+ *
+ * A site never breaks. When the tank rams one it holds, shivers and sheds dust.
  */
 
 import * as THREE from 'three';
@@ -66,6 +68,15 @@ const PULSE_MS = 200;
 const PULSE_S = PULSE_MS / 1000;
 const PULSE_PEAK = 0.06;
 
+/** A rammed building shivers along the push, up to SHAKE_REACH, for SHAKE_S. */
+const SHAKE_S = 0.5;
+const SHAKE_REACH = 0.09;
+const SHAKE_RATE = 55;
+/** Slower contact than this is only leaning on it. */
+const SHAKE_FROM = 1;
+/** Ram speed that shakes it as much as it can. */
+const SHAKE_FULL = 5;
+
 interface Entry {
   poi: PlacedPOI;
   label: Label;
@@ -84,6 +95,9 @@ interface Entry {
   glide: THREE.Vector2;
   float: number; // smoothed 0..1, how much the label bobs
   pulseAge: number; // ≥ PULSE_S when idle (no pulse running)
+  shakeAge: number; // ≥ SHAKE_S when it stands still
+  shakeX: number;
+  shakeZ: number;
 }
 
 /** One painted sign: its corners in the space of the mesh that carries it. */
@@ -133,6 +147,7 @@ export function createPOIs(
   radio?: RadioSystem,
   canTalk: () => boolean = () => true,
   hudRects: () => readonly DOMRect[] = () => [],
+  dust: (x: number, y: number, z: number, spread: number) => void = () => {},
 ): POISystem {
   const pois: PlacedPOI[] = [];
   const entries: Entry[] = [];
@@ -160,7 +175,15 @@ export function createPOIs(
     ctx.scene.add(mesh);
 
     // Core collider (the solid building, not the generous hit radius).
-    const collider: Collider = { x: spot.position.x, z: spot.position.z, radius: building.collider };
+    const collider: Collider = {
+      x: spot.position.x,
+      z: spot.position.z,
+      radius: building.collider,
+      ram(speed, dx, dz) {
+        if (speed >= SHAKE_FROM && entry.shakeAge >= SHAKE_S) shake(entry, building.collider, Math.min(1, speed / SHAKE_FULL), dx, dz);
+        return null;
+      },
+    };
     ctx.colliders.push(collider);
 
     // --- Hovering label ---------------------------------------------------
@@ -178,7 +201,7 @@ export function createPOIs(
       clues: building.clues,
     };
     pois.push(poi);
-    entries.push({
+    const entry: Entry = {
       poi,
       label,
       call: {
@@ -198,8 +221,22 @@ export function createPOIs(
       glide: new THREE.Vector2(),
       float: 1,
       pulseAge: PULSE_S, // idle (no pulse)
-    });
+      shakeAge: SHAKE_S,
+      shakeX: 0,
+      shakeZ: 0,
+    };
+    entries.push(entry);
   });
+
+  function shake(e: Entry, radius: number, strength: number, dx: number, dz: number): void {
+    e.shakeAge = 0;
+    e.shakeX = dx * strength * SHAKE_REACH;
+    e.shakeZ = dz * strength * SHAKE_REACH;
+    const { y } = e.mesh.position;
+    // Off the wall that was hit, and down from the eaves.
+    dust(e.baseX - dx * radius, y + 0.6, e.baseZ - dz * radius, 0.7);
+    dust(e.baseX, y + (e.poi.top - y) * 0.45, e.baseZ, radius * 0.8);
+  }
 
   function hitTest(p: THREE.Vector3): PlacedPOI | null {
     let best: PlacedPOI | null = null;
@@ -344,6 +381,13 @@ export function createPOIs(
         e.pulseAge = Math.min(PULSE_S, e.pulseAge + dt);
         const factor = 1 + PULSE_PEAK * Math.sin(Math.PI * (e.pulseAge / PULSE_S));
         e.mesh.scale.setScalar(factor);
+      }
+      if (e.shakeAge < SHAKE_S) {
+        e.shakeAge = Math.min(SHAKE_S, e.shakeAge + dt);
+        const left = 1 - e.shakeAge / SHAKE_S;
+        const sway = Math.sin(e.shakeAge * SHAKE_RATE) * left * left;
+        e.mesh.position.x = e.baseX + e.shakeX * sway;
+        e.mesh.position.z = e.baseZ + e.shakeZ * sway;
       }
       e.update?.(time);
 

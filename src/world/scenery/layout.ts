@@ -2,6 +2,7 @@
  * layout.ts — decides where every piece of scenery stands. Pure: it reads the ground,
  * the sites and the roads, and draws from its own seeded rng.
  *
+ *   0. The two tanks on display get their ground beside Commander HQ (parade.ts).
  *   1. Power poles walk along the roads, street lamps stand between them.
  *   2. Kampungs: a few houses side by side facing the road, with a stall or a guard
  *      post, something parked in front, and a garden.
@@ -28,6 +29,7 @@ import {
 import type { GameContext, PoiSpot, RoadNet } from '../../types';
 import { makeRng } from '../../util/rng';
 import { kindOf, type KindName } from './catalog';
+import { placeParade } from './parade';
 
 export interface Prop {
   kind: KindName;
@@ -58,6 +60,8 @@ const LOW = 1.6;
 /** Where the tank stands to look at a site: this far along +x and +z of its centre. */
 const VISIT = (SITE_LOT_RADIUS + 2.5) * Math.SQRT1_2;
 const BUILT_MAX_SPREAD = 0.7;
+/** Radius around a tank on display that the camera has to see. */
+const PARADE_VIEW = 2.6;
 
 const POLE_GAP = 1.4;
 const POLE_SPACING = 8.5;
@@ -111,6 +115,13 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
     return along > 0 && across < r + room && along < r + h / SIGHT_SLOPE;
   }
 
+  /** Chosen before everything else, which then keeps clear of it. */
+  const parade = placeParade(ctx, spots, roads, (kind, x, z) => {
+    const { room, height: h } = kindOf(kind);
+    if (Math.max(Math.abs(x), Math.abs(z)) > WORLD_BOUND - room || Math.hypot(x, z) < DECO_MIN_FROM_SPAWN + room) return false;
+    return !spots.some(({ position: { x: sx, z: sz } }) => hides(x, z, room, h, sx, sz, SITE_LOT_RADIUS * 0.85) || hides(x, z, room, h, sx + VISIT, sz + VISIT, 3.2));
+  });
+
   function free(kind: KindName, x: number, z: number, scale: number, room = kindOf(kind).room): boolean {
     const k = kindOf(kind);
     const r = room * scale;
@@ -129,6 +140,7 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
       if (hides(x, z, r * 0.6, h, sx, sz, SITE_LOT_RADIUS * 0.85)) return false;
       if (hides(x, z, r * 0.6, h, sx + VISIT, sz + VISIT, 3.2)) return false;
     }
+    if (tall && parade.some((p) => hides(x, z, r * 0.6, h, p.x, p.z, PARADE_VIEW))) return false;
     if (roads.distance(x, z) < DECO_ROAD_MARGIN + r) return false;
     for (const p of props) {
       if (Math.hypot(x - p.x, z - p.z) < r + kindOf(p.kind).room * p.scale) return false;
@@ -435,6 +447,7 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
     }
   }
 
+  for (const { kind, x, z, yaw } of parade) add(kind, x, z, yaw);
   if (hasRoads) polesAndLamps();
   kampungs();
   wayside();
