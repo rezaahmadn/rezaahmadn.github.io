@@ -20,10 +20,10 @@ body.classic-page {
   padding: calc(40px + var(--safe-top)) calc(24px + var(--safe-right)) calc(56px + var(--safe-bottom))
     calc(24px + var(--safe-left));
 }
-#classic :is(h1, h2, h3, h4, p, ul, dl, dd) {
+#classic :is(h1, h2, h3, p, ul, dl, dd) {
   margin: 0;
 }
-#classic :is(h1, h2, h3, h4, dt) {
+#classic :is(h1, h2, h3, dt) {
   font-weight: 900;
   line-height: 1.25;
   text-wrap: balance;
@@ -114,15 +114,6 @@ body.classic-page {
   color: var(--green);
 }
 
-/* Beside the plates it is only a link, but as tall as they are. */
-.c-game-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 50px;
-  font-weight: 900;
-}
-
 /* The whole section leads to the game, not only its button. */
 .c-door {
   position: relative;
@@ -145,10 +136,6 @@ body.classic-page {
   position: absolute;
   inset: 0;
 }
-#classic .c-group {
-  margin: 34px 0 14px;
-  font-size: 22px;
-}
 .c-project-head {
   display: flex;
   align-items: center;
@@ -163,36 +150,28 @@ body.classic-page {
   font-weight: 900;
 }
 /* Finger-sized, without spreading the lines. */
-.c-project-head > a:not(.plate) {
+.c-project-head > a {
   margin-block: -9px;
   padding-block: 9px;
 }
 .c-foot a {
   padding-block: 9px;
 }
-.c-project h4 {
-  font-size: 19px;
-}
-.c-project.plate {
-  --pad-y: 14px;
-  --pad-x: 20px;
-  box-shadow:
-    inset 0 0 0 var(--rim) var(--white),
-    inset 0 calc(-1 * (var(--lip) + var(--rim))) 0 0 var(--edge);
-}
-.c-project.plate + .c-project.plate {
-  margin-top: 16px;
-}
-.c-project.plate + .c-project:not(.plate) {
+.c-project:not(.plate) {
   margin-top: 6px;
   border-top: 0;
 }
 .c-project.plate h4 {
   font-size: 22px;
 }
-.c-project:not(.plate) {
+.c-project {
   padding: 18px 0;
+}
+.c-project + .c-project {
   border-top: 2px solid var(--cream-lip);
+}
+#classic h2 + .c-project {
+  padding-top: 0;
 }
 #classic .c-project p {
   margin-top: 6px;
@@ -240,11 +219,6 @@ body.classic-page {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
   }
-  .c-game-link {
-    grid-column: 1 / -1;
-    justify-self: center;
-    min-height: 44px;
-  }
   #classic .press {
     --pad-x: 6px;
     gap: 7px;
@@ -262,9 +236,6 @@ body.classic-page {
   }
   .c-skills dd + dt {
     margin-top: 10px;
-  }
-  .c-project.plate {
-    --pad-x: 14px;
   }
 }
 
@@ -304,15 +275,8 @@ body.classic-page {
   #classic h3 {
     font-size: 11.5pt;
   }
-  #classic .c-project h4 {
-    font-size: 11pt;
-  }
   .c-skills {
     row-gap: 2pt;
-  }
-  #classic .c-group {
-    margin: 8pt 0 2pt;
-    font-size: 12pt;
   }
   .c-project .c-tech {
     font-size: inherit;
@@ -332,9 +296,7 @@ body.classic-page {
     justify-content: space-between;
     gap: 12pt;
   }
-  #classic .c-project,
-  #classic .c-project.plate {
-    margin-top: 0;
+  #classic .c-project {
     padding: 4pt 0;
     border: 0;
   }
@@ -346,7 +308,6 @@ body.classic-page {
   }
   #classic .press svg,
   .c-project-head svg,
-  .c-game-link,
   .c-door,
   .c-foot {
     display: none !important;
@@ -356,7 +317,7 @@ body.classic-page {
   .c-edu li {
     break-inside: avoid;
   }
-  #classic :is(h2, h3, h4) {
+  #classic :is(h2, h3) {
     break-after: avoid;
   }
 }

@@ -2,11 +2,11 @@
  * classic.ts — the main page: Reza's résumé as one page to read.
  *
  * Content is a web-safe version of the résumé PDF: NO phone number, NO address.
- * The projects come from data/projects.ts, which the game uses too; the ones only
- * the game shows are marked there. A section near the end is the door to the game,
+ * The projects are those done for a company, from data/projects.ts, which the game
+ * uses too; the game shows more. A section near the end is the door to the game,
  * which loads nothing here but one lazy picture.
- * The look is the game's, kept calm for reading: plates only for the header,
- * the featured projects and the things to press.
+ * The look is the game's, kept calm for reading: plates only for the header
+ * and the things to press.
  */
 
 import { getClassicProjects, type Project } from './data/projects';
@@ -89,7 +89,7 @@ const GAME_PICTURE = `${import.meta.env.BASE_URL}start/wide.webp`;
 const GAME_PICTURE_ALT =
   "The game seen from above: a tank on grass beside a lake, Reza's command post and a post office with the sign Résumé.";
 const GAME_TEXT =
-  'These projects and a few more, as a small 3D game I built with TypeScript and three.js. Drive a tank around 1990s Jakarta and shell a building to see what is behind it.';
+  'These projects and a few more, as a small 3D game I built with TypeScript and three.js. Drive a tank around the map and shell a building to see what is behind it.';
 
 const SPOKEN_LANGUAGES = 'Indonesian (native) · English · Japanese (beginner, studying for JLPT N5)';
 
@@ -129,11 +129,11 @@ function section(title: string): HTMLElement {
 }
 
 function projectCard(p: Project): HTMLElement {
-  const card = el('article', p.featured ? 'c-project plate' : 'c-project');
+  const card = el('article', 'c-project');
   const head = el('div', 'c-project-head');
-  head.appendChild(el('h4', undefined, p.title));
+  head.appendChild(el('h3', undefined, p.title));
   if (p.url) {
-    const visit = p.featured ? plateLink('blue', 'Visit', p.url) : link('Visit', p.url);
+    const visit = link('Visit', p.url);
     visit.setAttribute('aria-label', `Visit ${p.title}`);
     visit.append(icon('right', 18));
     head.appendChild(visit);
@@ -146,15 +146,6 @@ function projectCard(p: Project): HTMLElement {
   card.appendChild(el('p', undefined, p.blurb));
   card.appendChild(el('p', 'c-tech', `Built with ${p.tech.join(', ')}`));
   return card;
-}
-
-/** A labelled run of project cards inside the Projects section. */
-function projectGroup(label: string, list: readonly Project[]): DocumentFragment {
-  const group = document.createDocumentFragment();
-  if (list.length === 0) return group;
-  group.appendChild(el('h3', 'c-group', label));
-  for (const p of list) group.appendChild(projectCard(p));
-  return group;
 }
 
 const root = document.getElementById('classic');
@@ -171,10 +162,6 @@ heroLinks.appendChild(plateLink('blue', RESUME_LABEL, RESUME_URL, 'page'));
 heroLinks.appendChild(plateLink('cream', 'Email', EMAIL_URL, 'mail', false));
 heroLinks.appendChild(plateLink('cream', 'LinkedIn', LINKEDIN_URL));
 heroLinks.appendChild(plateLink('cream', 'GitHub', GITHUB_URL));
-const gameLink = link('Play the game', GAME_URL, false);
-gameLink.className = 'c-game-link';
-gameLink.prepend(sprite('tank', 2));
-heroLinks.appendChild(gameLink);
 hero.appendChild(heroLinks);
 root.appendChild(hero);
 
@@ -215,9 +202,7 @@ root.appendChild(ai);
 
 // --- Projects (from the shared data) ---------------------------------------
 const projects = section('Projects');
-const { work, personal } = getClassicProjects();
-projects.appendChild(projectGroup('Work', work));
-projects.appendChild(projectGroup('Personal', personal));
+for (const p of getClassicProjects()) projects.appendChild(projectCard(p));
 root.appendChild(projects);
 
 // --- Education --------------------------------------------------------------
@@ -247,7 +232,7 @@ picture.height = 1235;
 picture.alt = GAME_PICTURE_ALT;
 picture.src = GAME_PICTURE;
 const play = plateLink('yellow', 'Play the game', GAME_URL, undefined, false);
-play.prepend(sprite('tank', 3));
+play.prepend(sprite('tank', 2));
 play.append(icon('right'));
 door.append(picture, el('p', undefined, GAME_TEXT), play);
 root.appendChild(door);

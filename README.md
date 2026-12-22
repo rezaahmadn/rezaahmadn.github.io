@@ -1,6 +1,6 @@
 # PLAYER 2
 
-Reza Ahmad Nurfauzan's portfolio: his résumé as a page, and a small 3D game behind it. In the game you drive a tank around a low-poly 1990s Jakarta, and every building is one project or landmark. Shell a building and its field report opens: a picture of that building, what the things on it stand for, and the project itself. The main page (`index.html`) is the résumé; the game is `game.html`.
+Reza Ahmad Nurfauzan's portfolio: his résumé as a page, and a small 3D game behind it. In the game you drive a tank around a low-poly town, and every building is one project or landmark. Shell a building and its field report opens: a picture of that building, what the things on it stand for, and the project itself. The main page (`index.html`) is the résumé; the game is `game.html`.
 
 Built with three.js, TypeScript and Vite, without a framework. [PRD.md](PRD.md) is the full specification.
 
@@ -36,7 +36,7 @@ Append an entry to `src/data/projects.ts`:
 },
 ```
 
-That is all it needs. The project gets a house or a wreck from the scenery, a label and a field report, and it is listed on the résumé page. That page shows only what is in the résumé PDF: mark anything else `classicHidden: true`. The map fits 12 projects; `gameHidden: true` keeps one off it.
+That is all it needs. The project gets a house or a wreck from the scenery, a label and a field report, and a `company` puts it on the résumé page too. The map fits 12 projects; `gameHidden: true` keeps one off it.
 
 To give it its own building:
 

@@ -23,8 +23,8 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 ### 2b. Content & story layer (added post-v1)
 - **Entry.** Someone who has a minute for a résumé gets the résumé, and the game is a choice.
   - `/` (`index.html` + `src/classic.ts`): the résumé page, one page to read and to print, with web-safe content (**no phone or address**). It loads nothing of three.js or the game's assets except one lazy picture.
-  - Its projects are those of the résumé PDF, from `data/projects.ts`, under **Work** (entries with a `company`) and **Personal**. The game has all of them and more.
-  - The door to the game: after Spoken Languages, the section `This portfolio is also a game` with a picture of the game, two sentences and the yellow button `Play the game`, all one link to the start screen. Beside Resume, Email, LinkedIn and GitHub at the top stands the small link `Play the game`. Neither is printed.
+  - Its projects are the work for a company (entries of `data/projects.ts` with a `company`), one plain list, all in the same form. The game has all of them and Reza's own projects.
+  - The door to the game: after Spoken Languages, the section `This portfolio is also a game` with a picture of the game, two sentences and the yellow button `Play the game`, all one link to the start screen. It is the only way into the game on that page, and is not printed.
   - `/game.html` (`src/main.ts`): the start screen and the game. Three ways lead back: `Just the facts` or Esc on the start screen, the link in the HUD, and the pause menu (§8.6).
   - Old addresses: `/classic.html` leads to `/`, and `/` with `seed`, `showcase` or `spawn` in the query leads to `/game.html` with the same query, before anything is painted.
 - **Commander Reza radio persona:** the intro bubble is a typewriter "transmission" (copy in §8.3); driving near a POI for the first time triggers its `radioLine` as a non-blocking bottom-center transmission toast (`src/ui/radio.ts`), suppressed until the intro is done and while a popup is open.
@@ -157,10 +157,8 @@ export interface Project {
   url?: string;         // "Deploy to project" target; omit → CLASSIFIED
   building?: PoiBuilding; // a key of PLACES, or a scenery model; omit → auto-alternate scenery by index
   radioLine?: string;   // Commander Reza's proximity quip; invalid → stripped w/ warning, never drops the entry
-  company?: string;     // real company it was built for; aiming at its building shows the hold-fire warning (§8.5)
-  classicHidden?: boolean; // in the game only: not in the résumé PDF (or, commander-hq, said in About)
-  gameHidden?: boolean;    // résumé page only, no building on the map
-  featured?: boolean;      // on a plate of its own on the résumé page; needs a url
+  company?: string;     // real company it was built for; puts it on the résumé page, and aiming at its building shows the hold-fire warning (§8.5)
+  gameHidden?: boolean; // no building on the map
 }
 ```
 
@@ -192,7 +190,7 @@ One step is enough:
 
 1. Append one `Project` object to `src/data/projects.ts` with `id`, `title`, `blurb` and `tech`, plus `url` if there is a public link.
 
-The next load has one more labelled building that opens its card, and one more entry on the résumé page. Mark a project that is not in the résumé PDF `classicHidden`. Without a `building` it uses a scenery house or wreck, and the card has a portrait but no pins or list.
+The next load has one more labelled building that opens its card, and, if it has a `company`, one more entry on the résumé page. Without a `building` it uses a scenery house or wreck, and the card has a portrait but no pins or list.
 
 To give it a building of its own:
 
