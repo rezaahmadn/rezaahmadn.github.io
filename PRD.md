@@ -13,7 +13,7 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 ## 2. Player experience (end-to-end flow)
 
 0. **The résumé page** (`/`) is the main page. A section near its end and a small link at the top lead to the game (`/game.html`, §2b).
-1. **Loading screen** covers everything while assets load: the title, Reza's name and a progress bar. When loaded, `Press start` takes the bar's place (§8.1).
+1. **Loading screen** covers everything while assets load: the title, Reza's name and a progress bar. When loaded, `Start` takes the bar's place (§8.1).
 2. On enter, the camera is on the tank at the world center. A **speech bubble above the tank** introduces Commander Reza and teaches the controls in 3 short steps (copy in §8.3).
 3. Player drives with **WASD**, rotates the turret with **←/→ arrows**, fires with **SPACE**. Shots produce a muzzle flash; impacts produce a low-poly explosion (or a splash if they land in the lake).
 4. Buildings scattered around the world have **hovering text labels** with project names. A shell landing within the POI's radius opens a **popup card**: project title, brief description, tech chips, "Visit →" button (new tab), Close.
@@ -211,13 +211,13 @@ Rules that make this hold:
 ```
 PLAYER 2                                   (bricks; on phones held upright PLAYER over 2)
 [ Reza Ahmad Nurfauzan ]                                         green plate
-[ Deploying tank... 47% ]  →  (pixel tank) [ Press start ]       yellow
+[ Deploying tank... 47% ]  →  (pixel tank) [ Start ]       yellow
                                            [ Just the facts ]    blue, link → / (the résumé page)
 [ LinkedIn  GitHub  Email  Resume (PDF) ]                        cream plate
 ```
-Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` for portrait), written in `game.html` so that it shows before the script runs, over a flat grass colour. The words come from `data/profile.ts`. The links and `Just the facts` work while assets load; the progress bar stands where `Press start` will be. No scrolling at 360x640 and 844x390.
+Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` for portrait), written in `game.html` so that it shows before the script runs, over a flat grass colour. The words come from `data/profile.ts`. The links and `Just the facts` work while assets load; the progress bar stands where `Start` will be. No scrolling at 360x640 and 844x390.
 
-The pixel tank is the menu cursor (`ui/menuCursor.ts`, shared with the pause menu). It drives up to `Press start` when loading ends and sits beside the focused or hovered choice. Up and down arrows move it. Enter and Space press the focused control, or with no focus the choice the tank points at. No other key starts the game, and nothing happens while Cmd, Ctrl or Alt is held, so browser shortcuts stay safe. Esc leads to the résumé page, also while loading.
+The pixel tank is the menu cursor (`ui/menuCursor.ts`, shared with the pause menu). It drives up to `Start` when loading ends and sits beside the focused or hovered choice. Up and down arrows move it. Enter and Space press the focused control, or with no focus the choice the tank points at. No other key starts the game, and nothing happens while Cmd, Ctrl or Alt is held, so browser shortcuts stay safe. Esc leads to the résumé page, also while loading.
 
 On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a `STAGE 1` card shows, black on the gray (~700 ms), curtains open (~450 ms) onto the world.
 
