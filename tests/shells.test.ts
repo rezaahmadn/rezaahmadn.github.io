@@ -24,12 +24,13 @@ interface Placed {
 }
 
 /** The real tank, scenery and shells on flat ground. The tank stands at the origin and faces -Z. */
-function range(things: readonly Placed[], site?: { z: number; radius: number }) {
+function range(things: readonly Placed[], site?: { z: number; radius: number }, unbreakable = false) {
   const ctx = flatContext(1);
   ctx.assets = { ...ctx.assets, clone: () => model.clone(true) };
   const { height: y } = ctx.sampleGround(0, 0);
   const props = things.map(({ yaw = 0, ...at }) => ({ ...at, y, yaw, scale: 1, tint: [1, 1, 1] as [number, number, number] }));
   const { scenery } = createScenery(ctx, { props, spans: [] });
+  if (unbreakable) for (const c of ctx.colliders) delete c.ram;
 
   const controls = { throttle: 0, steer: 0 };
   const input = { drive: () => controls, turret: () => 0, paused: false } as unknown as InputSystem;
@@ -51,7 +52,7 @@ function range(things: readonly Placed[], site?: { z: number; radius: number }) 
   const run = (seconds: number): void => {
     for (let t = 0; t < seconds; t += DT) {
       tank.update(DT);
-      scenery.update(DT, tank.position);
+      scenery.update(DT, tank.object);
       shells.update(DT);
     }
   };
@@ -93,7 +94,7 @@ describe('shells fired at close range', () => {
     const tested = new Set<KindName>();
     for (const kind of stops) {
       for (let turn = 0; turn < 8; turn++) {
-        const r = range([{ kind, x: 0, z: -8, yaw: (turn / 4) * Math.PI }]);
+        const r = range([{ kind, x: 0, z: -8, yaw: (turn / 4) * Math.PI }], undefined, true);
         r.drive(3);
         // Nothing to test where the tank slid past the thing instead.
         if (Math.abs(r.tank.position.x) > 0.2 || r.tank.position.z < -8) continue;

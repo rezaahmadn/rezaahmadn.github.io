@@ -1,105 +1,45 @@
 /**
  * scenery/index.ts — draws the layout and makes it react to the tank and its shells.
  *
- * One InstancedMesh per model. Every frame each mesh is filled with only the props
- * near the view, so the cost follows what is on screen and not the size of the world.
- *
- * Every prop hangs on the same damped spring (catalog.ts). A shell gives it a kick
- * along its path; the tank pushes soft plants down. A felled tree leaves the spring:
- * it topples over its stump, bounces once, then sinks and dissolves.
+ * What stands hangs on a damped spring (prop.ts); the tank pushes soft plants down and a
+ * shell gives everything a kick. What a hit breaks (catalog.ts, `breaks`) leaves the
+ * spring in one of three ways: it topples over its stump, turns into a wreck that the
+ * tank flattens (wrecks.ts), or comes apart in pieces (ruins.ts). The tank breaks things
+ * through `Collider.ram`; what is too light to have a collider it simply drives over.
  */
 
 import * as THREE from 'three';
 import type { Collider, GameContext, ScenerySystem } from '../../types';
-import { kindOf, type Kind, type KindName } from './catalog';
-import type { Layout, Prop } from './layout';
-import { SCENERY_DEPTH, SCENERY_MATERIAL, sceneryModels, TANK_SPOT, WIND } from './models';
+import { createBatch, type Batch } from './batch';
+import { CRAWL } from './catalog';
+import { createDebris } from './debris';
+import { Footprint } from './footprint';
+import type { Layout } from './layout';
+import { STANDING, sceneryModels, TANK_SPOT, WIND } from './models';
+import { bringToLife, fell, FLAT, roll, swing, topple, writeMatrix, type LiveProp, type Target } from './prop';
 import { createPuffs } from './puffs';
+import { createRuins } from './ruins';
 import { createWires } from './wires';
+import { createWrecks } from './wrecks';
 
-/** Things on a slope take shells this far below their foot. */
-const FOOTING = 1;
-/** Half the tank, for what it drives over. */
+/** Half the tank, for the plants it pushes down. */
 const TANK_REACH = 1.7;
 /** Height of its middle above the ground. */
 const TANK_MIDDLE = 0.9;
-/** Lean of a plant right under the tank. */
-const FLAT = 1.25;
 const MAX_GIVES = 3;
-/** A flattened plant is this much shorter. */
-const SQUASH = 0.45;
-const REST_EPS = 1e-3;
+/** What a shell does compared to a ram: as hard as this speed. */
+const SHELL_PUSH = 2.6;
+const SHELL_LIFT = 2.4;
+/** Pause between two nudges of a thing that holds (s). */
+const NUDGE_EVERY = 0.35;
+/** Rams faster than this strike sparks off a tank on display. */
+const SPARKS_FROM = 1.2;
 
-const FALL_START = 0.9;
-const FALL_GRAVITY = 6;
-const BOUNCE = 0.3;
-const LIE_SECONDS = 0.8;
-const SINK_SECONDS = 1.3;
-
-/** Upright cylinder that stops shells, from `bottom` to the top of its prop. */
-interface Target {
-  x: number;
-  z: number;
-  radius: number;
-  bottom: number;
-}
-
-type Phase = 'stands' | 'falls' | 'lies' | 'gone';
-
-export interface LiveProp extends Prop {
-  spec: Kind;
-  /** Heading, plus the slope of the ground for things on wheels. */
-  base: THREE.Quaternion;
-  /** Lean as a vector: its direction on the ground, its length in radians. */
-  tiltX: number;
-  tiltZ: number;
-  speedX: number;
-  speedZ: number;
-  /** Lean the spring returns to. */
-  goalX: number;
-  goalZ: number;
-  phase: Phase;
-  fallX: number;
-  fallZ: number;
-  angle: number;
-  spin: number;
-  age: number;
-  bounced: boolean;
-  opacity: number;
-  colliders: Collider[];
-  targets: Target[];
-  /** Its matrix has to be written again. */
-  dirty: boolean;
-  matrix: THREE.Matrix4;
-}
-
-/** One model of one kind: the prop itself, or the stump that stays behind. */
-interface Batch {
-  mesh: THREE.InstancedMesh;
-  fx: THREE.InstancedBufferAttribute;
-  props: LiveProp[];
-  stump: boolean;
-  /** Which prop each instance slot holds. */
-  slots: Array<LiveProp | null>;
-}
-
-const UP = new THREE.Vector3(0, 1, 0);
-const WHEELED: ReadonlySet<KindName> = new Set<KindName>(['angkot', 'bajaj', 'becak', 'gerobak', 'motorbike', 'bicycle']);
-
-const _axis = new THREE.Vector3();
-const _pos = new THREE.Vector3();
-const _arm = new THREE.Vector3();
 const _path = new THREE.Vector3();
-const _scale = new THREE.Vector3();
-const _lean = new THREE.Quaternion();
-const _turn = new THREE.Quaternion();
+const _at = new THREE.Vector3();
 const _sphere = new THREE.Sphere();
 const _frustum = new THREE.Frustum();
 const _view = new THREE.Matrix4();
-
-function leanTo(x: number, z: number, angle: number): THREE.Quaternion {
-  return _lean.setFromAxisAngle(_axis.set(z, 0, -x), angle);
-}
 
 /** How far along `from` → `to` (0..1) the line enters the cylinder; Infinity if it does not. */
 function entry(from: THREE.Vector3, to: THREE.Vector3, t: Target, top: number): number {
@@ -125,114 +65,124 @@ function entry(from: THREE.Vector3, to: THREE.Vector3, t: Target, top: number): 
   return start > -1e-6 && start <= Math.min(end, 1) ? Math.max(0, start) : Infinity;
 }
 
-function writeMatrix(p: LiveProp): void {
-  const falling = p.phase === 'falls' || p.phase === 'lies';
-  if (falling && p.spec.snap) {
-    const cut = p.spec.snap.cut * p.scale;
-    // The butt slides off the stump and drops to the ground as the tree goes over.
-    const off = Math.min(1, p.angle / p.spec.snap.rest) ** 2;
-    const sunk = p.phase === 'lies' ? Math.max(0, p.age - LIE_SECONDS) * 0.9 : 0;
-    leanTo(p.fallX, p.fallZ, p.angle);
-    _arm.set(0, -cut, 0).applyQuaternion(_lean);
-    _pos.set(p.x + p.fallX * off * 0.5, p.y + cut * (1 - 0.7 * off) - sunk, p.z + p.fallZ * off * 0.5).add(_arm);
-    p.matrix.compose(_pos, _lean.multiply(p.base), _scale.setScalar(p.scale));
-    return;
-  }
-  const angle = Math.hypot(p.tiltX, p.tiltZ);
-  if (angle > 1e-5) leanTo(p.tiltX / angle, p.tiltZ / angle, angle);
-  else _lean.identity();
-  const flat = p.spec.soft === 'springs' ? 1 - SQUASH * Math.min(1, angle / FLAT) : 1;
-  p.matrix.compose(_pos.set(p.x, p.y, p.z), _lean.multiply(p.base), _scale.set(p.scale, p.scale * flat, p.scale));
-}
-
-function bringToLife(ctx: GameContext, prop: Prop): LiveProp {
-  const spec = kindOf(prop.kind);
-  const base = new THREE.Quaternion().setFromAxisAngle(UP, prop.yaw);
-  if (WHEELED.has(prop.kind)) {
-    base.premultiply(_turn.setFromUnitVectors(UP, ctx.sampleGround(prop.x, prop.z).normal));
-  }
-  const cos = Math.cos(prop.yaw);
-  const sin = Math.sin(prop.yaw);
-  const circle = (x: number, z: number, radius: number): Collider => ({
-    x: prop.x + (x * cos + z * sin) * prop.scale,
-    z: prop.z + (z * cos - x * sin) * prop.scale,
-    radius: radius * prop.scale,
-  });
-  const colliders = spec.solid.map(([x, z, radius]) => circle(x, z, radius));
-  const targets = (spec.parts ?? [[0, 0, spec.hit, 0] as const]).map(([x, z, radius, underside]) => ({
-    ...circle(x, z, radius),
-    bottom: prop.y + (underside > 0 ? underside * prop.scale : -FOOTING),
-  }));
-  const live: LiveProp = {
-    ...prop, spec, base, colliders, targets,
-    tiltX: 0, tiltZ: 0, speedX: 0, speedZ: 0, goalX: 0, goalZ: 0,
-    phase: 'stands', fallX: 0, fallZ: 0, angle: 0, spin: 0, age: 0, bounced: false,
-    opacity: 1, dirty: false, matrix: new THREE.Matrix4(),
-  };
-  writeMatrix(live);
-  return live;
-}
-
 export function createScenery(
   ctx: GameContext,
   layout: Layout,
 ): { objects: THREE.Object3D[]; colliders: Collider[]; scenery: ScenerySystem } {
   const props = layout.props.map((p) => bringToLife(ctx, p));
   const colliders = props.flatMap((p) => p.colliders);
+  for (const p of props) for (const c of p.colliders) c.ram = (speed, dx, dz) => ram(p, speed, dx, dz);
   ctx.colliders.push(...colliders);
 
   const models = sceneryModels(ctx.assets);
+  const puffs = createPuffs();
+  const debris = createDebris(ctx);
+  const foot = new Footprint();
+  const wrecks = createWrecks(ctx, props, models);
+  const ruins = createRuins(ctx, props, models, puffs, debris);
+  const wires = createWires(layout.spans.map(([a, b]) => [props[a], props[b]]), ctx.sampleGround);
+
+  // --- What each model draws ---------------------------------------------------------
+
   const batches: Batch[] = [];
-  const addBatch = (geometry: THREE.BufferGeometry | undefined, members: LiveProp[], stump: boolean): void => {
+  // A stump keeps the matrix its tree or post had while it stood.
+  const stumps = new Map(props.filter((p) => p.spec.snap?.cut).map((p) => [p, p.matrix.clone()]));
+  const addBatch = (name: string, kind: string, shows: (p: LiveProp) => boolean, matrixOf: (p: LiveProp) => THREE.Matrix4, opacityOf: (p: LiveProp) => number): void => {
+    const geometry = models.get(name);
     if (!geometry) return;
-    const mesh = new THREE.InstancedMesh(geometry, SCENERY_MATERIAL, members.length);
-    const fx = new THREE.InstancedBufferAttribute(new Float32Array(members.length * 2), 2);
-    fx.setUsage(THREE.DynamicDrawUsage);
-    geometry.setAttribute('aFx', fx);
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(members.length * 3), 3);
-    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    mesh.customDepthMaterial = SCENERY_DEPTH;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.frustumCulled = false; // its instances are culled one by one below
-    mesh.count = 0;
-    ctx.scene.add(mesh);
-    batches.push({ mesh, fx, props: members, stump, slots: members.map(() => null) });
+    batches.push(
+      createBatch({
+        name, geometry, look: STANDING, shows,
+        members: props.filter((p) => p.kind === kind),
+        attributes: { aFx: 2 },
+        write: (p, n, mesh, { aFx }) => {
+          mesh.setMatrixAt(n, matrixOf(p));
+          aFx.setXY(n, opacityOf(p), p.spec.sway ?? 0);
+        },
+      }),
+    );
   };
   for (const kind of new Set(props.map((p) => p.kind))) {
-    const members = props.filter((p) => p.kind === kind);
-    addBatch(models.get(kind), members, false);
-    addBatch(models.get(`${kind}-stump`), members, true);
+    addBatch(kind, kind, (p) => p.phase !== 'gone' && p.phase !== 'broken', (p) => p.matrix, (p) => p.opacity);
+    // A tree is modelled without its stump; the foot of a post shows only once it is broken.
+    addBatch(`${kind}-stump`, kind, (p) => !p.spec.snap?.stays || p.phase !== 'stands', (p) => stumps.get(p)!, () => 1);
+  }
+  batches.push(...wrecks.batches, ...ruins.batches);
+
+  const objects: THREE.Object3D[] = [...batches.map((b) => b.mesh), wires.mesh, puffs.mesh, ...debris.objects];
+  ctx.scene.add(...objects);
+
+  // --- Breaking ------------------------------------------------------------------------
+
+  /** Leaves or dust off the middle of it, sparks where a tank was hit. */
+  function shed(p: LiveProp, x: number, y: number, z: number): void {
+    const high = p.spec.height * p.scale;
+    if (p.spec.puff === 'leaf') puffs.leaves(p.x, p.y + high * 0.7, p.z, p.spec.hit * p.scale, p.tint);
+    else if (p.spec.puff === 'spark') puffs.sparks(x, y, z);
+    else puffs.dust(p.x, p.y + high * 0.5, p.z, p.spec.hit * p.scale);
   }
 
-  const wires = createWires(layout.spans.map(([a, b]) => [props[a], props[b]]));
-  const puffs = createPuffs();
-  ctx.scene.add(wires.mesh, puffs.mesh);
-
-  // --- Reactions -------------------------------------------------------------------
-
-  function fell(p: LiveProp, x: number, z: number): void {
-    p.phase = 'falls';
-    p.fallX = x;
-    p.fallZ = z;
-    p.angle = Math.hypot(p.tiltX, p.tiltZ);
-    p.spin = FALL_START;
+  function clear(p: LiveProp): void {
     for (const c of p.colliders) {
       const i = ctx.colliders.indexOf(c);
       if (i >= 0) ctx.colliders.splice(i, 1);
     }
+    p.colliders = [];
+    p.targets = [];
   }
 
-  function react(p: LiveProp, dir: THREE.Vector3): void {
-    const len = Math.hypot(dir.x, dir.z) || 1;
-    const x = dir.x / len;
-    const z = dir.z / len;
+  /** Break it: hit at (x, z) along (dx, dz) at `speed`, thrown up at `lift`. */
+  function smash(p: LiveProp, x: number, z: number, dx: number, dz: number, speed: number, lift: number): void {
+    const { how, bits } = p.spec.breaks!;
     const high = p.spec.height * p.scale;
-    if (p.spec.puff === 'leaf') puffs.leaves(p.x, p.y + high * 0.7, p.z, p.spec.hit * p.scale, p.tint);
-    else puffs.dust(p.x, p.y + high * 0.5, p.z, p.spec.hit * p.scale);
-    if (p.spec.snap) {
-      fell(p, x, z);
+    if (how === 'collapses') {
+      ruins.strike(p, x, z, dx, dz, speed);
+      return;
+    }
+    clear(p);
+    if (how === 'falls') {
+      fell(ctx, p, dx, dz, 0.6 + speed * 0.3);
+      if (bits) debris.fling(bits, p.x, p.y + 0.4, p.z, 0.2, dx, dz, speed * 0.6, p.tint);
+      return;
+    }
+    wrecks.wreck(p, dx, dz, speed * 0.6, lift);
+    debris.fling(bits ?? 'car', p.x, p.y + high * 0.5, p.z, p.spec.hit * p.scale * 0.5, dx, dz, speed, p.tint);
+    if (bits !== 'bike') puffs.cloud(p.x, p.y + high * 0.3, p.z, p.spec.hit * p.scale * 0.6, 4);
+  }
+
+  function ram(p: LiveProp, speed: number, dx: number, dz: number): number | null {
+    const { breaks } = p.spec;
+    if (speed < CRAWL) return null;
+    if (breaks && speed >= (p.phase === 'broken' ? CRAWL : breaks.from)) {
+      // Where the tank's nose is.
+      const reach = Math.min(TANK_REACH, Math.hypot(p.x - foot.x, p.z - foot.z));
+      if (p.phase === 'stands') shed(p, p.x, p.y, p.z);
+      smash(p, foot.x + dx * reach, foot.z + dz * reach, dx, dz, speed, 0);
+      return breaks.costs * (p.spec.snap ? Math.min(1, p.scale) : 1);
+    }
+    if (p.sinceNudge > NUDGE_EVERY) {
+      p.sinceNudge = 0;
+      const { kick } = p.spec.swing;
+      p.speedX += dx * kick * 0.5;
+      p.speedZ += dz * kick * 0.5;
+      if (breaks?.rolls) {
+        p.rollX = dx * speed * 1.2;
+        p.rollZ = dz * speed * 1.2;
+      }
+      if (p.spec.puff !== 'spark') shed(p, p.x, p.y, p.z);
+      else if (speed > SPARKS_FROM) puffs.sparks(foot.x + dx * 2, foot.y + 0.9, foot.z + dz * 2);
+    }
+    return null;
+  }
+
+  /** A shell that flies along `path` hits it at `at`. */
+  function react(p: LiveProp, path: THREE.Vector3, at: THREE.Vector3): void {
+    const len = Math.hypot(path.x, path.z) || 1;
+    const x = path.x / len;
+    const z = path.z / len;
+    shed(p, at.x, at.y, at.z);
+    if (p.spec.breaks) {
+      smash(p, at.x, at.z, x, z, SHELL_PUSH, SHELL_LIFT);
       return;
     }
     const { kick, lean = 0 } = p.spec.swing;
@@ -248,7 +198,7 @@ export function createScenery(
     let first = Infinity;
     let struck: LiveProp | null = null;
     for (const prop of props) {
-      if (prop.phase !== 'stands') continue;
+      if (prop.targets.length === 0) continue;
       // The matrix carries its lean, so what lies flat lets shells pass over it.
       const top = prop.y + prop.spec.height * prop.matrix.elements[5];
       for (const target of prop.targets) {
@@ -259,14 +209,16 @@ export function createScenery(
       }
     }
     if (!struck) return null;
-    react(struck, _path.subVectors(to, from));
+    react(struck, _path.subVectors(to, from), _at.lerpVectors(from, to, first));
     return first;
   }
 
+  // --- The tank on top of things ---------------------------------------------------------
+
   /** The tank leans soft props away from itself, the more the closer it is. */
-  function press(p: LiveProp, tank: THREE.Vector3, dt: number): void {
-    const dx = p.x - tank.x;
-    const dz = p.z - tank.z;
+  function press(p: LiveProp, dt: number): void {
+    const dx = p.x - foot.x;
+    const dz = p.z - foot.z;
     const d = Math.hypot(dx, dz);
     const near = 1 - (d - TANK_REACH * 0.5) / (TANK_REACH * 0.5 + p.spec.room * p.scale);
     if (near > 0) {
@@ -282,47 +234,29 @@ export function createScenery(
     }
   }
 
-  function swing(p: LiveProp, dt: number): void {
-    const { stiffness, damping } = p.spec.swing;
-    p.speedX += ((p.goalX - p.tiltX) * stiffness - p.speedX * damping) * dt;
-    p.speedZ += ((p.goalZ - p.tiltZ) * stiffness - p.speedZ * damping) * dt;
-    const still =
-      Math.abs(p.speedX) + Math.abs(p.speedZ) < REST_EPS * 4 &&
-      Math.abs(p.goalX - p.tiltX) + Math.abs(p.goalZ - p.tiltZ) < REST_EPS;
-    if (still) return;
-    p.tiltX += p.speedX * dt;
-    p.tiltZ += p.speedZ * dt;
-    p.dirty = true;
+  function stand(p: LiveProp, dt: number): void {
+    p.sinceNudge += dt;
+    if (p.spec.soft) {
+      press(p, dt);
+    } else if (p.spec.solid.length === 0 && p.spec.breaks && foot.load(p.x, p.z) > 0) {
+      smash(p, p.x, p.z, foot.moveX, foot.moveZ, Math.min(foot.speed, 6), 0);
+      return;
+    }
+    roll(ctx, p, dt);
+    swing(p, dt);
   }
 
-  function topple(p: LiveProp, dt: number): void {
-    const { rest } = p.spec.snap!;
-    p.dirty = true;
-    if (p.phase === 'lies') {
-      p.age += dt;
-      const sinking = p.age - LIE_SECONDS;
-      p.opacity = 1 - THREE.MathUtils.clamp(sinking / SINK_SECONDS, 0, 1);
-      if (sinking >= SINK_SECONDS) p.phase = 'gone';
-      return;
-    }
-    p.spin += (1 + Math.sin(p.angle) * FALL_GRAVITY) * dt;
-    p.angle += p.spin * dt;
-    if (p.angle < rest || p.spin < 0) return;
-    p.angle = rest;
-    if (p.bounced) {
-      p.phase = 'lies';
-      return;
-    }
-    p.bounced = true;
-    p.spin *= -BOUNCE;
-    const reach = p.spec.height * p.scale * 0.7 * Math.sin(rest);
-    puffs.dust(p.x + p.fallX * reach, p.y + 0.2, p.z + p.fallZ * reach, 1.4 * p.scale);
-    puffs.leaves(p.x + p.fallX * reach, p.y + 0.8, p.z + p.fallZ * reach, 1.4 * p.scale, p.tint);
+  function land(p: LiveProp): void {
+    const reach = p.spec.height * p.scale * 0.7 * Math.sin(p.rest);
+    const x = p.x + p.fallX * reach;
+    const z = p.z + p.fallZ * reach;
+    puffs.dust(x, p.y + 0.2, z, 1.4 * p.scale);
+    if (p.spec.puff === 'leaf') puffs.leaves(x, p.y + 0.8, z, 1.4 * p.scale, p.tint);
   }
 
   // --- Drawing -----------------------------------------------------------------------
 
-  const camera = ctx.camera;
+  const { camera } = ctx;
 
   /** In view, or close enough outside it to cast a shadow into it. */
   function inView(p: LiveProp): boolean {
@@ -332,55 +266,27 @@ export function createScenery(
     return _frustum.intersectsSphere(_sphere);
   }
 
-  function fill(b: Batch): void {
-    const { mesh, fx } = b;
-    const color = mesh.instanceColor!;
-    let n = 0;
-    let written = false;
-    for (const p of b.props) {
-      if ((p.phase === 'gone' && !b.stump) || !inView(p)) continue;
-      if (b.slots[n] !== p || (p.dirty && !b.stump)) {
-        if (b.stump) mesh.setMatrixAt(n, stumps.get(p)!);
-        else mesh.setMatrixAt(n, p.matrix);
-        color.setXYZ(n, p.tint[0], p.tint[1], p.tint[2]);
-        fx.setXY(n, b.stump ? 1 : p.opacity, p.spec.sway ?? 0);
-        b.slots[n] = p;
-        written = true;
-      }
-      n++;
-    }
-    for (let i = n; i < mesh.count; i++) b.slots[i] = null;
-    mesh.count = n;
-    if (!written) return;
-    mesh.instanceMatrix.needsUpdate = true;
-    color.needsUpdate = true;
-    fx.needsUpdate = true;
-  }
-
-  // A stump keeps the matrix its tree had while it stood.
-  const stumps = new Map(props.filter((p) => p.spec.snap?.cut).map((p) => [p, p.matrix.clone()]));
-
-  function update(dt: number, tank: THREE.Vector3): void {
+  const update: ScenerySystem['update'] = (dt, tank) => {
     WIND.time.value += dt;
     camera.updateMatrixWorld();
     _frustum.setFromProjectionMatrix(_view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    TANK_SPOT.value.set(tank.x, tank.y + TANK_MIDDLE, tank.z);
+    const { x, y, z } = tank.position;
+    TANK_SPOT.value.set(x, y + TANK_MIDDLE, z);
+    foot.follow(tank, dt);
 
     for (const p of props) {
-      if (p.phase === 'gone') continue;
-      if (p.phase === 'stands') {
-        if (p.spec.soft) press(p, tank, dt);
-        swing(p, dt);
-      } else {
-        topple(p, dt);
-      }
-      if (p.dirty) writeMatrix(p);
+      if (p.phase === 'stands') stand(p, dt);
+      else if ((p.phase === 'falls' || p.phase === 'lies') && topple(p, dt)) land(p);
     }
-    wires.update();
-    for (const b of batches) fill(b);
+    wrecks.update(dt, foot);
+    ruins.update(dt, foot);
+    for (const p of props) if (p.dirty) writeMatrix(p);
+    wires.update(dt);
+    for (const b of batches) b.fill(inView);
     for (const p of props) p.dirty = false;
     puffs.update(dt);
-  }
+    debris.update(dt);
+  };
 
-  return { objects: [...batches.map((b) => b.mesh), wires.mesh, puffs.mesh], colliders, scenery: { update, hitTest } };
+  return { objects, colliders, scenery: { update, hitTest, dust: puffs.dust } };
 }

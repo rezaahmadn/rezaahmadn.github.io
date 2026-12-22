@@ -45,7 +45,7 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 | `low-poly-tank.glb` | Root `tank` → `hull`, `turret` (→ `turret_body`, `hatch`, `mantlet`, `barrel`, `muzzle`), `track_left`, `track_right` (each with sprockets, roadwheels, ~26 `track_*_link_N` children) | Player. Turret yaw = rotate the `turret` node. Projectile spawns at the `muzzle` node's world position/direction. Optional flourish: spin `*_sprocket_*` / `*_roadwheel_*` while driving. |
 | `low-poly-terrain.glb` | `terrain` (16,200 tris, grass + sand materials), `water` (511 verts / 920 tris, flat grid trimmed to the lake shoreline) | Ground + lake surface. **Facts:** world is 100×100 units centered at origin; ground undulates ±0.8; flat spawn zone ≈ radius 6 at origin; lake center ≈ `(x −25, z −20)` in Three.js coordinates; lakebed reaches y ≈ −4; **water surface plane at y = −1.2**. |
 | `wrecked-building.glb`, `low-poly-house.glb` | Buildings | POI markers (alternate between them; wrecked building suits the tank theme for "battle-tested" projects) |
-| `low-poly-tree.glb`, `lowpoly-oak-tree.glb`, `low-poly-bush.glb`, `low-poly-rocks.glb` | Decoration | Procedural scatter |
+| `scenery.glb` | One vertex-coloured mesh per kind of tree, bush, vehicle, stall and post, `<kind>-wreck` and `<kind>-stump` for what is left of it, and `heavy-tank` and `tank-destroyer`. Under 500 KB. | Decoration (§5.3) and destruction (§5.7). Built by `node scripts/build-scenery.mjs <assets repo>` from the tree, city and tank kits; don't hand-edit it. The kampung houses are built in code (`world/scenery/houses.ts`) |
 
 Asset notes for the implementer:
 - glTF is Y-up; Blender's `(x, y)` ground plane becomes Three.js `(x, −z)`. All facts above are already in Three.js coordinates.
@@ -61,15 +61,16 @@ Asset notes for the implementer:
 
 ### 5.2 Movement & collision
 - Classic tank controls: W/S = forward/reverse along hull heading (≈ 8 units/s forward, 5 reverse), A/D = yaw hull (≈ 1.6 rad/s). All motion × `delta` from `THREE.Clock`.
-- Obstacles: every placed building and rock registers a cylinder collider `{x, z, radius}`. Before moving, test the next position; on overlap, cancel the movement component into the collider (slide along it). Trees/bushes are drive-through (they're small; keeping it forgiving feels better).
+- Obstacles: what is solid registers one or more cylinder colliders `{x, z, radius, ram}`. Before moving, test the next position; on overlap the tank calls `ram(speed, dx, dz)`. If the thing gives way (§5.7), its collider is gone and the tank loses the share of its speed that `ram` returned. If `ram` returns null, cancel the movement component into the collider (slide along it). Bushes, banana plants and bikes have no collider: the tank drives over them.
+- What lies on the ground (wrecks, rubble) registers a bump `{x, z, radius, height}`: the tank rides over it. Bumps sink while the tank presses on them.
 - **Water rule:** depth = `WATER_LEVEL(−1.2) − sampleGround(x,z).height`, when positive the tank is in water. Effects: speed ×0.6, tank continues to follow the lakebed (it visibly submerges — the translucent water tints it blue), ripple sources spawn while moving (§5.4). No blocking anywhere in the lake; crossing is allowed and encouraged.
 
 ### 5.3 Procedural placement (seeded)
 - `util/rng.ts`: mulberry32 PRNG. Seed = `?seed=` URL param if present, else `Math.floor(Math.random() * 1e9)`. Show the seed bottom-corner of the HUD as `world #123456789` (clicking it copies a shareable URL).
 - Placement runs once at load, entirely from the PRNG, in this order:
   1. **POIs** (all entries in `data/projects.ts`, 6 total): rejection-sample positions with constraints — within |x|,|z| ≤ 40; ≥ 12 units from spawn (origin); ≥ 22 units apart from each other; ground height > −0.9 (not in the lake or on the beach); slope < ~15° (compare 4-corner sample spread). ≤ 200 attempts each, then relax distances by 20% and retry (guarantees termination).
-  2. **Decoration**: ~45 trees (mix of the two tree assets), ~30 bushes, ~18 rocks. Same constraints but: ≥ 8 from spawn, ≥ 5 from any POI (keep sightlines to buildings clear), ≥ 2.5 apart, not below y = −0.9. Random uniform yaw and ±15% uniform scale per instance.
-- Rocks register colliders; trees/bushes don't.
+  2. **Decoration** (`world/scenery/layout.ts`): a kampung along the roads with houses, stalls, vehicles, lamps and power poles with cables, then trees, bushes and rocks. Never on a road or a lot, and nothing tall between the camera and a project.
+- **Tanks on display** (`world/scenery/parade.ts`): a heavy tank and a tank destroyer stand side by side on concrete slabs with rope and a sign, beside Commander HQ. Their ground is chosen before all other decoration, on every seed: the nearest level place beside the building that is off the roads and the lots and hides no project.
 - Same seed ⇒ identical world (acceptance test).
 
 ### 5.4 Water simulation
@@ -87,7 +88,7 @@ y(v, t) = WATER_LEVEL
 
 ### 5.5 Projectiles
 - SPACE (edge-triggered, 0.6 s cooldown) spawns a shell (small stretched sphere, pooled ×6) at the `muzzle` node's world position, velocity 30 units/s along muzzle direction + slight gravity (−9 y/s²) for an arc.
-- Each frame test, in order: distance to each POI center < POI radius (≈ 7) → **POI hit**; below water surface while over the lake → **splash**; y ≤ sampleGround height → **ground explosion**; lifetime > 4 s → despawn.
+- Each frame test, in order: distance to each POI center < POI radius (≈ 7) → **POI hit**; below water surface while over the lake → **splash**; y ≤ sampleGround height → **ground explosion**; lifetime > 4 s → despawn. Before these, scenery on the way stops the shell and breaks (§5.7).
 - POI hit also plays the ground-explosion effect at the impact point plus a quick scale-pulse on the building (1 → 1.06 → 1, 200 ms).
 
 ### 5.6 Touch controls (mobile is a first-class platform)
@@ -98,6 +99,22 @@ y(v, t) = WATER_LEVEL
 - Intro bubble and HUD swap their control copy on touch devices (§8.2–8.3). Bubble advances on tap.
 - Portrait works but landscape is better: in portrait, show a small dismissible cream plate, `Rotate for the best view` with a turning-arrow icon, once.
 - Camera and UI must respect `visualViewport`/safe-area insets (notches).
+
+### 5.7 Destruction
+What each kind takes is one table, `world/scenery/catalog.ts`: the slowest ram that breaks it, the share of its speed the tank loses, and how it breaks. Nothing gives way below 0.6 units/s, and a ram that is too slow only shakes a thing, or shoves it if it stands on wheels. A shell breaks whatever a ram does.
+
+| What | How | Speed lost |
+|---|---|---|
+| Cars, carts, bikes, stalls, guard post | Crumples into its wreck, bits and dust fly, and it slides a little. The tank then flattens it, each corner by itself and more the longer it stands there. The wreck stays for the rest of the visit | bikes 3%, carts and stalls 12–20%, cars 20–28%, guard post 40% |
+| Trees | Topple over their stump in the direction of the push, then sink away | 18% (frangipani) to 55% (shade tree) |
+| Power poles, street lamps | Break at the foot and stay where they fall. The cables follow the pole, tear off it, tug at the next pole and lie down | 20%, 12% |
+| Houses | First hit: the wall that was hit falls and the roof sags. Second hit, or driving on: it comes down in pieces that tumble and settle into a heap | 60% each time |
+| Gateway | Pillars and beam fall | 35% |
+| Project buildings | Never break. Shiver for half a second and shed dust; the card does not open | hold |
+| Tanks on display, rocks | Hold. Sparks fly off the tanks | hold |
+
+- Falling pieces are boxes that bounce on the ground by themselves (`rigid.ts`), not a physics library. Loose bits and puffs come from fixed pools.
+- A broken thing draws one instance of one model, as it did before.
 
 ## 6. Effects
 
@@ -257,7 +274,9 @@ src/
 ├─ util/assets.ts        # GLTFLoader + LoadingManager wrapper; loads all GLBs, exposes by name
 ├─ world/terrain.ts      # terrain mesh, sampleGround(x, z), world bounds
 ├─ world/water.ts        # §5.4 sim: ambient waves, ripple sources, addRipple(x, z, A)
-├─ world/scatter.ts      # §5.3 seeded placement of POIs + decoration; collider registry
+├─ world/scatter.ts      # §5.3 seeded placement of POIs; collider registry
+├─ world/scenery/        # §5.3 decoration and §5.7 destruction: catalog (what each kind takes), layout,
+│                        #   parade (tanks on display), wrecks, ruins, wires, debris, puffs
 ├─ world/poi.ts          # buildings, hit test, the active site
 ├─ world/label.ts        # hovering labels · world/lotMarker.ts: ground brackets
 ├─ world/portrait.ts     # picture of a building for its card
