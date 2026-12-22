@@ -58,7 +58,7 @@ export const CAMERA_LERP = 0.05;
 // --- Water / ripples ---
 export const RIPPLE_MAX = 12;
 export const RIPPLE_TANK_INTERVAL = 0.25;
-export const RIPPLE_TANK_AMP = 0.25;
+export const RIPPLE_TANK_AMP = 0.12;
 export const RIPPLE_SPLASH_AMP = 0.5;
 
 // --- Sky / fog (warm late-afternoon haze) ---

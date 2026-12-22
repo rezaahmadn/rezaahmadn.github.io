@@ -48,8 +48,8 @@ const WHEEL_MAX = 12;
 const LEAN_MIN = 0.45;
 
 /** Metres of water that begin to lift the hull, and that carry it. */
-const LIFT_FROM = 0.35;
-const AFLOAT = 0.97;
+const LIFT_FROM = 0.25;
+const AFLOAT = 0.78;
 const LIFT_MAX = 1.6;
 const BOB_DAMPING = 3;
 /** How firmly belts and hull hold the water, forward and sideways (1/s). */
