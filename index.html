@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, maximum-scale=1.0"
     />
-    <meta name="theme-color" content="#1a2438" />
+    <meta name="theme-color" content="#77903c" />
     <title>PLAYER 2 — Reza's playable portfolio</title>
     <meta
       name="description"
@@ -24,14 +24,19 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%AA%96%3C/text%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -2 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%231c2541' d='M0 0h3v1h-3zM0 1h1v1h-1zM2 1h2v1h-2zM6 1h3v1h-3zM0 2h7v1h-7zM9 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM10 3h1v1h-1zM0 4h3v1h-3zM10 4h6v1h-6zM0 5h1v1h-1zM2 5h1v1h-1zM10 5h1v1h-1zM15 5h1v1h-1zM0 6h3v1h-3zM10 6h6v1h-6zM0 7h1v1h-1zM2 7h1v1h-1zM10 7h1v1h-1zM0 8h7v1h-7zM9 8h1v1h-1zM0 9h1v1h-1zM2 9h2v1h-2zM6 9h3v1h-3zM0 10h3v1h-3z'/%3E%3Cpath fill='%23c9a227' d='M1 1h1v1h-1zM7 2h2v1h-2zM1 3h1v1h-1zM3 3h7v1h-7zM3 4h1v1h-1zM7 4h2v1h-2zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h3v1h-3zM9 5h1v1h-1zM11 5h4v1h-4zM3 6h1v1h-1zM5 6h3v1h-3zM9 6h1v1h-1zM1 7h1v1h-1zM3 7h2v1h-2zM8 7h2v1h-2zM7 8h2v1h-2zM1 9h1v1h-1z'/%3E%3Cpath fill='%23f3d774' d='M4 4h3v1h-3zM4 5h1v1h-1zM4 6h1v1h-1z'/%3E%3Cpath fill='%238a6a12' d='M9 4h1v1h-1zM8 5h1v1h-1zM8 6h1v1h-1zM5 7h3v1h-3z'/%3E%3C/svg%3E"
     />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="app"></canvas>
     <div id="ui">
-      <div id="loading"></div>
+      <div id="loading">
+        <picture class="start-ground">
+          <source media="(orientation: portrait)" srcset="/start/tall.webp" />
+          <img src="/start/wide.webp" alt="" fetchpriority="high" />
+        </picture>
+      </div>
       <div id="hud"></div>
       <div id="dialog"></div>
       <div id="radio"></div>

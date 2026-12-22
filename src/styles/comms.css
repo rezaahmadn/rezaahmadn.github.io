@@ -1,145 +1,283 @@
 /* ============================================================
-   Intro speech bubble (with CSS tail)
+   The commander's words: intro bubble, radio toast, and the
+   hold-fire warning above the toast.
    ============================================================ */
+.commander-name {
+  color: var(--red);
+  font-weight: 900;
+}
+/* Still to be typed: it only holds its place (ui/typewriter.ts). */
+.untyped {
+  visibility: hidden;
+}
+.arrow svg {
+  width: 1.05em;
+  height: 1.05em;
+  vertical-align: -0.16em;
+}
+
+/* ---- Intro bubble, anchored above the tank ---- */
 .bubble {
+  --pad-y: 10px;
+  z-index: 15; /* over the HUD, until the last line is read */
   pointer-events: auto;
-  /* Explicit width (not just max-width) so the bubble stays wide instead of
-     shrink-wrapping to the longest word (which made it narrow and tall). */
-  width: min(380px, 86vw);
-  transform: translate(-50%, -100%);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 14px 16px 12px;
-  color: var(--ink);
-  font-size: 14px;
+  display: grid;
+  grid-template: 'face who' auto 'face text' auto 'dots dots' auto / auto 1fr;
+  column-gap: 16px;
+  width: min(500px, 100vw - 24px);
+  translate: -50% calc(-100% - 12px);
+  transform-origin: 50% 100%;
+  font-size: 16px;
   line-height: 1.45;
   transition: opacity 200ms ease;
   will-change: left, top;
+}
+.bubble:not(.hidden) {
+  animation: pop 320ms var(--bounce);
 }
 .bubble.hidden {
   opacity: 0;
   pointer-events: none;
 }
+/* The tail: a corner of the same plastic, over the plate's lower edge. */
 .bubble::after {
-  /* tail */
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -9px;
-  transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 10px solid transparent;
-  border-right: 10px solid transparent;
-  border-top: 10px solid var(--panel);
-  filter: drop-shadow(0 1px 0 var(--line));
+  bottom: -13px;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border: solid var(--navy);
+  border-width: 0 3px 3px 0;
+  border-bottom-right-radius: 5px;
+  background: var(--edge);
+  box-shadow: inset -3px -3px 0 var(--white);
+  clip-path: polygon(100% -20%, 100% 100%, -20% 100%);
+  rotate: 45deg;
+}
+.bubble > svg {
+  grid-area: face;
+  align-self: center;
 }
 .bubble .who {
-  font-weight: 700;
-  color: var(--accent);
-  letter-spacing: 0.04em;
-  font-size: 12px;
-  text-transform: uppercase;
-  margin-bottom: 4px;
+  grid-area: who;
+  font-size: 17px;
+}
+.bubble .text {
+  grid-area: text;
 }
 .bubble .dots {
+  grid-area: dots;
   display: flex;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 7px;
+  margin-top: 8px;
   align-items: center;
 }
 .bubble .dots i {
-  width: 7px;
-  height: 7px;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid var(--navy);
   border-radius: 50%;
-  background: var(--line);
-  display: inline-block;
+  background: var(--stone);
+  box-shadow: inset 0 -2px 0 var(--stone-lip);
 }
 .bubble .dots i.on {
-  background: var(--accent);
+  background: var(--yellow);
+  box-shadow: inset 0 -2px 0 var(--yellow-lip);
 }
 .bubble .dots .hint {
   margin-left: auto;
-  font-size: 11px;
-  color: var(--ink-dim);
-  font-style: italic;
+  font-size: 14px;
+  color: var(--navy-soft);
 }
 
-/* ============================================================
-   Radio transmission toast (bottom-center, above the seed chip)
-   ============================================================ */
+/* ---- Radio toast and warning, bottom centre ---- */
 .comms {
   position: fixed;
   left: 50%;
-  bottom: calc(46px + var(--safe-bottom));
-  transform: translateX(-50%);
-  width: min(480px, 88vw);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  bottom: calc(20px + var(--safe-bottom));
+  translate: -50%;
+  width: min(680px, 100vw - 24px);
+  display: grid;
+  gap: 10px;
   pointer-events: none;
-  text-align: center;
   z-index: 14;
 }
 .radio {
+  --pad-y: 9px;
   pointer-events: auto;
-  transition: opacity 250ms ease;
-  /* Boxed panel (matches the intro bubble) — bare text was unreadable over
-     bright terrain. */
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 10px 16px 12px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 16px;
+  line-height: 1.4;
+  /* Once faded out it leaves its place to the warning. */
+  transition: opacity 250ms ease, display 250ms ease allow-discrete;
 }
-/* Clear of the FIRE button, which the line asks you to press. */
-body.is-touch .comms {
-  bottom: calc(116px + var(--safe-bottom));
+.radio:not(.hidden) {
+  animation: pop 320ms var(--bounce);
 }
 .radio.hidden {
+  display: none;
   opacity: 0;
   pointer-events: none;
 }
-.radio-head {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent);
+.radio > svg {
+  flex: none;
 }
-.radio-body {
-  margin-top: 5px;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--ink);
-  min-height: 1.4em;
+.radio-text {
+  flex: 1;
 }
-/* The warning over the toast while the gun is on a real company's building. */
+.radio-about {
+  margin-left: 4px;
+  font-weight: 900;
+}
+
 .hold-fire {
-  align-self: center;
-  background: #3a1512;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 8px 14px 10px;
+  display: flex;
+  align-items: center;
   transition: opacity 150ms ease;
 }
 .hold-fire.hidden {
   opacity: 0;
 }
+.hold-fire:not(.hidden) .hold-fire-plate {
+  animation: pop 260ms var(--bounce);
+}
+.hold-fire:not(.hidden) .stop-sign {
+  animation: stop 420ms var(--bounce);
+}
+@keyframes stop {
+  from {
+    transform: scale(0.3) rotate(-30deg);
+  }
+}
+.stop-sign {
+  z-index: 1; /* over the plate */
+  flex: none;
+  width: 92px;
+  height: 92px;
+  margin: -6px -20px -6px 0;
+  filter: drop-shadow(0 6px 6px rgba(20, 28, 20, 0.32));
+}
+.stop-sign text {
+  font: 900 25px/1 var(--font);
+}
+.hold-fire-plate {
+  --pad-y: 9px;
+  flex: 1;
+  padding-left: 34px;
+}
 .hold-fire-head {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #ffab91;
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1.25;
 }
 .hold-fire-body {
-  margin-top: 4px;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+/* Touch: above the stick and the FIRE button, or between them. */
+body.is-touch .comms {
+  bottom: calc(126px + var(--safe-bottom));
+}
+@media (max-width: 640px), (max-height: 520px) {
+  .bubble,
+  .radio {
+    font-size: 15px;
+    line-height: 1.35;
+  }
+  .comms {
+    gap: 6px;
+  }
+  .stop-sign {
+    width: 74px;
+    height: 74px;
+    margin-right: -16px;
+  }
+  .hold-fire-plate {
+    padding-left: 26px;
+  }
+  .hold-fire-head {
+    font-size: 17px;
+  }
+  .hold-fire-body {
+    font-size: 15px;
+  }
+  /* While the radio speaks too, the heading alone: both would hide the tank. */
+  .hold-fire:has(+ .radio:not(.hidden)) {
+    .stop-sign {
+      width: 58px;
+      height: 58px;
+    }
+    .hold-fire-body {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+  }
+}
+/* Narrow: the face beside the names, the words over the full width. */
+@media (max-width: 640px) {
+  .bubble > svg,
+  .radio > svg {
+    width: 49px;
+    height: auto;
+  }
+  .bubble {
+    grid-template: 'face who' auto 'text text' auto 'dots dots' auto / auto 1fr;
+    gap: 4px 12px;
+  }
+  .bubble .who {
+    align-self: center;
+  }
+  .radio {
+    display: block;
+  }
+  .radio > svg {
+    float: left;
+    margin: 0 12px 4px 0;
+  }
+  .radio-head {
+    display: grid;
+    align-content: center;
+    min-height: 42px;
+  }
+  .radio-about {
+    margin: 0;
+  }
+  .radio-body {
+    clear: left;
+  }
+}
+@media (max-height: 520px) {
+  .bubble > svg,
+  .radio > svg {
+    width: 56px;
+    height: auto;
+  }
+  .bubble {
+    grid-template: 'face who dots' auto 'face text text' auto / auto 1fr auto;
+    width: min(640px, 100vw - 24px);
+  }
+  .bubble .dots {
+    gap: 7px;
+    margin: 0;
+  }
+  .bubble .dots .hint {
+    margin-left: 8px;
+  }
+  body.is-touch .comms {
+    bottom: calc(10px + var(--safe-bottom));
+    width: calc(100vw - 264px - var(--safe-left) - var(--safe-right));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bubble:not(.hidden),
+  .radio:not(.hidden),
+  .hold-fire:not(.hidden) :is(.hold-fire-plate, .stop-sign) {
+    animation: none;
+  }
 }

@@ -42,6 +42,8 @@
   --yellow-lip: #d99400;
   --red: #d92c23;
   --red-lip: #961a14;
+  /* The meadow: ground of the start screen until its picture is there. */
+  --grass: #77903c;
 
   --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
   /* Overshoots a little and settles: the bounce of a panel arriving. */

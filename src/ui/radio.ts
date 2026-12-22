@@ -2,8 +2,8 @@
  * ui/radio.ts — Commander Reza's radio.
  *
  * update(dt, call, open): a non-blocking toast (bottom-center) about the site
- * the tank is at: a header that names the building and a typewriter body. What
- * is on the air when is decided by ui/transmission.ts.
+ * the tank is at: the commander's picture, his name, the building's name and a
+ * typewriter line. What is on the air when is decided by ui/transmission.ts.
  *
  * warn(company): the hold-fire warning above the toast (ui/holdFire.ts).
  *
@@ -15,7 +15,9 @@ import type { InputSystem, RadioCall, RadioSystem } from '../types';
 import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
 import { createHoldFire } from './holdFire';
 import { createModal } from './modal';
+import { sprite } from './pixels';
 import { createTransmission, type OnAir } from './transmission';
+import { showTyped } from './typewriter';
 
 const SENDER = `Commander ${FIRST_NAME}`;
 
@@ -33,12 +35,16 @@ export function createRadio(input: InputSystem): RadioSystem {
 
   // --- Transmission toast ----------------------------------------------------
   const toast = document.createElement('div');
-  toast.className = 'radio hidden';
+  toast.className = 'radio plate hidden';
   toast.innerHTML = `
-    <div class="radio-head"></div>
-    <div class="radio-body"></div>
+    <div class="radio-text">
+      <div class="radio-head"><b class="commander-name"></b> <span class="radio-about"></span></div>
+      <div class="radio-body"></div>
+    </div>
   `;
-  const head = toast.querySelector('.radio-head') as HTMLElement;
+  toast.prepend(sprite('commander', 5));
+  (toast.querySelector('.commander-name') as HTMLElement).textContent = SENDER;
+  const about = toast.querySelector('.radio-about') as HTMLElement;
   const body = toast.querySelector('.radio-body') as HTMLElement;
   const comms = document.createElement('div');
   comms.className = 'comms';
@@ -57,8 +63,8 @@ export function createRadio(input: InputSystem): RadioSystem {
     if (onAir !== shown) toast.classList.toggle('hidden', !onAir);
     // A line that ended keeps its words while the toast fades out.
     if (onAir) {
-      if (onAir !== shown) head.textContent = `${SENDER} · ${onAir.about}`;
-      body.textContent = onAir.text.slice(0, typed);
+      if (onAir !== shown) about.textContent = onAir.about;
+      showTyped(body, onAir.text, typed);
     }
     shown = onAir;
     shownChars = typed;

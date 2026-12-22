@@ -1,17 +1,20 @@
 /**
  * ui/dialog.ts — intro speech bubble (PRD §8.3).
  *
- * A DOM bubble with a CSS tail, anchored above the tank by projecting the
- * tank's world position to screen space every frame. Three steps of copy
- * (step 2 has a touch variant); advance on SPACE / click / tap; step dots
- * shown. After step 3 the bubble dismisses permanently (per-visit; done=true).
+ * A cream plate with the pixel commander and a tail, anchored above the tank by
+ * projecting the tank's world position to screen space every frame. Three steps
+ * of copy (step 2 has a touch variant); advance on SPACE / click / tap; one lamp
+ * per step. After step 3 the bubble dismisses permanently (per-visit; done=true).
  */
 
 import type { IntroDialog } from '../types';
 import { FIRST_NAME } from '../data/profile';
+import { sprite } from './pixels';
+import { showTyped } from './typewriter';
 
-const WHO = `Commander ${FIRST_NAME} — Transmission`;
+const WHO = `Commander ${FIRST_NAME}`;
 const TYPE_CPS = 45; // typewriter chars/second
+const TOP_ROOM = 20; // px: the tail below the bubble and a gap above it
 
 interface Step {
   text: string;
@@ -42,16 +45,17 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
   const root = mustGet('dialog');
 
   const bubble = document.createElement('div');
-  bubble.className = 'bubble hidden';
+  bubble.className = 'bubble plate hidden';
   // #dialog is an absolute 0-size container at viewport (0,0); positioning the
   // bubble absolutely lets left/top read as viewport coordinates.
   bubble.style.position = 'absolute';
   bubble.innerHTML = `
-    <div class="who"></div>
+    <div class="who"><b class="commander-name"></b> Transmission</div>
     <div class="text"></div>
     <div class="dots"></div>
   `;
-  (bubble.querySelector('.who') as HTMLElement).textContent = WHO;
+  bubble.prepend(sprite('commander', 5));
+  (bubble.querySelector('.commander-name') as HTMLElement).textContent = WHO;
   const textEl = bubble.querySelector('.text') as HTMLElement;
   const dotsEl = bubble.querySelector('.dots') as HTMLElement;
 
@@ -88,11 +92,11 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
     dotEls.forEach((d, i) => d.classList.toggle('on', i === step));
 
     window.clearInterval(typing);
-    textEl.textContent = '';
+    showTyped(textEl, fullText, 0);
     let i = 0;
     typing = window.setInterval(() => {
       i++;
-      textEl.textContent = fullText.slice(0, i);
+      showTyped(textEl, fullText, i);
       if (i >= fullText.length) {
         window.clearInterval(typing);
         typing = 0;
@@ -106,7 +110,7 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
       // Mid-type: complete the current line instead of advancing.
       window.clearInterval(typing);
       typing = 0;
-      textEl.textContent = fullText;
+      showTyped(textEl, fullText, fullText.length);
       return;
     }
     step++;
@@ -161,7 +165,8 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
     }
     bubble.classList.remove('hidden');
     bubble.style.left = `${p.x}px`;
-    bubble.style.top = `${p.y}px`;
+    // A tall bubble on a short screen comes down over the tank rather than leave the top.
+    bubble.style.top = `${Math.max(p.y, bubble.offsetHeight + TOP_ROOM)}px`;
   }
 
   return api;

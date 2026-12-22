@@ -1,15 +1,18 @@
 /**
- * ui/loading.ts — two-door briefing screen (PRD §8.1).
+ * ui/loading.ts — start screen (PRD §8.1).
  *
- * While assets load: "PLAYER 2" + name/title/stack + contact links (clickable
- * during load) + progress bar. When ready, "— press start —" pulses and two
- * doors appear: [🎮 Press start] resolves waitForEnter() (pressing any key
- * also works), [📄 Just the facts] is a plain link to the classic page.
+ * Over a picture of the real game (already in index.html, so it shows before
+ * this script runs): the title in bricks, a plate with name, role and stack, two
+ * choices and the contact links. While assets load, a progress bar stands where
+ * "Press start" will be; everything else works from the first moment.
+ *
+ * The pixel tank is a menu cursor, as in the 8-bit game: it points at the
+ * focused or hovered choice, and the up and down arrows move it.
  *
  * hide() plays a Battle City-style stage wipe: gray curtains close over the
- * briefing, a blocky "STAGE 1" card shows, then the curtains open onto the
- * world. (The name PLAYER 2 and this transition are an homage to Battle City
- * on the NES — the game behind this site's whole tank idea.)
+ * start screen, a "STAGE 1" card shows, then the curtains open onto the world.
+ * (The name PLAYER 2 and this transition are an homage to Battle City on the
+ * NES — the game behind this site's whole tank idea.)
  */
 
 import type { LoadingUI } from '../types';
@@ -23,11 +26,14 @@ import {
   ROLE,
   STACK,
 } from '../data/profile';
+import { brickWord, sprite } from './pixels';
 
-const HEADLINE = 'PLAYER 2';
-const SUBTITLE = `${NAME} — ${ROLE}`;
-const TAGLINE = STACK;
-const READY_TEXT = '— press start —';
+const TITLE = 'PLAYER 2';
+/** Lines break between technologies, not inside one. */
+const TAGLINE = `${ROLE}. ${STACK.replace(/ /g, '\u00a0').replace(/\u00a0·\u00a0/g, ', ')}`;
+const START_LABEL = 'Press start';
+const CLASSIC_LABEL = 'Just the facts';
+const CLASSIC_HREF = 'classic.html';
 const STAGE_TEXT = 'STAGE 1';
 const CURTAIN_CLOSE_MS = 350;
 const STAGE_HOLD_MS = 700;
@@ -38,9 +44,6 @@ const LINKS: Array<{ label: string; href: string; newTab: boolean }> = [
   { label: 'Email', href: EMAIL_URL, newTab: false },
   { label: RESUME_LABEL, href: RESUME_URL, newTab: true },
 ];
-const EXPLORE_LABEL = '🎮 Press start';
-const CLASSIC_LABEL = '📄 Just the facts';
-const CLASSIC_HREF = 'classic.html';
 
 function mustGet(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -55,19 +58,33 @@ export function createLoading(): LoadingUI {
   wrap.className = 'loading';
   wrap.innerHTML = `
     <h1></h1>
-    <p class="subtitle"></p>
-    <p class="tagline"></p>
-    <div class="load-links"></div>
-    <div class="bar"><span></span></div>
-    <div class="status"></div>
-    <div class="doors">
-      <button class="door primary" type="button"></button>
-      <a class="door ghost"></a>
+    <div class="who-plate plate green">
+      <p class="name"></p>
+      <p class="tagline"></p>
     </div>
+    <div class="choices">
+      <div class="progress plate stone" role="progressbar" aria-label="Loading">
+        <div class="bar"><span></span></div>
+        <div class="progress-text"></div>
+      </div>
+      <button class="choice start plate press yellow" type="button"></button>
+      <a class="choice facts plate press blue"></a>
+    </div>
+    <nav class="load-links plate" aria-label="Contact"></nav>
   `;
-  // Use textContent for the copy (no injection surface).
-  (wrap.querySelector('h1') as HTMLElement).textContent = HEADLINE;
-  (wrap.querySelector('.subtitle') as HTMLElement).textContent = SUBTITLE;
+
+  // One line of bricks where it fits, two where it does not: CSS shows one.
+  const title = wrap.querySelector('h1') as HTMLElement;
+  title.setAttribute('aria-label', TITLE);
+  const lines = (name: string, words: string[]): HTMLElement => {
+    const el = document.createElement('span');
+    el.className = name;
+    el.append(...words.map(brickWord));
+    return el;
+  };
+  title.append(lines('title-wide', [TITLE]), lines('title-tall', TITLE.split(' ')));
+
+  (wrap.querySelector('.name') as HTMLElement).textContent = NAME;
   (wrap.querySelector('.tagline') as HTMLElement).textContent = TAGLINE;
 
   const linksEl = wrap.querySelector('.load-links') as HTMLElement;
@@ -82,30 +99,49 @@ export function createLoading(): LoadingUI {
     linksEl.appendChild(a);
   }
 
+  const progress = wrap.querySelector('.progress') as HTMLElement;
   const fill = wrap.querySelector('.bar > span') as HTMLElement;
-  const status = wrap.querySelector('.status') as HTMLElement;
-  const exploreBtn = wrap.querySelector('.door.primary') as HTMLButtonElement;
-  const classicLink = wrap.querySelector('.door.ghost') as HTMLAnchorElement;
-  exploreBtn.textContent = EXPLORE_LABEL;
-  classicLink.textContent = CLASSIC_LABEL;
-  classicLink.href = CLASSIC_HREF;
+  const progressText = wrap.querySelector('.progress-text') as HTMLElement;
+  const startBtn = wrap.querySelector('.start') as HTMLButtonElement;
+  const factsLink = wrap.querySelector('.facts') as HTMLAnchorElement;
+  startBtn.textContent = START_LABEL;
+  factsLink.textContent = CLASSIC_LABEL;
+  factsLink.href = CLASSIC_HREF;
+
+  // The cursor lives inside the choice it points at.
+  const choices: readonly HTMLElement[] = [startBtn, factsLink];
+  const cursor = sprite('tank', 5);
+  cursor.classList.add('cursor');
+  let chosen: HTMLElement = startBtn;
+  function choose(el: HTMLElement): void {
+    if (el.contains(cursor)) return;
+    chosen = el;
+    cursor.classList.remove('arriving');
+    el.prepend(cursor);
+  }
+  choose(startBtn);
+  for (const el of choices) {
+    el.addEventListener('focus', () => choose(el));
+    el.addEventListener('pointerenter', () => {
+      // Focus follows, so that Enter always goes where the tank points.
+      if (choices.includes(document.activeElement as HTMLElement)) el.focus();
+      choose(el);
+    });
+  }
 
   root.appendChild(wrap);
 
-  let ready = false;
-
   function setProgress(p: number, label?: string): void {
-    const clamped = Math.max(0, Math.min(1, p));
-    fill.style.width = `${clamped * 100}%`;
-    if (ready) return;
-    status.textContent = label ?? `Deploying tank… ${Math.round(clamped * 100)}%`;
+    const percent = Math.round(Math.max(0, Math.min(1, p)) * 100);
+    fill.style.width = `${percent}%`;
+    progress.setAttribute('aria-valuenow', String(percent));
+    progressText.textContent = label ?? `Deploying tank... ${percent}%`;
   }
+  setProgress(0);
 
   function waitForEnter(): Promise<void> {
-    ready = true;
     wrap.classList.add('ready');
-    status.textContent = READY_TEXT;
-    fill.style.width = '100%';
+    cursor.classList.add('arriving');
 
     return new Promise<void>((resolve) => {
       let done = false;
@@ -116,19 +152,30 @@ export function createLoading(): LoadingUI {
         resolve();
       };
       const onKey = (e: KeyboardEvent): void => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          choices[e.key === 'ArrowUp' ? 0 : 1].focus();
+          return;
+        }
+        // Enter presses what has the focus; with no focus, what the tank points at.
+        if (e.key === 'Enter' && !wrap.contains(document.activeElement)) {
+          e.preventDefault();
+          chosen.click();
+          return;
+        }
         // Let keyboard users Tab/activate the links without launching the game.
         if (e.key === 'Tab' || e.key === 'Shift' || e.key === 'Enter') return;
         finish();
       };
-      // Explore door + most keys. (Clicks elsewhere do nothing — the classic
-      // door and contact links must stay ordinary navigations.)
-      exploreBtn.addEventListener('click', finish);
+      // Start button + most keys. (Clicks elsewhere do nothing — the facts and
+      // contact links must stay ordinary navigations.)
+      startBtn.addEventListener('click', finish);
       window.addEventListener('keydown', onKey);
     });
   }
 
-  // Battle City stage wipe. hide() closes NES-gray curtains over the briefing
-  // and shows the blocky STAGE card, resolving once the screen is covered so
+  // Battle City stage wipe. hide() closes NES-gray curtains over the start
+  // screen and shows the STAGE card, resolving once the screen is covered so
   // main.ts can build the world underneath (like an NES loading a stage);
   // reveal() then opens the curtains onto the finished world, enforcing a
   // minimum card hold so the homage always reads even on instant builds.
@@ -153,9 +200,10 @@ export function createLoading(): LoadingUI {
           curtainTop.classList.add('closed');
           curtainBottom.classList.add('closed');
           window.setTimeout(() => {
-            // Curtains shut: show the stage card, drop the briefing beneath.
+            // Curtains shut: show the stage card, drop the start screen beneath.
             stageCard.classList.add('show');
-            wrap.style.display = 'none';
+            root.querySelector('.start-ground')?.remove();
+            wrap.remove();
             coveredAt = performance.now();
             resolve();
           }, CURTAIN_CLOSE_MS);
