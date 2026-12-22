@@ -64,7 +64,7 @@ describe('card styles', () => {
   });
 });
 
-describe('classic page styles', () => {
+describe('résumé page styles', () => {
   it('has no text on the page smaller than 16px', () => {
     const sheet = read('../src/styles/classic.css').split('@media print')[0];
     const sizes = [...sheet.matchAll(/font-size: ([\d.]+)px/g)].map((m) => Number(m[1]));
@@ -84,7 +84,7 @@ describe('HUD styles', () => {
   });
 
   it.each([
-    ['.classic-link', '--blue'],
+    ['.resume-link', '--blue'],
     ['.seed.copied', '--cream'],
   ])('%s has a contrast of at least 4.5:1', (selector, face) => {
     const all = [...css.matchAll(new RegExp(`${selector.replace(/\./g, '\\.')} \\{[^}]*?[^-]color: var\\((--[\\w-]+)\\)`, 'g'))];

@@ -3,8 +3,9 @@
  *
  * Browsers block audio autoplay until a real user gesture, so start() must be
  * called AFTER the loading screen's "press to enter" resolves (see boot() in
- * main.ts). The <audio> element loops a single track at a gentle volume; a
- * small button appended to the UI overlay toggles el.muted and swaps its icon.
+ * main.ts). The <audio> element loops a single track at a gentle volume, lower
+ * while the pause menu is open and silent while the tab is hidden; a small button
+ * in the HUD toggles el.muted and swaps its icon.
  * A failed media load is logged once and otherwise ignored: the game runs fine
  * without music.
  */
@@ -14,6 +15,7 @@ import { ASSET_BASE } from './util/assets';
 
 const MUSIC_SRC = `${ASSET_BASE}music.mp3`;
 const VOLUME = 0.2;
+const QUIET_VOLUME = 0.06;
 
 export interface AudioController {
   /** Begin (or resume) playback. Safe to call after the enter gesture. */
@@ -22,6 +24,8 @@ export interface AudioController {
   toggleMute(): void;
   /** Current mute state; assignable to force a specific state. */
   muted: boolean;
+  /** Lowers the music while true. */
+  quiet: boolean;
 }
 
 export function createAudio(): AudioController {
@@ -39,17 +43,16 @@ export function createAudio(): AudioController {
   });
 
   // --- Mute toggle button ---------------------------------------------------
-  // The #ui overlay is pointer-events:none, so the button re-enables its own
-  // pointer events (see .mute-btn in styles/hud.css). Prefer a dedicated root, then
-  // fall back to the overlay, then the body — never throw on a missing node.
+  // Prefer the dedicated root, then fall back to the overlay, then the body —
+  // never throw on a missing node.
   const btn = document.createElement('button');
-  btn.className = 'plate yellow press mute-btn';
+  btn.className = 'plate yellow press hud-btn';
   btn.type = 'button';
   // The next SPACE belongs to the gun, so a click does not take the focus.
   btn.addEventListener('mousedown', (e) => e.preventDefault());
 
   const root =
-    document.getElementById('audio-ctl') ??
+    document.getElementById('hud-buttons') ??
     document.getElementById('ui') ??
     document.body;
   root.appendChild(btn);
@@ -69,8 +72,15 @@ export function createAudio(): AudioController {
 
   btn.addEventListener('click', toggleMute);
 
+  let started = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) el.pause();
+    else if (started) start();
+  });
+
   function start(): void {
-    if (failed) return;
+    started = true;
+    if (failed || document.hidden) return;
     // play() returns a promise that some browsers still reject (autoplay policy,
     // interrupted load). Music is optional, so swallow the rejection.
     const p = el.play() as Promise<void> | undefined;
@@ -90,6 +100,12 @@ export function createAudio(): AudioController {
     set muted(value: boolean) {
       el.muted = value;
       syncIcon();
+    },
+    get quiet(): boolean {
+      return el.volume < VOLUME;
+    },
+    set quiet(value: boolean) {
+      el.volume = value ? QUIET_VOLUME : VOLUME;
     },
   };
 }
