@@ -1,31 +1,32 @@
 /**
  * ui/minimap.ts — the round map in the top right corner (PRD §8.2).
  *
- * Heading up, like a car's sat-nav: the tank sits at the centre pointing up and
- * the world turns around it.
- *   - the ground is a picture of the whole world, painted once in flat colours
- *     from ctx.sampleGround, the higher the lighter, with the roads on top, then
- *     drawn each frame under a translate(to tank) + rotate(to heading) transform;
+ * It stands still, turned like the camera, which never turns either: what is up on
+ * the screen is up on the map. The whole world fits, so only the tank moves.
+ *   - the ground is a picture painted once in flat colours from ctx.sampleGround,
+ *     the higher the lighter, with the roads on top;
  *   - a dashed line runs where the tank has to stop, darker ground beyond it;
  *   - every site is a red mark, yellow once visited: a dot for a project, a
- *     diamond for a landmark. A site beyond the map's edge shows as an arrow on
- *     the rim pointing the way there;
- *   - a small N on the rim shows where north is.
+ *     diamond for a landmark;
+ *   - the navy arrow is the tank, pointing the way it faces. In a far corner of the
+ *     square world, outside the round map, it waits on the rim.
  *
  * Per frame only cheap work happens (one image and a few marks).
  */
 
 import * as THREE from 'three';
 import type { GameContext, MinimapSystem, PlacedPOI } from '../types';
-import { WATER_LEVEL, WORLD_BOUND, WORLD_SIZE } from '../config';
+import { CAMERA_OFFSET, WATER_LEVEL, WORLD_BOUND, WORLD_SIZE } from '../config';
 import type { RoadLayout } from '../world/roads';
 
 /** World units between ground samples, taken once. */
 const CELL = 0.7;
 const GRID = Math.round(WORLD_SIZE / CELL);
 const PPU = 5; // px per world unit in the picture of the world
-/** World units from the tank to the rim (the map's zoom). */
-const VIEW_RADIUS = 50;
+/** World units from the middle of the world to the rim: the border just shows. */
+const VIEW_RADIUS = WORLD_BOUND + 3;
+/** Turns the way the camera looks to the top of the map. */
+const TURN = -Math.PI / 2 - Math.atan2(-CAMERA_OFFSET.z, -CAMERA_OFFSET.x);
 /** The picture spans the whole terrain. */
 const HALF_WORLD = WORLD_SIZE / 2;
 /** Ground this close above the water is drawn as beach. */
@@ -77,12 +78,36 @@ export function createMinimap(
   const g = canvas.getContext('2d');
   if (!g) throw new Error('[minimap] 2D context unavailable');
   g.scale(dpr, dpr);
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = 'high';
 
-  const worldCanvas = document.createElement('canvas');
-  worldCanvas.width = worldCanvas.height = WORLD_SIZE * PPU;
-  paintWorld(worldCanvas);
+  const cos = Math.cos(TURN);
+  const sin = Math.sin(TURN);
+  /** World offset from the middle → offset on the map. */
+  const onMap = (x: number, z: number): { x: number; y: number } => ({
+    x: (x * cos - z * sin) * scaleWorld,
+    y: (x * sin + z * cos) * scaleWorld,
+  });
+
+  const ground = document.createElement('canvas');
+  ground.width = canvas.width;
+  ground.height = canvas.height;
+  paintGround();
+
+  /** The world's picture, turned and scaled to the map. */
+  function paintGround(): void {
+    const world = document.createElement('canvas');
+    world.width = world.height = WORLD_SIZE * PPU;
+    paintWorld(world);
+    const c = ground.getContext('2d');
+    if (!c) throw new Error('[minimap] ground 2D context unavailable');
+    c.imageSmoothingQuality = 'high';
+    // The corners are cut off by hud.css.
+    c.fillStyle = COLOR.beyond;
+    c.fillRect(0, 0, ground.width, ground.height);
+    c.translate(ground.width / 2, ground.height / 2);
+    c.rotate(TURN);
+    c.scale(scaleWorld * dpr, scaleWorld * dpr);
+    c.drawImage(world, -HALF_WORLD, -HALF_WORLD, WORLD_SIZE, WORLD_SIZE);
+  }
 
   /** Pixel (0,0) is the world's (-x, -z) corner. */
   function paintWorld(c: HTMLCanvasElement): void {
@@ -157,76 +182,36 @@ export function createMinimap(
     g!.closePath();
   }
 
-  /** An arrow on the rim, pointing outwards along `angle`. */
-  function rimArrow(angle: number): void {
-    const at = R - mark * 1.4;
-    g!.save();
-    g!.translate(R + Math.cos(angle) * at, R + Math.sin(angle) * at);
-    g!.rotate(angle);
-    g!.beginPath();
-    g!.moveTo(mark, 0);
-    g!.lineTo(-mark * 0.6, -mark * 0.8);
-    g!.lineTo(-mark * 0.6, mark * 0.8);
-    g!.closePath();
-    g!.restore();
-  }
-
   function update(tankPos: THREE.Vector3, forward: THREE.Vector3): void {
-    // Rotate the map so the tank's forward points to the top of the disc.
-    // θ = −π/2 − atan2(fz, fx): forward (0,0,−1) → 0 (already north-up).
-    const theta = -Math.PI / 2 - Math.atan2(forward.z, forward.x);
-    const cos = Math.cos(theta);
-    const sin = Math.sin(theta);
-
-    // The corners are cut off by hud.css.
-    g!.fillStyle = COLOR.beyond;
-    g!.fillRect(0, 0, size, size);
-    g!.save();
-    g!.translate(R, R);
-    g!.rotate(theta);
-    g!.scale(scaleWorld, scaleWorld);
-    g!.translate(-tankPos.x, -tankPos.z);
-    g!.drawImage(worldCanvas, -HALF_WORLD, -HALF_WORLD, WORLD_SIZE, WORLD_SIZE);
-    g!.restore();
+    g!.drawImage(ground, 0, 0, size, size);
 
     for (const p of pois) {
-      const dx = (p.position.x - tankPos.x) * scaleWorld;
-      const dz = (p.position.z - tankPos.z) * scaleWorld;
-      const ox = dx * cos - dz * sin; // rotate offset into disc space
-      const oy = dx * sin + dz * cos;
-      if (Math.hypot(ox, oy) > R - mark) rimArrow(Math.atan2(oy, ox));
-      else if (p.site.kind === 'landmark') diamond(R + ox, R + oy);
-      else dot(R + ox, R + oy);
+      const at = onMap(p.position.x, p.position.z);
+      if (p.site.kind === 'landmark') diamond(R + at.x, R + at.y);
+      else dot(R + at.x, R + at.y);
       inkAndFill(visited.has(p.site.id) ? COLOR.visited : COLOR.site);
     }
 
-    // The tank, at the centre and always pointing up.
-    const t = mark * 1.7;
+    const t = mark * 1.9;
+    const at = onMap(tankPos.x, tankPos.z);
+    const pull = Math.min(1, (R - t) / Math.max(1e-3, Math.hypot(at.x, at.y)));
+    const facing = onMap(forward.x, forward.z);
+    g!.save();
+    g!.translate(R + at.x * pull, R + at.y * pull);
+    g!.rotate(Math.atan2(facing.y, facing.x) + Math.PI / 2);
     g!.beginPath();
-    g!.moveTo(R, R - t);
-    g!.lineTo(R + t * 0.75, R + t * 0.8);
-    g!.lineTo(R, R + t * 0.4);
-    g!.lineTo(R - t * 0.75, R + t * 0.8);
+    g!.moveTo(0, -t);
+    g!.lineTo(t * 0.75, t * 0.8);
+    g!.lineTo(0, t * 0.4);
+    g!.lineTo(-t * 0.75, t * 0.8);
     g!.closePath();
+    g!.restore();
     g!.lineJoin = 'round';
     g!.lineWidth = 4;
     g!.strokeStyle = COLOR.white;
     g!.stroke();
     g!.fillStyle = COLOR.ink;
     g!.fill();
-
-    // North is world −z: (sinθ, −cosθ) in the disc.
-    const nX = R + sin * (R - 10);
-    const nY = R - cos * (R - 10);
-    g!.beginPath();
-    g!.arc(nX, nY, 9, 0, Math.PI * 2);
-    g!.fillStyle = COLOR.white;
-    g!.fill();
-    g!.fillStyle = COLOR.ink;
-    g!.font = '900 13px "M PLUS Rounded 1c", system-ui, sans-serif';
-    g!.textAlign = 'center';
-    g!.textBaseline = 'middle';
-    g!.fillText('N', nX, nY + 0.5);
   }
 
   // First paint (tank at origin, facing north) so the disc isn't blank pre-loop.
