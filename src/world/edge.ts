@@ -47,17 +47,18 @@ export function createHills(
   return hills;
 }
 
-/** Trunk and two lumps of leaves, 4 units tall. */
+/** A trunk under a broad, flat crown like the map's own rain trees, 4 units tall. */
 function treeGeometry(): THREE.BufferGeometry {
   const rng = makeRng(5);
   const lump = (r: number, y: number, x: number): THREE.BufferGeometry => {
     const g = new THREE.IcosahedronGeometry(r, 0);
-    return g.scale(1, 0.86, 1).rotateY(rng() * 3).translate(x, y, x * 0.6);
+    return g.scale(1, 0.6, 1).rotateY(rng() * 3).translate(x, y, x * 0.6);
   };
   const parts: [THREE.BufferGeometry, THREE.Color][] = [
     [new THREE.CylinderGeometry(0.16, 0.26, 1.8, 5, 1, true).translate(0, 0.9, 0).toNonIndexed(), P.woodDark],
-    [lump(1.35, 2.3, 0), P.leaf],
-    [lump(0.95, 3.3, 0.3), P.leafBright],
+    [lump(1.7, 2.5, -0.35), P.leaf],
+    [lump(1.4, 2.8, 0.7), P.leaf],
+    [lump(1.15, 3.3, 0.1), P.leaf],
   ];
   for (const [g, color] of parts) {
     g.deleteAttribute('uv');
@@ -96,7 +97,7 @@ function createWoods(hills: THREE.Mesh, seed: number): THREE.InstancedMesh[] {
       const s = 0.85 + rng() * 0.6;
       turn.setFromAxisAngle(up, rng() * Math.PI * 2);
       woods.setMatrixAt(i, place.compose(spot, turn, new THREE.Vector3(s, s * (0.9 + rng() * 0.3), s)));
-      woods.setColorAt(i, tint.setRGB(0.85 + rng() * 0.45, 0.9 + rng() * 0.25, 0.8 + rng() * 0.2));
+      woods.setColorAt(i, tint.setRGB(0.75 + rng() * 0.45, 0.72 + rng() * 0.25, 0.6 + rng() * 0.2));
     });
     woods.castShadow = true;
     woods.receiveShadow = true;
