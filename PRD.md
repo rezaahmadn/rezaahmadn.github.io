@@ -123,9 +123,9 @@ A site is a project or a landmark that has a building on the map (`getGameSites(
 ### 7.1 Hovering label and approach cue (`world/label.ts`, `world/lotMarker.ts`, `world/poi.ts`)
 - Each label is a canvas sprite with two lines, the title and below it the building's name (`place.name`). The pill hugs its text and is painted at the device's resolution. It bobs gently (±0.3 units, 2 s) and nothing in the world hides it.
 - A visited site's label shows a small check.
-- The nearest site within 15 units of the tank is the active site. There is never more than one. Its label turns opaque with an amber edge and grows by 12%, and four amber brackets fade in on the ground around its lot.
-- The active label stays inside the view when the building is taller than the screen. If that would put it over a large sign painted on the building, it moves below the sign.
-- The radio line of a site plays the first time that site becomes active, so the line is always about the building with the brackets.
+- The nearest site within 15 units of the tank is the active site. There is never more than one. Its label turns opaque with an amber edge and grows by 12%, and four amber corners fade in on the ground along its kerb.
+- The active label stays inside the view and clear of the HUD panels, the radar, the sound button, the tank and the building's own large signs. If there is no room for all of that, it still keeps off the HUD. Below 520 px wide, labels are drawn at 78% size.
+- The radio toast is always about the active site. When another site becomes active the old line stops at once and the new one starts. When the tank leaves all sites, the line finishes. A line plays again on a later visit only if it was cut off before it was shown in full and the site's report has not been opened. The toast is hidden while a card is open (`ui/transmission.ts`).
 
 ### 7.2 Field report (`ui/report.ts`, `ui/popup.ts`, `ui/modal.ts`, `world/portrait.ts`)
 Opens when a shell hits a site and pauses game input. Time keeps running, so the water keeps moving.
@@ -209,13 +209,13 @@ React · React Native · TypeScript · Node.js
 ```
 When ready the status line becomes a pulsing `— press start —` and two doors appear: `🎮 Press start` (button; any non-Tab/Shift/Enter key also enters) and `📄 Just the facts` (link → classic.html). On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a blocky `STAGE 1` card shows (~700 ms), curtains open (~450 ms) onto the world.
 
-### 8.2 HUD (top-left transparent legend; fades to 30% opacity after first shot)
+### 8.2 HUD (small dark panels; the legend's text turns grey after the first shot, still at least 4.5:1)
 ```
 W A S D  drive      ← →  turret      SPACE  fire
 📄 classic site                                  ← escape-hatch link under the legend
 ```
 Touch devices instead: `left stick  drive      drag right side  turret      🔘  fire`.
-Bottom-left: transparent `stage #<seed>` (click = copy shareable URL, flash "copied!") with `sites n/N` counter above it.
+Bottom-left: `stage #<seed>` (click = copy shareable URL, flash "copied!") with `sites n/N` counter above it.
 
 ### 8.3 Intro transmission (bubble anchored above the tank; ~45 chars/s typewriter — first SPACE/click completes the line, next advances; step dots shown)
 Header: `COMMANDER REZA — TRANSMISSION`
@@ -232,7 +232,7 @@ Behaviour in §7.2. Copy (kicker and section labels show in capitals):
 - Footer on wide screens: `End of transmission`.
 
 ### 8.5 Radio toasts + finale
-- Proximity toast (bottom-center, above the FIRE button on touch): header `Commander Reza · <place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; queued one-at-a-time; never pauses input. A line is about two short sentences and the call to fire.
+- Proximity toast (bottom-center, above the FIRE button on touch): header `Commander Reza · <place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
 - Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `✉ Open a channel` (mailto) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`, footer `End of transmission`.
 
 ## 9. Architecture / file map
@@ -241,7 +241,7 @@ Behaviour in §7.2. Copy (kicker and section labels show in capitals):
 src/
 ├─ main.ts               # bootstrap, render loop, system wiring, resize
 ├─ classic.ts            # "Just the facts" page (second Vite entry, renders from data/projects)
-├─ ui/radio.ts           # transmission toasts + finale card (§8.5)
+├─ ui/transmission.ts → ui/radio.ts   # transmission toasts + finale card (§8.5)
 ├─ config.ts             # every tunable named in this PRD (speeds, radii, wave params…)
 ├─ input.ts              # key state Set + edge-trigger helper; "paused" flag popup/dialog can set
 ├─ camera.ts             # isometric follow: PerspectiveCamera fov 20, offset ≈ (22, 28, 22), lerped
