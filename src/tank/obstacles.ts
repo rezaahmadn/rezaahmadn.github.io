@@ -34,9 +34,13 @@ const AHEAD = 0.1;
 /** Slowest ram that can break something (world units/s). */
 const RAM_MIN = 1;
 
-/** Turn away from what blocks the way (rad/s), full from this share of its width off the middle. */
+/**
+ * Turn away from what blocks the way (rad/s). A side is clear when the obstacle is this
+ * share of its width off the middle, and met square when it is within SQUARE of that.
+ */
 const STEER_OFF = 1.2;
 const OFF_MIDDLE = 0.12;
+const SQUARE = 0.15;
 const REMEMBER_S = 0.4;
 const SAY = 0.05;
 
@@ -74,8 +78,13 @@ export function createObstacles(body: Physics, gear: Gear, colliders: Collider[]
     body.push(rx, armY, rz, nx * strength, 0, nz * strength);
   }
 
-  /** What the front and the back of the hull last met: how squarely, and which turn leads round it. */
+  /**
+   * What the front and the back of the hull last met: how squarely, on which side, and
+   * which turn leads round it. The side is kept while the contact lasts, because the hit
+   * swings the nose towards the obstacle and would leave the tank facing it.
+   */
   const held = [0, 0];
+  const side = [0, 0];
   const round = [0, 0];
   /** The last thing rammed, and how long ago the hull touched it: leaning on it is no new ram. */
   let asked: Collider | null = null;
@@ -153,11 +162,12 @@ export function createObstacles(body: Physics, gear: Gear, colliders: Collider[]
     const along = speedAt(rx, rz, -nz, nx) / body.give(rx, armY, rz, -nz, 0, nx);
     push(rx, rz, -nz, nx, -Math.max(-RUB * hit, Math.min(RUB * hit, along)));
 
-    const off = Math.max(-1, Math.min(1, lz / (OFF_MIDDLE * (radius + width / 2))));
+    const off = lz / (OFF_MIDDLE * (radius + width / 2));
     const at = end(ox);
+    if (Math.abs(off) > 1 || (held[at] === 0 && Math.abs(off) > SQUARE)) side[at] = Math.sign(off);
     held[at] = Math.max(held[at], Math.abs(ox));
     // Of several contacts, as along a wall, each has its say.
-    round[at] += (-STEER_OFF * ox * off - round[at]) * SAY;
+    round[at] += (-STEER_OFF * ox * side[at] - round[at]) * SAY;
   }
 
   const closest = (at: number, way: number): number => Math.max(0, bound - way * at) * BORDER_EASE;
@@ -165,7 +175,10 @@ export function createObstacles(body: Physics, gear: Gear, colliders: Collider[]
   return {
     resolve(): void {
       // The hull trembles against a wall, so a contact is remembered for a moment.
-      for (let at = 0; at < 2; at++) held[at] = Math.max(0, held[at] - STEP_S / REMEMBER_S);
+      for (let at = 0; at < 2; at++) {
+        held[at] = Math.max(0, held[at] - STEP_S / REMEMBER_S);
+        if (held[at] === 0) side[at] = 0;
+      }
       sinceAsked += STEP_S;
       // Backward, because whatever gives way leaves the list during the loop.
       for (let i = colliders.length - 1; i >= 0; i--) {

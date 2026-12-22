@@ -484,6 +484,17 @@ describe('collision', () => {
     expect(s.tank.position.z).toBeLessThan(-8);
   });
 
+  it('finds its own way round an obstacle of any width that it meets off the middle', () => {
+    for (const [radius, off] of [[0.25, 0.3], [1, 0.3], [3, 0.6], [4, 1.5], [5, 2]]) {
+      const s = setup();
+      const z = -8 - radius;
+      s.ctx.colliders.push({ x: off, z, radius });
+      s.controls.throttle = 1;
+      s.run(10);
+      expect(s.tank.position.z, `radius ${radius}, ${off} off the middle`).toBeLessThan(z);
+    }
+  });
+
   it('nods when it runs into a wall, and stays there', () => {
     const s = setup();
     s.ctx.colliders.push({ x: 0, z: -14, radius: 5 });
