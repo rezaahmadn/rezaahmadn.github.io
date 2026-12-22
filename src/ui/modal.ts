@@ -1,5 +1,6 @@
 /**
- * ui/modal.ts — the full-screen modal shared by the field report and the finale.
+ * ui/modal.ts — the full-screen modal shared by the field report, the finale and
+ * the pause menu.
  *
  * A native <dialog>, so the browser keeps focus inside, makes the rest of the
  * page inert, closes on Esc and gives focus back. On top of that it pauses the
@@ -24,10 +25,13 @@ export interface Modal {
 
 export interface ModalOptions {
   className?: string;
+  /** Colour of the card's plate; green unless given. */
+  face?: 'green' | 'cream';
   /** Ids of the elements in `html` that name the dialog, in reading order. */
   labelledBy: string;
   /** Trusted markup of the card. */
   html: string;
+  onClose?(): void;
 }
 
 export function createModal(root: HTMLElement, input: InputSystem, options: ModalOptions): Modal {
@@ -38,7 +42,7 @@ export function createModal(root: HTMLElement, input: InputSystem, options: Moda
   // the plate's rim. autofocus on the content: opening must not focus a button,
   // where the next SPACE of a firing player would press it.
   dialog.innerHTML = `
-    <div class="popup-card plate green">
+    <div class="popup-card plate ${options.face ?? 'green'}">
       <div class="popup-content" tabindex="-1" autofocus>${options.html}</div>
     </div>`;
   const card = dialog.firstElementChild as HTMLElement;
@@ -79,6 +83,7 @@ export function createModal(root: HTMLElement, input: InputSystem, options: Moda
 
   dialog.addEventListener('close', () => {
     input.paused = false;
+    options.onClose?.();
   });
   // Close on the click, the last event of a tap: after an earlier one the click
   // would land on whatever is under the dialog. A drag that only ends outside the

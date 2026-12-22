@@ -14,9 +14,11 @@ export const WATER_LEVEL = -1.2;
 export const TANK_LENGTH = 4.5;
 /** From the turret's axis to the muzzle. */
 export const GUN_REACH = 3.27;
-export const TANK_FORWARD_SPEED = 8;
-export const TANK_REVERSE_SPEED = 5;
-export const TANK_YAW_SPEED = 1.6;
+export const TANK_FORWARD_SPEED = 5.3;
+export const TANK_REVERSE_SPEED = 3.4;
+/** Rate of turn on the spot, and at full speed. */
+export const TANK_YAW_SPEED = 1.35;
+export const TANK_YAW_SPEED_FAST = 0.85;
 export const TANK_WATER_SPEED_MULT = 0.6;
 export const TURRET_YAW_SPEED = 1.8;
 
@@ -56,7 +58,7 @@ export const CAMERA_LERP = 0.05;
 // --- Water / ripples ---
 export const RIPPLE_MAX = 12;
 export const RIPPLE_TANK_INTERVAL = 0.25;
-export const RIPPLE_TANK_AMP = 0.25;
+export const RIPPLE_TANK_AMP = 0.12;
 export const RIPPLE_SPLASH_AMP = 0.5;
 
 // --- Sky / fog (warm late-afternoon haze) ---

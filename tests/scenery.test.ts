@@ -22,7 +22,8 @@ beforeAll(async () => {
 describe('scenery models', () => {
   it('has a model for every kind, as tall as the catalog says', () => {
     const models = sceneryModels(makeCtx(1).assets);
-    for (const name of names) {
+    // Rocks are built by world/rocks.ts.
+    for (const name of names.filter((n) => n !== 'rocks')) {
       const box = new THREE.Box3().setFromBufferAttribute(
         models.get(name)!.getAttribute('position') as THREE.BufferAttribute,
       );

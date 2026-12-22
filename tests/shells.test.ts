@@ -78,6 +78,8 @@ function range(things: readonly Placed[], site?: { z: number; radius: number }, 
   };
 }
 
+/** How far from its middle a shell can strike it. */
+const reach = (kind: KindName): number => Math.max(kindOf(kind).hit, ...(kindOf(kind).parts ?? []).map(([x, , radius]) => Math.abs(x) + radius));
 const solidKinds = (Object.keys(KINDS) as KindName[]).filter((k) => kindOf(k).solid.length > 0);
 
 describe('shells fired at close range', () => {
@@ -89,20 +91,20 @@ describe('shells fired at close range', () => {
   });
 
   it('hit whatever stops the tank', () => {
-    // A gateway is open in the middle, and rocks are lower than the gun.
-    const stops = solidKinds.filter((k) => k !== 'gapura' && k !== 'rocks');
+    // A gateway is open in the middle.
+    const stops = solidKinds.filter((k) => k !== 'gapura');
     const tested = new Set<KindName>();
     for (const kind of stops) {
       for (let turn = 0; turn < 8; turn++) {
         const r = range([{ kind, x: 0, z: -8, yaw: (turn / 4) * Math.PI }], undefined, true);
         r.drive(3);
-        // Nothing to test where the tank slid past the thing instead.
-        if (Math.abs(r.tank.position.x) > 0.2 || r.tank.position.z < -8) continue;
+        // Nothing to test where the tank slid past the thing or turned off it instead.
+        if (Math.abs(r.tank.position.x) > 0.2 || r.tank.position.z < -8 || Math.abs(r.tank.aim().direction.x) > 0.1) continue;
         tested.add(kind);
         r.fire();
         const where = `${kind}, turn ${turn}`;
         expect(r.blasts, where).toHaveLength(1);
-        expect(Math.abs(r.blasts[0].z + 8), where).toBeLessThan(kindOf(kind).hit + 0.6);
+        expect(Math.abs(r.blasts[0].z + 8), where).toBeLessThan(reach(kind) + 0.6);
       }
     }
     expect([...tested]).toEqual(stops);

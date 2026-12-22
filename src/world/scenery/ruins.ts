@@ -35,6 +35,9 @@ const RISE_FROM = 0.12;
 const RISE_SECONDS = 0.75;
 /** How much lower the tank can press the heap. */
 const HEAP_GIVES = 0.4;
+/** The tracks sink into loose rubble: this share of its height carries them, over a little more ground. */
+const FIRM = 0.7;
+const WIDER = 1.35;
 /** Colliders shrink by this much after the first step, so the tank has to drive on into the house. */
 const DEEPER = 0.75;
 
@@ -344,7 +347,7 @@ export function createRuins(
       for (const side of [-1, 1]) {
         const x = heap.x + (longX ? side * long * 0.42 : 0);
         const z = heap.z + (longX ? 0 : side * long * 0.42);
-        r.bumps.push({ x: p.x + x * cos + z * sin, z: p.z + z * cos - x * sin, radius: Math.min(heap.rx, heap.rz) * 1.1, height: 0.02 });
+        r.bumps.push({ x: p.x + x * cos + z * sin, z: p.z + z * cos - x * sin, radius: Math.min(heap.rx, heap.rz) * WIDER, height: 0.02 });
       }
       ctx.bumps.push(...r.bumps);
     }
@@ -430,7 +433,7 @@ export function createRuins(
   }
 
   function setBumps(r: Ruin): void {
-    for (const bump of r.bumps) bump.height = Math.max(0.02, HEAP * r.risen * (1 - HEAP_GIVES * r.pressed));
+    for (const bump of r.bumps) bump.height = Math.max(0.02, FIRM * HEAP * r.risen * (1 - HEAP_GIVES * r.pressed));
   }
 
   function advance(r: Ruin, dt: number, foot: Footprint): boolean {

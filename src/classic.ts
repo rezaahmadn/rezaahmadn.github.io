@@ -1,10 +1,10 @@
 /**
- * classic.ts — the traditional single-page portfolio ("Just the facts").
+ * classic.ts — the main page: Reza's résumé as one page to read.
  *
- * Rendered from the same project data as the game world, so adding a project
- * to data/projects.ts updates both (featured ones are listed first here).
- * Content is a web-safe subset of the resume: NO phone number, NO address.
- * Links back to the game — the two sites are two doors into the same portfolio.
+ * Content is a web-safe version of the résumé PDF: NO phone number, NO address.
+ * The projects come from data/projects.ts, which the game uses too; the ones only
+ * the game shows are marked there. A section near the end is the door to the game,
+ * which loads nothing here but one lazy picture.
  * The look is the game's, kept calm for reading: plates only for the header,
  * the featured projects and the things to press.
  */
@@ -84,6 +84,13 @@ const EDUCATION: Array<[string, string]> = [
   ['B.Eng, Telecommunication Engineering — Telkom University, Indonesia', '2014 – 2018'],
 ];
 
+const GAME_URL = 'game.html';
+const GAME_PICTURE = `${import.meta.env.BASE_URL}start/wide.webp`;
+const GAME_PICTURE_ALT =
+  "The game seen from above: a tank on grass beside a lake, Reza's command post and a post office with the sign Résumé.";
+const GAME_TEXT =
+  'These projects and a few more, as a small 3D game I built with TypeScript and three.js. Drive a tank around 1990s Jakarta and shell a building to see what is behind it.';
+
 const SPOKEN_LANGUAGES = 'Indonesian (native) · English · Japanese (beginner, studying for JLPT N5)';
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -108,7 +115,7 @@ function link(label: string, href: string, newTab = true): HTMLAnchorElement {
 }
 
 /** A link as a plate to press. */
-function plateLink(face: 'blue' | 'cream', label: string, href: string, name?: IconName, newTab = true): HTMLAnchorElement {
+function plateLink(face: 'blue' | 'cream' | 'yellow', label: string, href: string, name?: IconName, newTab = true): HTMLAnchorElement {
   const a = link(label, href, newTab);
   a.className = `plate press ${face}`;
   if (name) a.prepend(icon(name, 20));
@@ -164,6 +171,10 @@ heroLinks.appendChild(plateLink('blue', RESUME_LABEL, RESUME_URL, 'page'));
 heroLinks.appendChild(plateLink('cream', 'Email', EMAIL_URL, 'mail', false));
 heroLinks.appendChild(plateLink('cream', 'LinkedIn', LINKEDIN_URL));
 heroLinks.appendChild(plateLink('cream', 'GitHub', GITHUB_URL));
+const gameLink = link('Play the game', GAME_URL, false);
+gameLink.className = 'c-game-link';
+gameLink.prepend(sprite('tank', 2));
+heroLinks.appendChild(gameLink);
 hero.appendChild(heroLinks);
 root.appendChild(hero);
 
@@ -204,14 +215,9 @@ root.appendChild(ai);
 
 // --- Projects (from the shared data) ---------------------------------------
 const projects = section('Projects');
-const gameDoor = el('a', 'c-game-door plate press yellow', 'Or drive a tank through all this instead');
-gameDoor.href = './';
-gameDoor.prepend(sprite('tank', 3));
-gameDoor.append(icon('right'));
-projects.appendChild(gameDoor);
-const { featured, others } = getClassicProjects();
-projects.appendChild(projectGroup('Featured', featured));
-projects.appendChild(projectGroup('More projects', others));
+const { work, personal } = getClassicProjects();
+projects.appendChild(projectGroup('Work', work));
+projects.appendChild(projectGroup('Personal', personal));
 root.appendChild(projects);
 
 // --- Education --------------------------------------------------------------
@@ -231,6 +237,21 @@ const langs = section('Spoken Languages');
 langs.appendChild(el('p', undefined, SPOKEN_LANGUAGES));
 root.appendChild(langs);
 
+// --- The door to the game ---------------------------------------------------
+const door = section('This portfolio is also a game');
+door.className = 'c-door';
+const picture = el('img');
+picture.loading = 'lazy'; // before src, or it loads at once
+picture.width = 1950;
+picture.height = 1235;
+picture.alt = GAME_PICTURE_ALT;
+picture.src = GAME_PICTURE;
+const play = plateLink('yellow', 'Play the game', GAME_URL, undefined, false);
+play.prepend(sprite('tank', 3));
+play.append(icon('right'));
+door.append(picture, el('p', undefined, GAME_TEXT), play);
+root.appendChild(door);
+
 // --- Footer -----------------------------------------------------------------
 const foot = el('footer', 'c-foot');
 const footLine = el('p');
@@ -243,5 +264,4 @@ footLine.appendChild(link('GitHub', GITHUB_URL));
 footLine.append(' · ');
 footLine.appendChild(link(RESUME_LABEL, RESUME_URL));
 foot.appendChild(footLine);
-foot.appendChild(el('p', 'c-fine', '— this page and the tank world are rendered from the same data —'));
 root.appendChild(foot);

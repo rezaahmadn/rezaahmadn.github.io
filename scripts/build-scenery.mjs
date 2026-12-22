@@ -58,7 +58,6 @@ const RECIPES = {
   boxwood: { src: 'bushes/boxwood', tris: 150, tint: PLANT, gain: 2, scale: 0.95, drop: /trunk/ },
   croton: { src: 'bushes/croton', tris: 420, tint: PLANT, gain: 1.6, scale: 0.9 },
   fern: { src: 'bushes/fern', tris: 360, tint: PLANT, gain: 2, scale: 1 },
-  rocks: { file: '../3dassets/low-poly-rocks.glb', tris: 240, tint: /./, scale: 1.25 },
 
   bajaj: { src: 'city/vehicles/bajaj', tris: 1100, wreck: 560, repaint: /^paint$/, scale: VEHICLE, drop: /door_lines|number_text|louvres|headlamp_ring/ },
   angkot: { src: 'city/vehicles/angkot', tris: 1400, wreck: 700, dropWreck: /extras_4/, repaint: /^paint$/, scale: VEHICLE, drop: /seams|under/ },

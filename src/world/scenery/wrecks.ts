@@ -26,6 +26,8 @@ const FOLLOW = 16;
 /** A bump is a smooth heap: this share of the wreck's height carries the tracks. */
 const FIRM = 0.72;
 const LEAST_BUMP = 0.05;
+/** Sheet metal and planks give way under the tracks: no wreck lifts them higher. */
+const MOST_BUMP = 0.5;
 const DRAG = 4.2;
 const GRAVITY = 11;
 
@@ -168,7 +170,7 @@ export function createWrecks(ctx: GameContext, props: readonly LiveProp[], model
       bump.radius = Math.max(short, long * 0.62) * p.scale;
       const [i, j] = longX ? [b, b + 2] : [b * 2, b * 2 + 1];
       const pressed = Math.max(0, (crush[i] + crush[j]) / 2);
-      bump.height = Math.max(LEAST_BUMP, shape.height * p.scale * FIRM * (1 - FLATTEN * pressed));
+      bump.height = Math.max(LEAST_BUMP, Math.min(MOST_BUMP, shape.height * p.scale * FIRM) * (1 - FLATTEN * pressed));
     }
   }
 

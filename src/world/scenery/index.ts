@@ -103,6 +103,7 @@ export function createScenery(
     );
   };
   for (const kind of new Set(props.map((p) => p.kind))) {
+    if (kind === 'rocks') continue; // drawn by rocks.ts
     addBatch(kind, kind, (p) => p.phase !== 'gone' && p.phase !== 'broken', (p) => p.matrix, (p) => p.opacity);
     // A tree is modelled without its stump; the foot of a post shows only once it is broken.
     addBatch(`${kind}-stump`, kind, (p) => !p.spec.snap?.stays || p.phase !== 'stands', (p) => stumps.get(p)!, () => 1);
