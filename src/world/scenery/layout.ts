@@ -55,6 +55,8 @@ const EDGE = 49;
 const SIGHT_SLOPE = CAMERA_OFFSET.y / Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.z);
 /** Props lower than this never hide a project. */
 const LOW = 1.6;
+/** Where the tank stands to look at a site: this far along +x and +z of its centre. */
+const VISIT = (SITE_LOT_RADIUS + 2.5) * Math.SQRT1_2;
 const BUILT_MAX_SPREAD = 0.7;
 
 const POLE_GAP = 1.4;
@@ -84,7 +86,7 @@ const PAINT: Partial<Record<KindName, readonly Rgb[]>> = {
 };
 
 const HOUSES: readonly KindName[] = ['house-gable', 'house-hip', 'house-carport'];
-const BUSH_KINDS: readonly KindName[] = ['boxwood', 'boxwood', 'fern', 'croton'];
+const BUSH_KINDS: readonly KindName[] = ['boxwood', 'boxwood', 'boxwood', 'fern', 'fern', 'croton'];
 
 export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: RoadNet): Layout {
   const rng = makeRng(ctx.seed ^ SEED_SALT);
@@ -110,17 +112,20 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
   function free(kind: KindName, x: number, z: number, scale: number, room = kindOf(kind).room): boolean {
     const k = kindOf(kind);
     const r = room * scale;
+    const tall = !k.airy && k.height * scale > LOW;
     const h = k.height * scale;
     const limit = k.sway ? EDGE : WORLD_BOUND - r;
     if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
 
     const spawn = Math.hypot(x, z);
     if (spawn < DECO_MIN_FROM_SPAWN + r) return false;
-    if (h > LOW && hides(x, z, r, h, 0, 0, DECO_MIN_FROM_SPAWN * 0.6)) return false;
+    if (tall && hides(x, z, r, h, 0, 0, DECO_MIN_FROM_SPAWN * 0.6)) return false;
     for (const s of spots) {
       const { x: sx, z: sz } = s.position;
       if (Math.hypot(x - sx, z - sz) < SITE_LOT_RADIUS + DECO_LOT_MARGIN + r) return false;
-      if (h > LOW && hides(x, z, r * 0.6, h, sx, sz, SITE_LOT_RADIUS * 0.85)) return false;
+      if (!tall) continue;
+      if (hides(x, z, r * 0.6, h, sx, sz, SITE_LOT_RADIUS * 0.85)) return false;
+      if (hides(x, z, r * 0.6, h, sx + VISIT, sz + VISIT, 3.2)) return false;
     }
     if (roads.distance(x, z) < DECO_ROAD_MARGIN + r) return false;
     for (const p of props) {
@@ -228,45 +233,42 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
     const line: Array<{ x: number; z: number }> = [];
     let poles = 0;
 
-    /** Follow the kerb from a start, planting a pole every POLE_SPACING. */
-    const walk = (from: Kerb, turn: 1 | -1, first: number | null): number | null => {
-      let { x, z } = from;
-      let last = first;
-      let since = first === null ? POLE_SPACING : 0;
-      let gone = 0;
-      let start = first;
-      const own: Array<{ x: number; z: number }> = [];
-      while (poles < POLES && gone < 60) {
-        const dir = toRoad(x, z);
-        if (!dir) break;
-        const next = kerb(x - dir.fz * turn * 0.7, z + dir.fx * turn * 0.7, POLE_GAP);
-        if (!next || Math.hypot(next.x - x, next.z - z) < 0.3) break;
-        ({ x, z } = next);
-        gone += 0.7;
+    /** Runs of poles met while following the kerb from a start; a run ends where the gap gets too wide. */
+    const walk = (from: Kerb): Kerb[][] => {
+      const runs: Kerb[][] = [[]];
+      let at = from;
+      let since = POLE_SPACING;
+      for (let gone = 0; gone < 90; gone += 0.7) {
+        const next = kerb(at.x - at.fz * 0.7, at.z + at.fx * 0.7, POLE_GAP);
+        if (!next || Math.hypot(next.x - at.x, next.z - at.z) < 0.3) break;
+        at = next;
         since += 0.7;
-        if (Math.max(Math.abs(x), Math.abs(z)) > WORLD_BOUND || nearest(x, z, line) < 7) break;
-        own.push({ x, z });
-        if (since < POLE_SPACING || !free('power-pole', x, z, 1, 0.3)) continue;
-        const id = add('power-pole', x, z, Math.atan2(next.fx, next.fz) + (turn < 0 ? Math.PI : 0));
-        poles++;
-        if (last !== null && Math.hypot(x - props[last].x, z - props[last].z) < POLE_SPAN_MAX) spans.push([last, id]);
-        start ??= id;
-        last = id;
+        if (Math.max(Math.abs(at.x), Math.abs(at.z)) > WORLD_BOUND || nearest(at.x, at.z, line) < 6) break;
+        if (since < POLE_SPACING || !free('power-pole', at.x, at.z, 1, 0.3)) continue;
+        if (since > POLE_SPAN_MAX) runs.push([]);
+        runs[runs.length - 1].push(at);
         since = 0;
       }
-      line.push(...own);
-      return start;
+      return runs;
     };
 
-    for (let i = 0; i < 40 && poles < POLES; i++) {
-      const from = kerb(between(-40, 40), between(-40, 40), POLE_GAP);
-      if (!from || nearest(from.x, from.z, line) < 12) continue;
-      walk(from, 1, null);
+    for (let i = 0; i < 150 && poles < POLES; i++) {
+      const from = kerb(between(-42, 42), between(-42, 42), POLE_GAP);
+      if (!from || nearest(from.x, from.z, line) < 10) continue;
+      for (const run of walk(from)) {
+        if (run.length < 2 || poles + run.length > POLES) continue;
+        poles += run.length;
+        line.push(...run);
+        run.forEach((p, n) => {
+          const id = add('power-pole', p.x, p.z, yawFront(p));
+          if (n > 0) spans.push([id - 1, id]);
+        });
+      }
     }
 
     const lamps: Kerb[] = [];
     for (let i = 0; i < LAMPS; i++) {
-      const spot = roadside('street-lamp', beside('street-lamp', -0.4), 0, 0, 44, (k) => Math.min(20, nearest(k.x, k.z, lamps)) + facing(k), 30);
+      const spot = roadside('street-lamp', beside('street-lamp'), 0, 0, 44, (k) => Math.min(20, nearest(k.x, k.z, lamps)) + facing(k), 30);
       if (!spot || nearest(spot.x, spot.z, lamps) < 10) continue;
       lamps.push(spot);
       add('street-lamp', spot.x, spot.z, yawFront(spot));
@@ -297,7 +299,7 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
   }
 
   function stand(kind: KindName, cx: number, cz: number, reach: number): void {
-    const spot = roadside(kind, beside(kind), cx, cz, reach, facing, 30);
+    const spot = roadside(kind, beside(kind), cx, cz, reach, facing, 50);
     if (spot) add(kind, spot.x, spot.z, yawFront(spot));
   }
 
@@ -331,6 +333,7 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
   // --- 3. Along the road -----------------------------------------------------------------
 
   function wayside(): void {
+    if (!props.some((p) => p.kind === 'gapura')) stand('gapura', 0, 0, 40);
     const kinds: readonly KindName[] = ['angkot', 'warung', 'bajaj', 'angkot', 'cigarette-stall', 'becak', 'angkot', 'gerobak', 'motorbike', 'bajaj'];
     for (const kind of kinds) {
       const others = props.filter((p) => !kindOf(p.kind).sway && kindOf(p.kind).room > 1);
@@ -357,8 +360,15 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
     if (trees < DECO_TREES && plant(kind, x, z, between(0.78, 1.18))) trees++;
   }
 
-  function bush(x: number, z: number): void {
-    if (bushes < DECO_BUSHES && plant(pick(BUSH_KINDS), x, z, between(0.7, 1.35))) bushes++;
+  /** A thicket: one kind of bush, a big one with smaller ones leaning on it. */
+  function thicket(x: number, z: number): void {
+    const kind = pick(BUSH_KINDS);
+    const n = 1 + Math.floor(rng() * 3.5);
+    for (let i = 0; i < n && bushes < DECO_BUSHES; i++) {
+      const a = rng() * Math.PI * 2;
+      const d = i === 0 ? 0 : between(0.8, 1.3);
+      if (plant(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, i === 0 ? between(1, 1.4) : between(0.6, 1))) bushes++;
+    }
   }
 
   function rock(x: number, z: number): void {
@@ -373,14 +383,14 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
     const edges = [[-1, -1, 1, 0, false], [1, -1, 0, 1, true], [1, 1, -1, 0, true], [-1, 1, 0, -1, false]] as const;
     for (const [cx, cz, dx, dz, near] of edges) {
       let kind = pick(TALL);
-      for (let s = 0; s < 2 * EDGE; s += between(1.5, 3)) {
+      for (let s = 0; s < 2 * EDGE; s += between(1.3, 2.7)) {
         if (rng() < 0.25) kind = pick(TALL);
         const inset = rng() ** 2 * (near ? 2.5 : 7);
         const x = cx * EDGE + dx * s - (dx === 0 ? cx * inset : 0);
         const z = cz * EDGE + dz * s - (dz === 0 ? cz * inset : 0);
         tree(near && rng() < 0.5 ? pick(['banana', 'frangipani']) : kind, x, z);
         const deeper = inset + between(1, 4);
-        bush(x - (dx === 0 ? cx * deeper : 0), z - (dz === 0 ? cz * deeper : 0));
+        if (rng() < 0.6) thicket(x - (dx === 0 ? cx * deeper : 0), z - (dz === 0 ? cz * deeper : 0));
       }
     }
   }
@@ -397,11 +407,11 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
       const size = between(1.5, 4.2);
       const n = 2 + Math.floor(rng() * size);
       for (let j = 0; j < n; j++) tree(rng() < 0.85 ? main : 'shade-tree', x + bell() * size, z + bell() * size);
-      const skirt = 2 + Math.floor(rng() * 4);
+      const skirt = 1 + Math.floor(rng() * 2.5);
       for (let j = 0; j < skirt; j++) {
         const a = rng() * Math.PI * 2;
-        const d = size * between(0.7, 1.15) + 0.6;
-        bush(x + Math.cos(a) * d, z + Math.sin(a) * d);
+        const d = size * between(0.5, 0.95) + 0.5;
+        thicket(x + Math.cos(a) * d, z + Math.sin(a) * d);
       }
       if (rng() < 0.4) {
         const a = rng() * Math.PI * 2;
@@ -411,10 +421,21 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
     }
   }
 
+  /** A few low thickets and stones in the open, where trees would block a view. */
+  function strays(): void {
+    for (let i = 0; i < 30; i++) {
+      const x = between(-42, 42);
+      const z = between(-42, 42);
+      if (i % 4) thicket(x, z);
+      else rock(x, z);
+    }
+  }
+
   if (hasRoads) polesAndLamps();
   kampungs();
   wayside();
   frame();
+  strays();
   clumps();
   return { props, spans };
 }

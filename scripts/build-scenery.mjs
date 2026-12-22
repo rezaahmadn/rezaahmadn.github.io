@@ -37,6 +37,7 @@ const PLANT = /leaves|blossom|flower/;
  * repaint materials whose colour is the instance colour
  * paint   material colours to replace (linear RGB)
  * gain    brightness of the tinted materials
+ * flowers how many cream blossoms to scatter over the crown
  * coarse  parts that may lose detail first, as [name pattern, error factor]
  */
 const RECIPES = {
@@ -45,8 +46,8 @@ const RECIPES = {
   banana: { src: 'trees/banana', tris: 640, tint: PLANT, gain: 1.8, drop: /blossom/, coarse: [/fruit|midrib/, 0.4] },
   bamboo: { src: 'trees/bamboo', tris: 700, tint: PLANT, gain: 2.2, drop: /rings|branchlets/ },
   frangipani: {
-    src: 'trees/cherry', tris: 620, cut: 0.5, tint: /^blossom$/, scale: 0.55,
-    paint: { blossom: [0.15, 0.31, 0.05], blossom_light: [0.95, 0.85, 0.62], cherry_bark: [0.2, 0.15, 0.11] },
+    src: 'trees/cherry', tris: 420, cut: 0.5, tint: /^blossom/, scale: 0.55, flowers: 44,
+    paint: { blossom: [0.14, 0.29, 0.045], blossom_light: [0.19, 0.36, 0.06], cherry_bark: [0.24, 0.19, 0.14] },
   },
   boxwood: { src: 'bushes/boxwood', tris: 150, tint: PLANT, gain: 2, scale: 0.95, drop: /trunk/ },
   croton: { src: 'bushes/croton', tris: 420, tint: PLANT, gain: 1.6, scale: 0.9 },
@@ -198,6 +199,42 @@ function cut(tris, y) {
   return { below, above };
 }
 
+/** Little pyramids on the upward faces of the tinted parts, spread evenly by area. */
+function flowers(tris, count) {
+  const petal = [1, 0.86, 0.5, 0];
+  const faces = [];
+  let total = 0;
+  for (const tri of tris) {
+    const [a, b, c] = tri.map((v) => new THREE.Vector3(...v.p));
+    const n = b.clone().sub(a).cross(c.clone().sub(a));
+    const area = n.length() / 2;
+    n.normalize();
+    if (tri[0].c[3] === 0 || n.y < 0.15) continue;
+    faces.push({ a, b, c, n, from: total, to: (total += area) });
+  }
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const at = ((i + 0.5) / count) * total;
+    const { a, b, c, n } = faces.find((f) => at <= f.to);
+    // Golden-ratio steps: even but without a visible pattern.
+    let u = (i * 0.618) % 1;
+    let v = (i * 0.382 + 0.17) % 1;
+    if (u + v > 1) [u, v] = [1 - u, 1 - v];
+    const mid = a.clone().addScaledVector(b.clone().sub(a), u).addScaledVector(c.clone().sub(a), v);
+    const side = new THREE.Vector3(1, 0, 0).cross(n).normalize();
+    const up = n.clone().cross(side);
+    const r = 0.13 + 0.05 * ((i * 0.271) % 1);
+    const rim = [0, 1, 2, 3].map((k) => {
+      const t = i + (k * Math.PI) / 2;
+      return mid.clone().addScaledVector(side, r * Math.cos(t)).addScaledVector(up, r * Math.sin(t));
+    });
+    const tip = mid.clone().addScaledVector(n, r * 0.75);
+    if (side.clone().cross(up).dot(n) < 0) rim.reverse();
+    rim.forEach((p, k) => out.push([p, rim[(k + 1) % 4], tip].map((q) => ({ p: q.toArray(), c: petal }))));
+  }
+  return out;
+}
+
 // --- Writing ---------------------------------------------------------------------
 
 /** GLB with quantized positions (16 bit), 16-bit linear colours and 16-bit indices. */
@@ -278,6 +315,7 @@ MeshoptSimplifier.useExperimentalFeatures = true; // for the Prune flag
 const models = [];
 for (const [name, recipe] of Object.entries(RECIPES)) {
   const tris = toTriangles(decimate(readParts(await readModel(recipe), recipe), recipe));
+  if (recipe.flowers) tris.push(...flowers(tris, recipe.flowers));
   if (recipe.cut) {
     const { below, above } = cut(tris, recipe.cut);
     models.push({ name: `${name}-stump`, tris: below }, { name, tris: above });

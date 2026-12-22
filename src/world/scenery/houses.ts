@@ -15,8 +15,8 @@ import { beam } from '../buildings/props';
 /** Pure white marks a surface that takes the house's own paint. */
 export const WALL = new THREE.Color(1, 1, 1);
 
-const TILE = new THREE.Color(0xb4633f);
-const TILE_OLD = new THREE.Color(0x96543c);
+const TILE = new THREE.Color(0xa9603f);
+const TILE_OLD = new THREE.Color(0x8d5440);
 const RIDGE = new THREE.Color(0xd9b99a);
 const ZINC = new THREE.Color(0x93a0a3);
 const STONE = new THREE.Color(0x7d6a5a);
@@ -105,8 +105,8 @@ function terrace(k: Shapes, w: number, d: number, at: At): void {
 }
 
 function tvAntenna(k: Shapes, x: number, y: number, z: number): void {
-  k.box(0.05, 1.25, 0.05, P.steel, { x, y, z });
-  k.box(0.9, 0.04, 0.04, P.steelLight, { x, y: y + 1.15, z });
+  k.box(0.05, 0.95, 0.05, P.steel, { x, y, z });
+  k.box(0.9, 0.04, 0.04, P.steelLight, { x, y: y + 0.85, z });
   for (const [dx, len] of [[-0.4, 0.62], [-0.13, 0.5], [0.13, 0.42], [0.4, 0.32]]) {
     k.box(0.04, 0.04, len, P.steelLight, { x: x + dx, y: y + 1.17, z });
   }
