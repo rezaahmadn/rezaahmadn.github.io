@@ -1,6 +1,6 @@
 /**
  * boards.ts — name boards and the outlines and placements they need: points on
- * a tilted board, regular polygons and pie slices for prisms.
+ * a tilted board; regular polygons, rounded rectangles and ring pieces for prisms.
  */
 
 import * as THREE from 'three';
@@ -43,11 +43,23 @@ export function polygon(sides: number, r: number): Array<[number, number]> {
   });
 }
 
-/** Outline of a pie slice from 12 o'clock, `angle` radians clockwise. */
-export function slice(r: number, angle: number, steps = 12): Array<[number, number]> {
-  const rim = Array.from({ length: steps + 1 }, (_, i): [number, number] => {
-    const a = (i / steps) * angle;
-    return [Math.sin(a) * r, Math.cos(a) * r];
-  });
-  return [[0, 0], ...rim];
+/** Outline of a w×h rectangle with corners of radius `r`, centred on the origin. */
+export function roundedRect(w: number, h: number, r: number, steps = 3): Array<[number, number]> {
+  const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  return corners.flatMap(([sx, sy], quarter) =>
+    Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+      const a = ((quarter + i / steps) * TAU) / 4;
+      return [sx * (w / 2 - r) + Math.cos(a) * r, sy * (h / 2 - r) + Math.sin(a) * r];
+    }),
+  );
+}
+
+/** Outline of a piece of a flat ring; angles run clockwise from 12 o'clock. */
+export function ringPiece(inner: number, outer: number, from: number, to: number, steps: number): Array<[number, number]> {
+  const edge = (r: number): Array<[number, number]> =>
+    Array.from({ length: steps + 1 }, (_, i): [number, number] => {
+      const a = from + ((to - from) * i) / steps;
+      return [Math.sin(a) * r, Math.cos(a) * r];
+    });
+  return [...edge(outer), ...edge(inner).reverse()];
 }

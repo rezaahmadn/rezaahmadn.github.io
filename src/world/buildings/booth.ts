@@ -1,64 +1,79 @@
 /**
  * booth.ts — kikitori: a small Japanese listening booth (a yatai-like stall
- * with a tiled hip roof, a noren and paper lanterns). A TV on the counter plays
- * a cartoon with a subtitle, a brass horn listens to it, and the horn's pipe
- * ends in a padlocked box that nothing leaves.
+ * with a tiled hip roof, a noren and paper lanterns) under the app's 耳 icon. A
+ * TV on the counter plays a subtitled cartoon with the lookup card for one word,
+ * a brass horn listens to it, and the horn's pipe ends in a padlocked box that
+ * nothing leaves.
  */
 
 import * as THREE from 'three';
 import { PLACES } from '../../data/places';
 import type { At, Kit } from './kit';
 import type { Builder } from './types';
-import { along, nameBoard, polygon } from './boards';
+import { along, nameBoard, polygon, ringPiece, roundedRect } from './boards';
 import { GLOW, P } from './palette';
 import { barrel, bench, place, rectPad } from './props';
 
+const TAU = Math.PI * 2;
 const PAD_Y = 0.18;
 const COUNTER_Y = 1.2;
 const SKIN = new THREE.Color(0xffd9b8);
 const HAIR = new THREE.Color(0x3a3f8f);
 const INK = new THREE.Color(0x1b1d2b);
-const BRASS = P.gold;
+const PAPER = new THREE.Color(0xffffff);
+/** The blue of kikitori's app icon. */
+const APP_BLUE = '#3b82f6';
+const APP_BLUE_PAINT = new THREE.Color(APP_BLUE);
 
-/** A curved ")" stroke facing +Z, centred on the origin it radiates from. */
-function soundArc(k: Kit, r: number): void {
-  const half = 0.75;
-  const steps = 6;
-  const edge = (radius: number, flip: boolean): Array<[number, number]> =>
-    Array.from({ length: steps + 1 }, (_, i) => {
-      const a = half * ((i / steps) * 2 - 1) * (flip ? -1 : 1);
-      return [Math.cos(a) * radius, Math.sin(a) * radius];
-    });
-  k.lit.prism([...edge(r, false), ...edge(r - 0.12, true)], 0.05, GLOW.neonCyan);
+/** The app icon: a white 耳 ("ear") on a rounded blue tile, base centred at `at`. */
+function appIcon(k: Kit, size: number, at: At): void {
+  const f = k.frame(along(at, 0, size / 2));
+  f.prism(roundedRect(size, size, size * 0.24), 0.24, APP_BLUE_PAINT.clone().multiplyScalar(0.6), { z: -0.06 });
+  f.lit.prism(roundedRect(size, size, size * 0.24), 0.02, APP_BLUE_PAINT, { z: 0.07 });
+  const ink = size * 0.8;
+  k.sign('耳', ink, ink, along(at, 0, (size - ink) / 2, 0.09), { board: APP_BLUE, ink: '#ffffff', lit: true, frameless: true });
 }
 
-/** A nineties TV leaning back, on a cartoon frame with one subtitle line. */
+/**
+ * A nineties TV leaning back, on a cartoon frame. The subtitle's last word is
+ * picked out, and the lookup card for it pops out of the screen.
+ */
 function television(k: Kit, at: At): void {
   const f = k.frame(at);
-  f.bevelBox(2.3, 1.6, 0.8, 0.09, P.gunmetal, { z: -0.35 });
-  f.bevelBox(1.5, 1.1, 0.5, 0.1, P.darkMetal, { y: 0.2, z: -0.85 });
-  f.box(1.82, 1.36, 0.06, P.darkMetal, { x: -0.16, y: 0.12, z: 0.06 });
-  for (const ky of [1.15, 0.78]) f.prism(polygon(8, 0.12), 0.1, P.steelLight, { x: 0.95, y: ky, z: 0.1 });
-  for (let i = 0; i < 4; i++) f.box(0.24, 0.04, 0.04, P.darkMetal, { x: 0.95, y: 0.2 + i * 0.1, z: 0.07 });
+  f.bevelBox(2.7, 1.85, 0.8, 0.09, P.gunmetal, { z: -0.35 });
+  f.bevelBox(1.8, 1.3, 0.5, 0.1, P.darkMetal, { y: 0.2, z: -0.85 });
+  f.box(2.5, 1.46, 0.06, P.darkMetal, { y: 0.3, z: 0.06 });
+  for (const kx of [0.8, 1.1]) f.prism(polygon(8, 0.09), 0.1, P.steelLight, { x: kx, y: 0.17, z: 0.1 });
+  for (let i = 0; i < 5; i++) f.box(0.05, 0.13, 0.04, P.darkMetal, { x: -1.15 + i * 0.12, y: 0.1, z: 0.07 });
 
   // The picture, in layers from back to front.
-  const s = { x: -0.16, z: 0.1 };
-  f.lit.box(1.66, 1.2, 0.02, new THREE.Color(0x86d3f2), { ...s, y: 0.2 });
-  f.lit.prism(polygon(10, 0.17), 0.02, GLOW.gold, { x: 0.42, y: 1.14, z: 0.115 });
-  f.lit.prism([[-0.83, 0], [0.83, 0], [0.83, 0.22], [0.35, 0.42], [-0.2, 0.2], [-0.6, 0.36], [-0.83, 0.26]], 0.02, new THREE.Color(0x6fbf5c), { ...s, y: 0.42, z: 0.12 });
-  f.lit.prism([[-0.36, 0], [0.36, 0], [0.24, 0.24], [-0.24, 0.24]], 0.02, P.tomato, { ...s, y: 0.42, z: 0.135 });
-  f.lit.prism([[-0.42, -0.2], [0.42, -0.2], [0.46, 0.1], [0.36, 0.46], [0.16, 0.34], [0.02, 0.54], [-0.16, 0.36], [-0.38, 0.44], [-0.46, 0.08]], 0.02, HAIR, { ...s, y: 0.86, z: 0.15 });
-  f.lit.prism(polygon(10, 0.31), 0.02, SKIN, { ...s, y: 0.86, z: 0.165 });
-  f.lit.prism([[-0.31, 0.06], [0.31, 0.06], [0.26, 0.26], [0, 0.32], [-0.26, 0.26]], 0.02, HAIR, { ...s, y: 0.88, z: 0.18 });
-  for (const sx of [-1, 1]) f.lit.box(0.075, 0.15, 0.02, INK, { x: s.x + sx * 0.13, y: 0.77, z: 0.185 });
-  f.lit.box(0.13, 0.05, 0.02, P.tomato, { ...s, y: 0.65, z: 0.185 });
+  const face = { x: -0.62 };
+  f.lit.box(2.36, 1.34, 0.02, new THREE.Color(0x86d3f2), { y: 0.36, z: 0.1 });
+  f.lit.prism([[-1.18, 0], [1.18, 0], [1.18, 0.5], [0.4, 0.7], [-0.2, 0.46], [-0.8, 0.62], [-1.18, 0.5]], 0.02, new THREE.Color(0x6fbf5c), { y: 0.36, z: 0.12 });
+  f.lit.prism([[-0.4, 0], [0.4, 0], [0.26, 0.3], [-0.26, 0.3]], 0.02, P.tomato, { ...face, y: 0.7, z: 0.135 });
+  f.lit.prism([[-0.42, -0.2], [0.42, -0.2], [0.46, 0.1], [0.36, 0.46], [0.16, 0.34], [0.02, 0.54], [-0.16, 0.36], [-0.38, 0.44], [-0.46, 0.08]], 0.02, HAIR, { ...face, y: 1.17, z: 0.15 });
+  f.lit.prism(polygon(10, 0.31), 0.02, SKIN, { ...face, y: 1.17, z: 0.165 });
+  f.lit.prism([[-0.31, 0.06], [0.31, 0.06], [0.26, 0.26], [0, 0.32], [-0.26, 0.26]], 0.02, HAIR, { ...face, y: 1.19, z: 0.18 });
+  for (const sx of [-1, 1]) f.lit.box(0.075, 0.15, 0.02, INK, { x: face.x + sx * 0.13, y: 1.08, z: 0.185 });
+  f.lit.box(0.13, 0.05, 0.02, P.tomato, { ...face, y: 0.96, z: 0.185 });
 
-  // The subtitle, with the word being looked up picked out.
-  k.sign('日本語', 0.72, 0.3, along(at, s.x - 0.45, 0.2, 0.19), { board: '#ffd23f', ink: '#1b1d2b', lit: true, frameless: true });
-  k.sign('を聞く', 0.92, 0.3, along(at, s.x + 0.37, 0.2, 0.19), { board: '#14161f', ink: '#ffffff', lit: true, frameless: true });
+  // Subtitle: "listen to Japanese".
+  k.sign('日本語を', 1.36, 0.38, along(at, -0.45, 0.38, 0.19), { board: '#14161f', ink: '#ffffff', lit: true, frameless: true });
+  k.sign('聞く', 0.74, 0.38, along(at, 0.6, 0.38, 0.19), { board: '#ffd23f', ink: '#1b1d2b', lit: true, frameless: true });
+
+  // Lookup card: the word, its reading, romaji and meaning.
+  const card = { x: 0.98, w: 1.6, h: 1.4, y: 0.98 };
+  const middle = { x: card.x, y: card.y + card.h / 2 };
+  f.prism(roundedRect(card.w + 0.12, card.h + 0.12, 0.2), 0.1, APP_BLUE_PAINT, { ...middle, z: 0.28 });
+  f.lit.prism(roundedRect(card.w, card.h, 0.15), 0.02, PAPER, { ...middle, z: 0.34 });
+  f.lit.prism([[-0.16, 0], [0, -0.22], [0.16, 0]], 0.02, PAPER, { x: 0.6, y: card.y + 0.02, z: 0.34 });
+  const line = { board: '#ffffff', lit: true, frameless: true };
+  k.sign('聞く', 1.4, 0.62, along(at, card.x, card.y + 0.74, 0.35), { ...line, ink: '#1d4fb8' });
+  k.sign('きく kiku', 1.5, 0.36, along(at, card.x, card.y + 0.4, 0.35), { ...line, ink: '#1b1d2b' });
+  k.sign('to listen', 1.5, 0.36, along(at, card.x, card.y + 0.06, 0.35), { ...line, ink: '#1b1d2b' });
 
   // Rabbit ears.
-  for (const sx of [-1, 1]) f.box(0.05, 0.85, 0.05, P.steelLight, { x: sx * 0.12, y: 1.55, z: -0.4, rz: -sx * 0.6 });
+  for (const sx of [-1, 1]) f.box(0.05, 0.7, 0.05, P.steelLight, { x: -0.6 + sx * 0.12, y: 1.8, z: -0.4, rz: -sx * 0.6 });
 }
 
 export const buildListeningBooth: Builder = (k) => {
@@ -95,7 +110,8 @@ export const buildListeningBooth: Builder = (k) => {
   for (let i = 0; i < 4; i++) k.box(1.0 - i * 0.16, 0.05, 0.05, P.steelLight, place({ ...mast, y: 5.92, ry: 0.5 }, 0, -0.5 + i * 0.33));
 
   const eave = zc + 2.3;
-  nameBoard(k, PLACES['listening-booth'].sign, 4.7, 1.35, { y: 2.98, z: eave, rx: -0.15 }, { board: '#f3e4c2', ink: '#26315c' }, P.red);
+  appIcon(k, 1.6, { x: -2.12, y: 2.9, z: eave + 0.02, rx: -0.15 });
+  nameBoard(k, PLACES['listening-booth'].sign, 4.0, 1.35, { x: 0.98, y: 2.98, z: eave, rx: -0.15 }, { board: '#f3e4c2', ink: '#26315c' }, P.red);
 
   // Noren under the eave.
   k.box(5.0, 0.07, 0.07, P.woodPale, { y: 2.62, z: eave + 0.1 });
@@ -117,7 +133,7 @@ export const buildListeningBooth: Builder = (k) => {
   // 聞き取り: "listening", the word the project is named after.
   nameBoard(k, '聞き取り', 2.7, 0.66, { x: cx, y: PAD_Y + 0.16, z: cz + 0.56 }, { board: '#26315c', ink: '#fff4dc', frameless: true }, P.woodPale);
   k.box(4.6, 0.12, 1.15, P.woodPale, { x: cx, y: COUNTER_Y - 0.08, z: cz });
-  const tv = { x: -1.45, y: COUNTER_Y + 0.08, z: cz + 0.2, rx: -0.2 };
+  const tv = { x: -1.7, y: COUNTER_Y + 0.08, z: cz + 0.2, rx: -0.2 };
   television(k, tv);
   for (let i = 0; i < 2; i++) k.cyl(0.13, 0.1, 0.22, 7, i ? P.teal : P.cream, { x: 0.35 + i * 0.36, y: COUNTER_Y + 0.04, z: cz + 0.15 + i * 0.12 });
 
@@ -137,13 +153,13 @@ export const buildListeningBooth: Builder = (k) => {
   k.cyl(0.13, 0.17, throat.y - box.y - 1.1, 8, P.steel, { ...throat, y: box.y + 1.15 });
   k.ball(0.22, P.steel, throat, 1);
   const horn = k.part({ ...throat, ry: 0.1, rz: Math.PI / 2 + 0.16 });
-  horn.cyl(0.32, 0.13, 0.85, 12, BRASS);
-  horn.cyl(0.92, 0.32, 0.85, 12, BRASS, { y: 0.85 });
+  horn.cyl(0.32, 0.13, 0.85, 12, P.gold);
+  horn.cyl(0.92, 0.32, 0.85, 12, P.gold, { y: 0.85 });
   horn.cyl(0.98, 0.98, 0.08, 12, P.woodPale, { y: 1.68 });
   horn.cyl(0.84, 0.84, 0.02, 12, P.darkMetal, { y: 1.76 });
 
-  const sound = k.part({ x: -0.15, y: 2.05, z: cz + 0.2, rx: -0.5 });
-  for (const r of [0.45, 0.78, 1.11]) soundArc(sound, r);
+  const sound = k.part({ x: 0.0, y: 2.0, z: cz + 0.3, rx: -0.5 });
+  for (const r of [0.45, 0.78, 1.11]) sound.lit.prism(ringPiece(r - 0.12, r, TAU / 4 - 0.75, TAU / 4 + 0.75, 6), 0.05, GLOW.neonCyan);
 
   // --- Lot ---------------------------------------------------------------------------
   bench(k, { x: -3.2, y: PAD_Y, z: 2.85, ry: Math.PI * 0.86 });
@@ -160,7 +176,7 @@ export const buildListeningBooth: Builder = (k) => {
   return {
     collider: 3.2,
     clues: [
-      [tv.x, tv.y + 0.9, tv.z + 0.1],
+      [tv.x - 0.62, tv.y + 1.15, tv.z],
       [2.0, 2.75, throat.z + 0.7],
       [box.x, box.y + 0.6, box.z + 0.7],
     ],

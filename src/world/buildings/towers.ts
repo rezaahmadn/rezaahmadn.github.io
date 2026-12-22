@@ -1,8 +1,8 @@
 /**
  * towers.ts — the two tall landmarks:
- *   - Slice: a clock tower whose dials are Pomodoro timers (a red 25-minute
- *     slice the hand sweeps through), with a menu bar under the clock and a big
- *     tomato on the roof that hops when a session ends;
+ *   - Slice: a clock tower whose dials are the app's icon (a cream ring on red
+ *     with one slice pulled out), with its menu bar timer under the clock and a
+ *     big tomato on the roof that hops when a session ends;
  *   - pour: an open water tank that a pipe only ever fills, a heavy chain
  *     around it and a cloud above.
  */
@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { PLACES } from '../../data/places';
 import type { Builder } from './types';
 import type { Kit, Shapes } from './kit';
-import { nameBoard, polygon, slice } from './boards';
+import { nameBoard, polygon, ringPiece, roundedRect } from './boards';
 import { GLOW, P } from './palette';
 import { barrel, beam, bench, fence, lampPost, octPad, place } from './props';
 
@@ -24,37 +24,52 @@ const SHAFT_W = 2.6;
 const STAGE_Y = 3.65;
 const STAGE_H = 2.4;
 const STAGE_W = 3.1;
-const FACE_R = 1.0;
-const FACE_Y = STAGE_Y + STAGE_H / 2 + 0.02;
-/** One Pomodoro: 25 of 60 minutes. */
-const POMODORO_SECTOR = (25 / 60) * TAU;
-/** Seconds the hand takes through the slice, and for the bell and the reset after it. */
+const FACE_Y = STAGE_Y + STAGE_H / 2;
+/** The dial is Slice's app icon: a cream ring on red, one piece pulled out of it. */
+const PLATE = 2.2;
+const RING_OUT = 0.8;
+const RING_IN = 0.48;
+const CREAM = new THREE.Color(0xfff6ee);
+const MENU_BAR = new THREE.Color(0x14181f);
+const ICON_RED = new THREE.Color(0xe23b3b);
+/** The pulled piece runs from 12 o'clock to here, clockwise. */
+const PIECE = TAU / 8;
+/** How far the piece is pulled out (right, up), as a share of the ring's radius. */
+const PULL = [0.13, 0.24] as const;
+/** Seconds the hand takes around the dial, and for the bell after it. */
 const SWEEP = 10;
 const BELL = 1.6;
 
-/** A clock face on the +Z side of the stage (rotate the frame for others). */
+/** The broken ring and its pulled piece, as two outlines around the origin. */
+function brokenRing(outer: number, inner: number): Array<Array<[number, number]>> {
+  return [
+    ringPiece(inner, outer, PIECE, TAU, 28),
+    ringPiece(inner, outer, 0, PIECE, 5).map(([x, y]): [number, number] => [x + PULL[0] * outer, y + PULL[1] * outer]),
+  ];
+}
+
+/** A dial on the +Z side of the stage (rotate the frame for others). */
 function clockFace(f: Shapes & { lit: Shapes }): void {
-  const at = { y: FACE_Y, z: STAGE_W / 2 };
-  f.prism(polygon(24, FACE_R + 0.14), 0.16, P.woodDark, at);
-  f.lit.prism(polygon(24, FACE_R), 0.02, GLOW.clockFace, { ...at, z: at.z + 0.09 });
-  f.lit.prism(slice(FACE_R * 0.92, POMODORO_SECTOR), 0.02, P.tomato, { ...at, z: at.z + 0.11 });
-  for (let i = 0; i < 12; i++) {
+  const y = FACE_Y;
+  const z = STAGE_W / 2;
+  f.prism(roundedRect(PLATE + 0.16, PLATE + 0.16, 0.5), 0.16, P.redDark, { y, z });
+  f.lit.prism(roundedRect(PLATE, PLATE, 0.45), 0.02, ICON_RED, { y, z: z + 0.09 });
+  const at = { x: -0.05, y: y - 0.08 };
+  for (const outline of brokenRing(RING_OUT, RING_IN)) {
+    f.prism(outline, 0.08, P.redDark, { ...at, z: z + 0.14 });
+    f.lit.prism(outline, 0.02, CREAM, { ...at, z: z + 0.19 });
+  }
+  for (let i = 2; i < 12; i++) {
     const a = (i / 12) * TAU;
-    const long = i % 3 === 0;
-    const r = FACE_R * (long ? 0.78 : 0.86);
-    f.box(long ? 0.08 : 0.05, long ? 0.2 : 0.1, 0.03, P.darkMetal, {
-      x: Math.sin(a) * r,
-      y: FACE_Y + Math.cos(a) * r,
-      z: at.z + 0.13,
-      rz: -a,
-    });
+    const r = RING_OUT - 0.09;
+    f.lit.box(0.05, 0.12, 0.02, ICON_RED, { x: at.x + Math.sin(a) * r, y: at.y + Math.cos(a) * r, z: z + 0.205, rz: -a });
   }
 }
 
 /** The hand of the dial on the side turned by `ry`; it turns with node.rotation.z. */
 function clockHand(k: Kit, ry: number): Kit {
-  const pivot = k.part({ ry }).part({ y: FACE_Y, z: STAGE_W / 2 + 0.17 });
-  pivot.box(0.1, FACE_R * 0.86, 0.04, P.darkMetal, { y: -0.12 });
+  const pivot = k.part({ ry }).part({ x: -0.05, y: FACE_Y - 0.08, z: STAGE_W / 2 + 0.24 });
+  pivot.box(0.1, RING_OUT - 0.14, 0.04, P.darkMetal);
   pivot.prism(polygon(8, 0.13), 0.07, P.darkMetal);
   return pivot;
 }
@@ -113,11 +128,12 @@ export const buildClockTower: Builder = (k) => {
   k.bevelBox(4.9, 0.66, 0.34, 0.08, P.darkMetal, { ...bar, z: bar.z - 0.06 });
   k.box(4.4, 0.3, 0.5, P.stoneDark, { y: bar.y + 0.1, z: STAGE_W / 2 - 0.35 });
   const menu = { board: '#14181f', ink: '#f3f6ff', lit: true, frameless: true };
-  k.sign('File  Edit  View', 2.3, 0.46, { x: -1.15, y: bar.y + 0.1, z: bar.z + 0.115 }, menu);
-  k.lit.box(1.92, 0.52, 0.02, new THREE.Color(0x3d4656), { x: 1.35, y: bar.y + 0.07, z: bar.z + 0.115 });
-  k.sign('25:00', 1.25, 0.46, { x: 1.63, y: bar.y + 0.1, z: bar.z + 0.125 }, { ...menu, board: '#3d4656' });
-  k.lit.ball(0.2, P.tomato, { x: 0.76, y: bar.y + 0.31, z: bar.z + 0.18, sy: 0.88, sz: 0.5 }, 1);
-  k.lit.box(0.22, 0.07, 0.06, P.leafBright, { x: 0.76, y: bar.y + 0.46, z: bar.z + 0.24 });
+  k.sign('File  Edit  View', 2.2, 0.46, { x: -1.2, y: bar.y + 0.1, z: bar.z + 0.115 }, menu);
+  k.lit.box(4.74, 0.56, 0.02, MENU_BAR, { y: bar.y + 0.05, z: bar.z + 0.105 });
+  const pill = { x: 1.27, y: bar.y + 0.33, z: bar.z + 0.115 };
+  k.lit.prism(roundedRect(2.2, 0.56, 0.24), 0.02, new THREE.Color(0xc3d3e4), pill);
+  k.sign('24:44', 1.42, 0.48, { x: pill.x + 0.28, y: bar.y + 0.09, z: pill.z + 0.01 }, { ...menu, board: '#c3d3e4', ink: '#14181f' });
+  for (const outline of brokenRing(0.19, 0.11)) k.lit.prism(outline, 0.02, MENU_BAR, { x: pill.x - 0.7, y: pill.y - 0.03, z: pill.z + 0.02 });
 
   // Clock stage and cornice.
   k.bevelBox(STAGE_W, STAGE_H, STAGE_W, 0.1, P.stone, { y: STAGE_Y });
@@ -151,14 +167,14 @@ export const buildClockTower: Builder = (k) => {
     collider: 2.2,
     clues: [
       [0, roofY + 1.7, 1.2],
-      [0.45, FACE_Y, STAGE_W / 2 + 0.2],
+      [0.32, FACE_Y + 0.7, STAGE_W / 2 + 0.22],
       [-1.3, bar.y + 0.2, bar.z + 0.2],
     ],
     update(time: number) {
       const t = time % (SWEEP + BELL);
       const bell = Math.max(0, (t - SWEEP) / BELL);
-      const done = t < SWEEP ? t / SWEEP : 1 - bell;
-      for (const h of hands) h.node.rotation.z = -done * POMODORO_SECTOR;
+      const done = Math.min(1, t / SWEEP);
+      for (const h of hands) h.node.rotation.z = -done * TAU;
       const hop = Math.abs(Math.sin(bell * TAU)) * (1 - bell);
       tomato.node.position.y = roofY + 0.5 + hop * 0.45;
       tomato.node.rotation.z = Math.sin(bell * TAU * 2) * 0.12 * (1 - bell);
