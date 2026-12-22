@@ -12,6 +12,8 @@ export const WATER_LEVEL = -1.2;
 
 // --- Tank ---
 export const TANK_LENGTH = 4.5;
+/** From the turret's axis to the muzzle. */
+export const GUN_REACH = 3.27;
 export const TANK_FORWARD_SPEED = 8;
 export const TANK_REVERSE_SPEED = 5;
 export const TANK_YAW_SPEED = 1.6;

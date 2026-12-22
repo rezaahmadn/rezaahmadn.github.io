@@ -17,8 +17,8 @@ import { SCENERY_DEPTH, SCENERY_MATERIAL, sceneryModels, TANK_SPOT, WIND } from 
 import { createPuffs } from './puffs';
 import { createWires } from './wires';
 
-/** A shell covers up to this much ground between two frames; test that far back. */
-const SHELL_SWEEP = 1;
+/** Things on a slope take shells this far below their foot. */
+const FOOTING = 1;
 /** Half the tank, for what it drives over. */
 const TANK_REACH = 1.7;
 /** Height of its middle above the ground. */
@@ -35,6 +35,14 @@ const FALL_GRAVITY = 6;
 const BOUNCE = 0.3;
 const LIE_SECONDS = 0.8;
 const SINK_SECONDS = 1.3;
+
+/** Upright cylinder that stops shells, from `bottom` to the top of its prop. */
+interface Target {
+  x: number;
+  z: number;
+  radius: number;
+  bottom: number;
+}
 
 type Phase = 'stands' | 'falls' | 'lies' | 'gone';
 
@@ -59,6 +67,7 @@ export interface LiveProp extends Prop {
   bounced: boolean;
   opacity: number;
   colliders: Collider[];
+  targets: Target[];
   /** Its matrix has to be written again. */
   dirty: boolean;
   matrix: THREE.Matrix4;
@@ -80,6 +89,7 @@ const WHEELED: ReadonlySet<KindName> = new Set<KindName>(['angkot', 'bajaj', 'be
 const _axis = new THREE.Vector3();
 const _pos = new THREE.Vector3();
 const _arm = new THREE.Vector3();
+const _path = new THREE.Vector3();
 const _scale = new THREE.Vector3();
 const _lean = new THREE.Quaternion();
 const _turn = new THREE.Quaternion();
@@ -89,6 +99,30 @@ const _view = new THREE.Matrix4();
 
 function leanTo(x: number, z: number, angle: number): THREE.Quaternion {
   return _lean.setFromAxisAngle(_axis.set(z, 0, -x), angle);
+}
+
+/** How far along `from` → `to` (0..1) the line enters the cylinder; Infinity if it does not. */
+function entry(from: THREE.Vector3, to: THREE.Vector3, t: Target, top: number): number {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const fx = from.x - t.x;
+  const fz = from.z - t.z;
+  const a = dx * dx + dz * dz;
+  const b = fx * dx + fz * dz;
+  const root = b * b - a * (fx * fx + fz * fz - t.radius * t.radius);
+  if (root < 0 || a === 0) return Infinity;
+  let start = (-b - Math.sqrt(root)) / a;
+  let end = (-b + Math.sqrt(root)) / a;
+  const dy = to.y - from.y;
+  if (dy !== 0) {
+    const atBottom = (t.bottom - from.y) / dy;
+    const atTop = (top - from.y) / dy;
+    start = Math.max(start, Math.min(atBottom, atTop));
+    end = Math.min(end, Math.max(atBottom, atTop));
+  } else if (from.y < t.bottom || from.y > top) {
+    return Infinity;
+  }
+  return start > -1e-6 && start <= Math.min(end, 1) ? Math.max(0, start) : Infinity;
 }
 
 function writeMatrix(p: LiveProp): void {
@@ -119,13 +153,18 @@ function bringToLife(ctx: GameContext, prop: Prop): LiveProp {
   }
   const cos = Math.cos(prop.yaw);
   const sin = Math.sin(prop.yaw);
-  const colliders = spec.solid.map(([x, z, radius]) => ({
+  const circle = (x: number, z: number, radius: number): Collider => ({
     x: prop.x + (x * cos + z * sin) * prop.scale,
     z: prop.z + (z * cos - x * sin) * prop.scale,
     radius: radius * prop.scale,
+  });
+  const colliders = spec.solid.map(([x, z, radius]) => circle(x, z, radius));
+  const targets = (spec.parts ?? [[0, 0, spec.hit, 0] as const]).map(([x, z, radius, underside]) => ({
+    ...circle(x, z, radius),
+    bottom: prop.y + (underside > 0 ? underside * prop.scale : -FOOTING),
   }));
   const live: LiveProp = {
-    ...prop, spec, base, colliders,
+    ...prop, spec, base, colliders, targets,
     tiltX: 0, tiltZ: 0, speedX: 0, speedZ: 0, goalX: 0, goalZ: 0,
     phase: 'stands', fallX: 0, fallZ: 0, angle: 0, spin: 0, age: 0, bounced: false,
     opacity: 1, dirty: false, matrix: new THREE.Matrix4(),
@@ -205,24 +244,23 @@ export function createScenery(
     }
   }
 
-  function hitTest(p: THREE.Vector3, dir: THREE.Vector3): boolean {
+  function hitTest(from: THREE.Vector3, to: THREE.Vector3): number | null {
+    let first = Infinity;
+    let struck: LiveProp | null = null;
     for (const prop of props) {
       if (prop.phase !== 'stands') continue;
-      const r = prop.spec.hit * prop.scale;
-      const dx = prop.x - p.x;
-      const dz = prop.z - p.z;
-      const reach = r + SHELL_SWEEP;
-      if (dx * dx + dz * dz > reach * reach) continue;
-      if (p.y > prop.y + prop.spec.height * prop.scale || p.y < prop.y - 1) continue;
-      // Closest point to the prop on the stretch the shell just flew.
-      const back = THREE.MathUtils.clamp(-(dx * dir.x + dz * dir.z), 0, SHELL_SWEEP);
-      const ex = dx + dir.x * back;
-      const ez = dz + dir.z * back;
-      if (ex * ex + ez * ez > r * r) continue;
-      react(prop, dir);
-      return true;
+      // The matrix carries its lean, so what lies flat lets shells pass over it.
+      const top = prop.y + prop.spec.height * prop.matrix.elements[5];
+      for (const target of prop.targets) {
+        const at = entry(from, to, target, top);
+        if (at >= first) continue;
+        first = at;
+        struck = prop;
+      }
     }
-    return false;
+    if (!struck) return null;
+    react(struck, _path.subVectors(to, from));
+    return first;
   }
 
   /** The tank leans soft props away from itself, the more the closer it is. */

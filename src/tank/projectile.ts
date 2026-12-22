@@ -3,8 +3,10 @@
  *
  * A fixed pool of SHELL_POOL shells (small stretched spheres). `fire` activates
  * one at the muzzle with a velocity along the aim direction and triggers the
- * muzzle flash. `update` integrates gravity and, per active shell, tests impacts
- * in order: POI hit → scenery hit → water splash (over the lake) → ground explosion → expire.
+ * muzzle flash. The barrel reaches past whatever stops the tank, so scenery between
+ * the turret and the muzzle takes the shell at once. `update` integrates gravity
+ * and, per active shell, tests impacts in order: POI hit → scenery hit → water splash
+ * (over the lake) → ground explosion → expire.
  */
 
 import * as THREE from 'three';
@@ -18,6 +20,8 @@ import type {
   ScenerySystem,
 } from '../types';
 import {
+  GUN_REACH,
+  TANK_LENGTH,
   SHELL_POOL,
   SHELL_SPEED,
   SHELL_GRAVITY,
@@ -36,8 +40,11 @@ interface Shell {
 
 // Local long axis of the shell geometry (stretched along +Z below).
 const FORWARD = new THREE.Vector3(0, 0, 1);
-// Scratch reused by orient() so no Vector3 is allocated per shell per frame.
+/** Along the barrel, where the tank's own nose ends: nothing explodes nearer than this. */
+const NOSE = TANK_LENGTH / 2 / GUN_REACH;
+// Scratch, so no Vector3 is allocated per shell per frame.
 const _dir = new THREE.Vector3();
+const _from = new THREE.Vector3();
 
 export function createProjectiles(
   ctx: GameContext,
@@ -103,6 +110,14 @@ export function createProjectiles(
     if (sinceLastFire < FIRE_COOLDOWN) return;
     if (dir.lengthSq() < 1e-8) return;
     sinceLastFire = 0;
+    fx.muzzleFlash(origin, dir);
+
+    _from.copy(origin).addScaledVector(_dir.copy(dir).normalize(), -GUN_REACH);
+    const blocked = scenery.hitTest(_from, origin);
+    if (blocked !== null) {
+      fx.groundExplosion(_from.lerp(origin, Math.max(blocked, NOSE)));
+      return;
+    }
 
     const s = acquire();
     s.age = 0;
@@ -111,8 +126,6 @@ export function createProjectiles(
     s.mesh.position.copy(origin);
     s.mesh.visible = true;
     orient(s);
-
-    fx.muzzleFlash(origin, dir);
   }
 
   function update(dt: number): void {
@@ -124,6 +137,7 @@ export function createProjectiles(
       s.age += dt;
 
       // Ballistic integration (semi-implicit Euler): gravity, then position.
+      _from.copy(s.mesh.position);
       s.velocity.y += SHELL_GRAVITY * dt;
       s.mesh.position.addScaledVector(s.velocity, dt);
       orient(s);
@@ -141,7 +155,9 @@ export function createProjectiles(
       }
 
       // 2) Scenery hit — trees snap, vehicles and houses take the shell.
-      if (scenery.hitTest(pos, _dir.copy(s.velocity).normalize())) {
+      const met = scenery.hitTest(_from, pos);
+      if (met !== null) {
+        pos.lerpVectors(_from, pos, met);
         fx.groundExplosion(pos);
         deactivate(s);
         continue;

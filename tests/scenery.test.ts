@@ -94,19 +94,20 @@ describe('scenery layout', () => {
 });
 
 describe('scenery reactions', () => {
-  const east = new THREE.Vector3(1, 0, 0);
   const far = new THREE.Vector3(1000, 0, 1000);
 
   /** One prop on flat ground, with a way to let time pass. */
-  function stage(kind: KindName) {
+  function stage(kind: KindName, yaw = 0) {
     const ctx = flatContext(1);
     const y = ctx.sampleGround(0, 0).height;
-    const layout: Layout = { props: [{ kind, x: 0, y, z: 0, yaw: 0, scale: 1, tint: [1, 1, 1] }], spans: [] };
+    const layout: Layout = { props: [{ kind, x: 0, y, z: 0, yaw, scale: 1, tint: [1, 1, 1] }], spans: [] };
     const { scenery } = createScenery(ctx, layout);
     const wait = (seconds: number, tank = far): void => {
       for (let t = 0; t < seconds; t += 1 / 60) scenery.update(1 / 60, tank);
     };
-    const shoot = (x = 0, h = 1): boolean => scenery.hitTest(new THREE.Vector3(x, y + h, 0), east);
+    /** A shell that flies `length` units east at height `h` and gets to `x`. */
+    const shoot = (x = 0, h = 1, { z = 0, length = 3 } = {}): boolean =>
+      scenery.hitTest(new THREE.Vector3(x - length, y + h, z), new THREE.Vector3(x, y + h, z)) !== null;
     return { ctx, wait, shoot };
   }
 
@@ -140,13 +141,28 @@ describe('scenery reactions', () => {
 
   it('a fast shell cannot skip over a thin pole between two frames', () => {
     const { shoot } = stage('power-pole');
-    expect(shoot(1.2)).toBe(true);
+    expect(shoot(0.8, 1, { length: 1.5 })).toBe(true);
   });
 
-  it('the tank drives over small plants', () => {
+  it('the tank drives over small plants, and shells then fly over them', () => {
     const { ctx, wait, shoot } = stage('banana');
     expect(ctx.colliders).toHaveLength(0);
     wait(1, new THREE.Vector3(0.5, 0.5, 0));
-    expect(shoot()).toBe(true);
+    expect(shoot(3, 1.4, { length: 6 })).toBe(false);
+    expect(shoot(3, 0.3, { length: 6 })).toBe(true);
+  });
+
+  it('a standing plant stops shells up to its full height', () => {
+    expect(stage('banana').shoot(3, 2.4, { length: 6 })).toBe(true);
+  });
+
+  it('shells fly through the gateway but not through its posts and beam', () => {
+    const { shoot } = stage('gapura', Math.PI / 2);
+    for (const z of [-1.4, -0.7, 0, 0.7, 1.4]) {
+      expect(shoot(3, 1.4, { z, length: 6 }), `opening at ${z}`).toBe(false);
+      expect(shoot(3, 3, { z, length: 6 }), `beam at ${z}`).toBe(true);
+    }
+    for (const z of [-1.9, 1.9]) expect(shoot(3, 1.4, { z, length: 6 }), `post at ${z}`).toBe(true);
+    for (const z of [-2.4, 2.4]) expect(shoot(3, 1.4, { z, length: 6 }), `beside at ${z}`).toBe(false);
   });
 });
