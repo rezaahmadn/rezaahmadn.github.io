@@ -111,39 +111,38 @@ export function createTank(
   const qYaw = new THREE.Quaternion();
   const point = new THREE.Vector3();
   const tankUp = new THREE.Vector3();
+  const next = { x: 0, z: 0 };
 
   /** World position of a ground-level point of the model, given in its metres. */
   function contact(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
     return out.set(z * scale, 0, -x * scale).applyQuaternion(object.quaternion).add(object.position);
   }
 
-  function resolveCollisions(nx: number, nz: number): { x: number; z: number } {
-    let x = nx;
-    let z = nz;
+  /** Slide `next` out of every collider it overlaps. */
+  function resolveCollisions(): void {
     for (let iter = 0; iter < COLLISION_ITERATIONS; iter++) {
       let moved = false;
       for (const c of ctx.colliders) {
-        const dx = x - c.x;
-        const dz = z - c.z;
+        const dx = next.x - c.x;
+        const dz = next.z - c.z;
         const minDist = c.radius + TANK_RADIUS;
         const d2 = dx * dx + dz * dz;
         if (d2 < minDist * minDist) {
           const d = Math.sqrt(d2);
           if (d > 1e-4) {
             // Push out along the surface normal → cancels the into-collider component (slide).
-            x = c.x + (dx / d) * minDist;
-            z = c.z + (dz / d) * minDist;
+            next.x = c.x + (dx / d) * minDist;
+            next.z = c.z + (dz / d) * minDist;
           } else {
             // Degenerate: dead-center. Nudge out along +X.
-            x = c.x + minDist;
-            z = c.z;
+            next.x = c.x + minDist;
+            next.z = c.z;
           }
           moved = true;
         }
       }
       if (!moved) break;
     }
-    return { x, z };
   }
 
   function update(dt: number): void {
@@ -170,15 +169,15 @@ export function createTank(
 
     const fwdX = -Math.sin(heading);
     const fwdZ = -Math.cos(heading);
-    let nx = object.position.x + fwdX * travel;
-    let nz = object.position.z + fwdZ * travel;
+    next.x = object.position.x + fwdX * travel;
+    next.z = object.position.z + fwdZ * travel;
 
     // --- Collision slide ---
-    ({ x: nx, z: nz } = resolveCollisions(nx, nz));
+    resolveCollisions();
 
     // --- World bounds clamp ---
-    nx = THREE.MathUtils.clamp(nx, -WORLD_BOUND, WORLD_BOUND);
-    nz = THREE.MathUtils.clamp(nz, -WORLD_BOUND, WORLD_BOUND);
+    const nx = THREE.MathUtils.clamp(next.x, -WORLD_BOUND, WORLD_BOUND);
+    const nz = THREE.MathUtils.clamp(next.z, -WORLD_BOUND, WORLD_BOUND);
 
     object.position.x = nx;
     object.position.z = nz;

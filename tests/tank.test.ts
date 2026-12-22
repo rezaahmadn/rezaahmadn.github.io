@@ -190,3 +190,17 @@ describe('belt', () => {
     expect(under(lifted, gear.roadX[2]) - under(start, gear.roadX[2])).toBeGreaterThan(0.05);
   });
 });
+
+describe('collision', () => {
+  it('stops the tank at an obstacle and lets it slide round', () => {
+    const s = setup();
+    s.ctx.colliders.push({ x: 0.3, z: -6, radius: 1 });
+    s.controls.throttle = 1;
+    for (let i = 0; i < 120; i++) {
+      s.run(DT);
+      expect(Math.hypot(s.tank.position.x - 0.3, s.tank.position.z + 6)).toBeGreaterThan(2);
+    }
+    expect(s.tank.position.x).toBeLessThan(-0.5);
+    expect(s.tank.position.z).toBeLessThan(-8);
+  });
+});
