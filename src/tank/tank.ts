@@ -107,6 +107,8 @@ export function createTank(
   const ride = new Float64Array(2);
   let rideBefore = 0;
   let owed = 0;
+  /** Parked, and drawn since, so the running gear need not be posed again. */
+  let drawn = false;
   let heading = 0;
   let fallen = 0;
   /** Seconds into getting up; negative while it stands on its own. */
@@ -204,6 +206,7 @@ export function createTank(
     }
 
     if (surface.near(pose[0] * scale, pose[2] * scale, dt)) body.wake();
+    const parked = body.parked;
     owed += dt;
     // The sliver keeps a frame of exactly two steps from running one or three.
     while (owed >= STEP_S - 1e-9) {
@@ -212,7 +215,9 @@ export function createTank(
     }
 
     lookBetween(Math.max(0, owed / STEP_S));
-    draw();
+    if (!parked || !body.parked) drawn = false;
+    if (!drawn) draw();
+    drawn = parked && body.parked;
     stabilise(dt);
     trail(dt);
     marks.update(dt);

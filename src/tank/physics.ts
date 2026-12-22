@@ -78,8 +78,8 @@ export interface Physics {
   readonly axes: Float64Array;
   /** How much of the hull is in the water: 0 dry, 1 afloat. */
   readonly wet: number;
-  /** The hull itself rests on something. */
-  readonly grounded: boolean;
+  /** At rest: steps do nothing until something wakes it. */
+  readonly parked: boolean;
   /** Stand still at (x, z), upright on the ground, heading `yaw`. */
   place(x: number, z: number, yaw: number): void;
   accelerate(): void;
@@ -304,8 +304,7 @@ export function createPhysics(gear: Gear, height: (x: number, z: number) => numb
     load[side] = weight / GRAVITY;
   }
 
-  function hullOnGround(): boolean {
-    let touched = false;
+  function hullOnGround(): void {
     for (let i = 0; i < belly.length; i += 3) {
       const x = belly[i];
       const y = belly[i + 1];
@@ -314,9 +313,7 @@ export function createPhysics(gear: Gear, height: (x: number, z: number) => numb
       if (deep <= 0) continue;
       const n = Math.min(15, stop(Math.min(deep, 0.2) * BELLY_K, BELLY_C, pointSpeed(x, y, z, 0, 1)));
       press(x, y, z, 0, 1, n, 0, GRIP_HULL, GRIP_HULL);
-      touched ||= n > 0;
     }
-    return touched;
   }
 
   /** Lift under the four corners, belts that paddle, and drag. Returns how deep it sits. */
@@ -366,7 +363,9 @@ export function createPhysics(gear: Gear, height: (x: number, z: number) => numb
   const body = {
     pose, speed, spin, belts, load, slide, axes, trace,
     wet: 0,
-    grounded: false,
+    get parked(): boolean {
+      return still > PARK_AFTER;
+    },
 
     place(x: number, z: number, yaw: number): void {
       pose.fill(0);
@@ -403,7 +402,7 @@ export function createPhysics(gear: Gear, height: (x: number, z: number) => numb
     },
 
     accelerate(): void {
-      if (still > PARK_AFTER) return;
+      if (body.parked) return;
       trace(pose, axes, profiles);
       force[0] = 0;
       force[1] = -GRAVITY;
@@ -411,7 +410,7 @@ export function createPhysics(gear: Gear, height: (x: number, z: number) => numb
       torque.fill(0);
       runningGear(0);
       runningGear(1);
-      body.grounded = hullOnGround();
+      hullOnGround();
       body.wet = water();
       for (let i = 0; i < 3; i++) speed[i] = (speed[i] + force[i] * STEP_S) * (1 - 0.02 * STEP_S);
       twist(torque[0] * STEP_S, torque[1] * STEP_S, torque[2] * STEP_S);
@@ -419,12 +418,12 @@ export function createPhysics(gear: Gear, height: (x: number, z: number) => numb
     },
 
     move(): void {
-      if (still > PARK_AFTER) return;
+      if (body.parked) return;
       const slow =
         belts[0] === 0 && belts[1] === 0 && body.wet < 0.5 &&
         Math.hypot(speed[0], speed[1], speed[2]) < PARK_SPEED && Math.hypot(spin[0], spin[1], spin[2]) < PARK_SPIN;
       still = slow ? still + STEP_S : 0;
-      if (still > PARK_AFTER) {
+      if (body.parked) {
         speed.fill(0);
         spin.fill(0);
         return;
