@@ -211,6 +211,7 @@ body.classic-page {
     --pad-x: 6px;
     gap: 7px;
     font-size: 16.5px;
+    white-space: nowrap;
   }
   #classic section {
     margin-top: 42px;

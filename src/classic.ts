@@ -87,7 +87,7 @@ const EDUCATION: Array<[string, string]> = [
 const GAME_URL = 'game.html';
 const GAME_PICTURE = `${import.meta.env.BASE_URL}start/wide.webp`;
 const GAME_PICTURE_ALT =
-  "The game seen from above: a tank on grass beside a lake, Reza's command post and a post office with the sign Résumé.";
+  "The game seen from above: a tank on grass between a lake and a road, beside a small house and Reza's command post.";
 const GAME_TEXT =
   'These projects and a few more, as a small 3D game I built with TypeScript and three.js. Drive a tank around the map and shell a building to see what is behind it.';
 

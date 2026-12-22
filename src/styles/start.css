@@ -61,7 +61,7 @@
 }
 
 /* Lettering with the outline of the bricks, no plate: a plate looks like a button. */
-.who {
+.start-name {
   margin: 0;
   color: var(--white);
   font-weight: 900;
@@ -205,7 +205,7 @@
     --lip: 9px;
     --rim: 4px;
   }
-  .who {
+  .start-name {
     font-size: 40px;
     -webkit-text-stroke-width: 10px;
   }

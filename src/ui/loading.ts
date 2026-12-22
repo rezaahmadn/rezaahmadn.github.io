@@ -56,7 +56,7 @@ export function createLoading(): LoadingUI {
   wrap.className = 'loading';
   wrap.innerHTML = `
     <h1></h1>
-    <p class="who"></p>
+    <p class="start-name"></p>
     <div class="choices">
       <div class="progress plate stone" role="progressbar" aria-label="Loading">
         <div class="bar"><span></span></div>
@@ -79,7 +79,7 @@ export function createLoading(): LoadingUI {
   };
   title.append(lines('title-wide', [TITLE]), lines('title-tall', TITLE.split(' ')));
 
-  (wrap.querySelector('.who') as HTMLElement).textContent = NAME;
+  (wrap.querySelector('.start-name') as HTMLElement).textContent = NAME;
 
   const linksEl = wrap.querySelector('.load-links') as HTMLElement;
   for (const l of LINKS) {
