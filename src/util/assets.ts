@@ -7,7 +7,7 @@
  * Note: the terrain file contains BOTH the 'terrain' and 'water' meshes,
  * so both live inside scene('terrain').
  *
- * Every static model (all but the animated tank and the terrain/water) is baked
+ * Every static model (all but the animated tank, the terrain/water and the scenery) is baked
  * on load into a single vertex-coloured mesh (util/bake.ts), so each placed
  * clone costs one draw call instead of one per exported part.
  */
@@ -17,18 +17,15 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { AssetKey, AssetLibrary } from '../types';
 import { bakeStatic } from './bake';
 
-/** Models kept exactly as loaded: animated nodes (tank) or split meshes (terrain/water). */
-const UNBAKED: ReadonlySet<AssetKey> = new Set<AssetKey>(['tank', 'terrain']);
+/** Kept exactly as loaded: animated nodes (tank), split meshes (terrain/water), many models in one file (scenery). */
+const UNBAKED: ReadonlySet<AssetKey> = new Set<AssetKey>(['tank', 'terrain', 'scenery']);
 
 const FILES: Record<AssetKey, string> = {
   tank: 'low-poly-tank.glb',
   terrain: 'low-poly-terrain.glb',
   'wrecked-building': 'wrecked-building.glb',
   'low-poly-house': 'low-poly-house.glb',
-  'low-poly-tree': 'low-poly-tree.glb',
-  'lowpoly-oak-tree': 'lowpoly-oak-tree.glb',
-  'low-poly-bush': 'low-poly-bush.glb',
-  'low-poly-rocks': 'low-poly-rocks.glb',
+  scenery: 'scenery.glb',
 };
 
 // Resolve /assets relative to the app base so it works under sub-path hosting.

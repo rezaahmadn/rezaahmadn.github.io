@@ -37,8 +37,10 @@ export interface Lot {
   yaw: number;
 }
 
-const ROAD_HALF_WIDTH = 2;
-const DRIVE_HALF_WIDTH = 1.4;
+const ROAD_HALF_WIDTH = 1.6;
+const DRIVE_HALF_WIDTH = 1.2;
+/** Roads and drives run this far under a lot's edge, so the lot cuts them off square. */
+const UNDER_LOT = 0.6;
 
 const STEP = 2;
 const HALF = 23;
@@ -46,7 +48,7 @@ const SIDE = 2 * HALF + 1;
 
 const LOT_CLEAR = SITE_LOT_RADIUS + ROAD_HALF_WIDTH;
 const GATE_MAX = LOT_CLEAR + 4.5;
-const SHORE_MIN_HEIGHT = WATER_LEVEL + 0.1;
+const SHORE_MIN_HEIGHT = WATER_LEVEL + 0.03;
 /** The road never bends further than this from the spawn point it starts at. */
 const SPAWN_DRIFT = 1;
 
@@ -56,9 +58,9 @@ interface Room {
   shore: number;
   bound: number;
 }
-const ROOMY: Room = { lot: LOT_CLEAR + 0.2, shore: ROAD_HALF_WIDTH + 0.4, bound: HALF * STEP + 0.5 };
-/** A causeway: hugs the water where a lot leaves no other way past the lake. */
-const TIGHT: Room = { lot: LOT_CLEAR + 0.05, shore: 0.4, bound: HALF * STEP + 1.5 };
+const ROOMY: Room = { lot: LOT_CLEAR + 0.2, shore: ROAD_HALF_WIDTH + 0.8, bound: HALF * STEP + 0.5 };
+/** Along the water's edge, for where a lot leaves no other way past the lake. */
+const TIGHT: Room = { lot: LOT_CLEAR + 0.05, shore: ROAD_HALF_WIDTH + 0.15, bound: HALF * STEP + 1.5 };
 const TIGHT_COST = 6;
 
 const TREE_ON_ROAD_COST = 0.3;
@@ -68,8 +70,10 @@ const LOOP_ON_ROAD_COST = 1.3;
 const BESIDE_ROAD_COST = 2.2;
 const WANDER = 1.4;
 
-const MAX_LOOPS = 4;
-const LOOP_DETOUR = 1.9;
+const MAX_LOOPS = 2;
+const LOOP_DETOUR = 2.2;
+/** A loop with more of its new road than this beside another road is not built. */
+const LOOP_MAX_BESIDE = 0.35;
 const RELAX_ROUNDS = 45;
 /** Points closer than this to a straight line are dropped from it. */
 const STRAIGHT = 0.02;
@@ -162,7 +166,7 @@ export function layRoads(
     }
   }
 
-  function build(start: number, end: number, onRoadCost: number): void {
+  function route(start: number, end: number, onRoadCost: number): number[] {
     explore(start, (a, b, length) => {
       if (linked(a, b)) return length * onRoadCost;
       // Two diagonals of one grid square would cross without a junction.
@@ -171,8 +175,12 @@ export function layRoads(
       if (acrossA !== a && acrossA !== b && linked(acrossA, acrossB)) return Infinity;
       return length * ground[b] * (beside[b] && !links.has(b) ? BESIDE_ROAD_COST : 1);
     });
-    const route = [end];
-    while (route[route.length - 1] !== start) route.push(from[route[route.length - 1]]);
+    const nodes = [end];
+    while (nodes[nodes.length - 1] !== start) nodes.push(from[nodes[nodes.length - 1]]);
+    return nodes;
+  }
+
+  function build(route: readonly number[]): void {
     for (let i = 1; i < route.length; i++) link(route[i - 1], route[i]);
     for (const n of route) {
       for (let dz = -2; dz <= 2; dz++) {
@@ -225,7 +233,7 @@ export function layRoads(
       });
     }
     const [next] = waiting.splice(best.w, 1);
-    build(best.a, next, TREE_ON_ROAD_COST);
+    build(route(best.a, next, TREE_ON_ROAD_COST));
     tree.add(`${best.a},${next}`);
     joined.push(next);
   }
@@ -239,7 +247,10 @@ export function layRoads(
     if (loops === MAX_LOOPS) break;
     explore(a, (p, q, length) => (linked(p, q) ? length : Infinity));
     if (cost[b] < d * LOOP_DETOUR) continue;
-    build(a, b, LOOP_ON_ROAD_COST);
+    const loop = route(a, b, LOOP_ON_ROAD_COST);
+    const fresh = loop.filter((n) => !links.has(n));
+    if (fresh.length === 0 || fresh.filter((n) => beside[n]).length > fresh.length * LOOP_MAX_BESIDE + 2) continue;
+    build(loop);
     loops++;
   }
 
@@ -272,12 +283,26 @@ export function layRoads(
       walked.add(`${nodes[i]},${nodes[i - 1]}`);
     }
     const last = nodes[nodes.length - 1];
+    const points = relax(nodes.map(at));
+    if (links.get(start)?.size === 1) points.unshift(...intoLot(start));
+    if (links.get(last)?.size === 1) points.push(...intoLot(last));
     paths.push({
       kind: 'road',
-      points: relax(nodes.map(at)),
+      points,
       halfWidth: ROAD_HALF_WIDTH,
       junctions: [(links.get(start)?.size ?? 0) > 2, (links.get(last)?.size ?? 0) > 2],
     });
+  }
+
+  /** A road that ends at a lot's gate turns in and runs up to the lot. */
+  function intoLot(end: number): Point[] {
+    const lot = lots[gates.indexOf(end)];
+    return lot ? [underEdge(lot.position, at(end))] : [];
+  }
+
+  function underEdge(c: Point, from: Point): Point {
+    const t = (SITE_LOT_RADIUS - UNDER_LOT) / span(c, from);
+    return { x: c.x + (from.x - c.x) * t, z: c.z + (from.z - c.z) * t };
   }
 
   function relax(coarse: Point[]): Point[] {
@@ -302,25 +327,39 @@ export function layRoads(
   // A closed ring has no end to start from.
   for (const [n, next] of links) for (const m of next) walk(n, m);
 
+  function nearestOnRoads(p: Point): Point {
+    let best = p;
+    let bestSpan = Infinity;
+    for (const { points } of paths) {
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1];
+        const dx = points[i].x - a.x;
+        const dz = points[i].z - a.z;
+        const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+        const q = { x: a.x + dx * t, z: a.z + dz * t };
+        if (span(p, q) < bestSpan) {
+          bestSpan = span(p, q);
+          best = q;
+        }
+      }
+    }
+    return best;
+  }
+
   // --- Drives ----------------------------------------------------------------
-  const roadPoints = paths.flatMap((p) => p.points);
   lots.forEach(({ position: c }, i) => {
-    if (gates[i] < 0) return;
+    if (gates[i] < 0 || links.get(gates[i])?.size === 1) return;
     const gate = at(gates[i]);
-    const door = roadPoints.reduce((a, b) => (span(b, gate) + span(b, c) < span(a, gate) + span(a, c) ? b : a));
-    const reach = span(door, c);
-    const start = SITE_LOT_RADIUS + DRIVE_HALF_WIDTH;
-    if (reach <= start) return;
-    const t = start / reach;
+    const door = nearestOnRoads(gate);
     paths.push({
       kind: 'drive',
-      points: [{ x: c.x + (door.x - c.x) * t, z: c.z + (door.z - c.z) * t }, door],
+      points: [underEdge(c, door), door],
       halfWidth: DRIVE_HALF_WIDTH,
       junctions: [false, true],
     });
   });
 
-  return { paths, distance: distanceTo(paths) };
+  return { paths, distance: distanceTo(paths, lots) };
 }
 
 /** Drop points that sit on the line between their neighbours. */
@@ -342,7 +381,7 @@ function simplify(points: Point[]): Point[] {
   return out;
 }
 
-function distanceTo(paths: readonly RoadPath[]): RoadNet['distance'] {
+function distanceTo(paths: readonly RoadPath[], lots: readonly Lot[]): RoadNet['distance'] {
   const shapes = paths.map(({ points, halfWidth }) => {
     const xs = points.map((p) => p.x);
     const zs = points.map((p) => p.z);
@@ -383,6 +422,8 @@ function distanceTo(paths: readonly RoadPath[]): RoadNet['distance'] {
       }
       best = Math.min(best, Math.sqrt(nearest) - s.halfWidth);
     }
+    // The ends that run under a lot belong to the lot.
+    if (best < 0) for (const { position: p } of lots) best = Math.max(best, SITE_LOT_RADIUS - Math.hypot(x - p.x, z - p.z));
     return best;
   };
 }

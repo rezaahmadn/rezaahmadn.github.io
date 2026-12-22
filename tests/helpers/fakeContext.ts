@@ -1,7 +1,6 @@
 /**
  * Fake GameContexts for placement tests: flat ground with unit-box assets, or
- * the real terrain GLB (via createTerrain), bare or prepared, with the same
- * stand-in assets.
+ * the real terrain, bare or prepared, with the real scenery GLB.
  */
 import * as THREE from 'three';
 import { makeRng } from '../../src/util/rng';
@@ -38,15 +37,23 @@ export function flatContext(seed: number): GameContext {
   return baseContext(seed, () => sample);
 }
 
-async function terrainAssets(): Promise<AssetLibrary> {
-  const group = await loadGlb('low-poly-terrain.glb');
-  return { scene: () => group, clone: () => group.clone(true) };
+async function worldAssets(): Promise<{ terrain: AssetLibrary; scenery: AssetLibrary }> {
+  const terrain = await loadGlb('low-poly-terrain.glb');
+  const scenery = await loadGlb('scenery.glb');
+  return {
+    terrain: { scene: () => terrain, clone: () => terrain.clone(true) },
+    scenery: { scene: () => scenery, clone: unitBoxAsset },
+  };
 }
 
 /** Returns a factory of contexts on the real terrain (loaded once). */
 export async function terrainContextFactory(): Promise<(seed: number) => GameContext> {
-  const terrain = createTerrain(new THREE.Scene(), await terrainAssets());
-  return (seed) => baseContext(seed, (x, z) => terrain.sampleGround(x, z));
+  const { terrain, scenery } = await worldAssets();
+  const ground = createTerrain(new THREE.Scene(), terrain);
+  return (seed) => {
+    const ctx = baseContext(seed, (x, z) => ground.sampleGround(x, z));
+    return { ...ctx, assets: scenery };
+  };
 }
 
 export interface PreparedWorld {
@@ -59,11 +66,11 @@ export interface PreparedWorld {
 
 /** Returns a factory of worlds built the way the game builds them: lots levelled, roads laid. */
 export async function preparedWorldFactory(): Promise<(seed: number) => PreparedWorld> {
-  const assets = await terrainAssets();
+  const assets = await worldAssets();
   return (seed) => {
     const scene = new THREE.Scene();
-    const terrain = createTerrain(scene, assets, seed);
-    const ctx = { ...baseContext(seed, (x, z) => terrain.sampleGround(x, z)), scene };
+    const terrain = createTerrain(scene, assets.terrain, seed);
+    const ctx = { ...baseContext(seed, (x, z) => terrain.sampleGround(x, z)), scene, assets: assets.scenery };
     let roads!: RoadLayout;
     const { poiSpots: spots } = generateWorld(ctx, (s) => (roads = terrain.prepare(s)));
     return { seed, ctx, terrain, spots, roads };

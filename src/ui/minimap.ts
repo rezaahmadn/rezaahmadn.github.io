@@ -35,7 +35,7 @@ const VIEW_RADIUS = 50;
 /** The terrain texture spans the full mesh (±WORLD_SIZE/2). */
 const SAMPLE_BOUND = WORLD_SIZE / 2;
 const SAMPLE_SPAN = WORLD_SIZE;
-const ROAD_WIDTH = 3.2;
+const ROAD_WIDTH = 2.8;
 
 // --- Palette (dusk / military, tuned to style.css) --------------------------
 const COL_OOB = 'rgb(74, 88, 48)'; // open-ground fill beyond the mapped terrain

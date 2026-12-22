@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { SITE_LOT_RADIUS, WATER_LEVEL } from '../src/config';
 import type { RoadLayout } from '../src/world/roads';
-import { preparedWorldFactory, type PreparedWorld } from './helpers/fakeContext';
+import { preparedWorldFactory, terrainContextFactory, type PreparedWorld } from './helpers/fakeContext';
 
 const SEEDS = [7, ...Array.from({ length: 24 }, (_, i) => (i + 1) * 104729)];
 
@@ -33,10 +33,13 @@ function driveFromSpawn(roads: RoadLayout): (x: number, z: number) => boolean {
 describe('roads on the real terrain', () => {
   let buildWorld: (seed: number) => PreparedWorld;
   let worlds: PreparedWorld[];
+  let naturalHeight: (x: number, z: number) => number;
 
   beforeAll(async () => {
     buildWorld = await preparedWorldFactory();
     worlds = SEEDS.map(buildWorld);
+    const natural = (await terrainContextFactory())(1);
+    naturalHeight = (x, z) => natural.sampleGround(x, z).height;
   }, 30000);
 
   it('lead from the spawn point to every site', () => {
@@ -61,7 +64,7 @@ describe('roads on the real terrain', () => {
           if (roads.distance(x, z) > -0.05) continue;
           const where = `seed ${seed} at ${x},${z}`;
           const lotGap = Math.min(...spots.map(({ position: p }) => Math.hypot(x - p.x, z - p.z)));
-          if (ctx.sampleGround(x, z).height <= WATER_LEVEL) wrong.push(`${where}: water`);
+          if (Math.min(ctx.sampleGround(x, z).height, naturalHeight(x, z)) <= WATER_LEVEL) wrong.push(`${where}: water`);
           if (lotGap <= SITE_LOT_RADIUS) wrong.push(`${where}: lot`);
           if (Math.max(Math.abs(x), Math.abs(z)) > 49) wrong.push(`${where}: off the map`);
         }

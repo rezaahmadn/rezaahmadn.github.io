@@ -91,8 +91,8 @@ const DASH = 1.3;
 const DASH_GAP = 1.2;
 const DASH_HALF_WIDTH = 0.09;
 /** No centre line this close to a junction, or to a road's dead end. */
-const JUNCTION_CLEAR = 3.6;
-const END_CLEAR = 1.6;
+const JUNCTION_CLEAR = 3;
+const END_CLEAR = 4.4;
 const CROSSING_REACH = 1.7;
 
 function walkPath(points: readonly Point[]): { length: number; at(s: number): Point & { ux: number; uz: number } } {
@@ -129,8 +129,8 @@ function crossing(road: RoadPath, door: Point): { from: number; to: number; stri
   const p = path.at(best.s);
   const stripes: Stripe[] = [];
   for (let k = -2; k <= 2; k++) {
-    const off = k * 0.72;
-    stripes.push({ x: p.x - p.uz * off, z: p.z + p.ux * off, ux: p.ux, uz: p.uz, halfLength: 0.95, halfWidth: 0.19 });
+    const off = k * 0.6;
+    stripes.push({ x: p.x - p.uz * off, z: p.z + p.ux * off, ux: p.ux, uz: p.uz, halfLength: 0.95, halfWidth: 0.16 });
   }
   return { from: best.s - CROSSING_REACH, to: best.s + CROSSING_REACH, stripes };
 }
@@ -192,7 +192,7 @@ const RANGE = 2;
 const enum Channel { Road, Stripe, Dirt, Paving }
 
 /** Roads that meet are blended over this many units, which rounds the corners. */
-const FILLET = 1.7;
+const FILLET = 1.3;
 const ROUGH_EDGE = 0.16;
 
 const texelAt = (v: number): number => Math.floor((v + WORLD_SIZE / 2) / TEXEL);

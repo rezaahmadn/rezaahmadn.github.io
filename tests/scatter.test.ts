@@ -79,7 +79,7 @@ describe('scatter determinism (PRD §5.3, §10 P5)', () => {
     // Every game-visible site should place comfortably on flat ground —
     // derived from the data so adding a project needs no test edit (§7.4).
     expect(r.poiSpots.map((s) => s.site.id)).toEqual(getGameSites().map((s) => s.id));
-    // Rocks register colliders; there should be some.
+    // Trees and houses register colliders; there should be some.
     expect(r.colliders.length).toBeGreaterThan(0);
   });
 });

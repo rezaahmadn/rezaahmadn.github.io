@@ -14,6 +14,7 @@ import type { GameContext, GrassSystem, PoiSpot, RoadNet } from '../types';
 import { makeRng } from '../util/rng';
 import { grassTone } from './groundPaint';
 import { noise, smoothstep } from './noise';
+import { WIND } from './scenery/models';
 
 const CHUNK = 12.5;
 const CHUNKS = WORLD_SIZE / CHUNK;
@@ -50,8 +51,10 @@ const VERTEX_MOVE = /* glsl */ `#include <begin_vertex>
   transformed *= smoothstep(0.0, 0.1, share * 1.1 - order);
 
   float up = position.y * position.y;
-  float gust = sin(time * 1.2 + foot.x * 0.24 + foot.z * 0.15) * 0.6 + sin(time * 2.9 + foot.x * 0.9 - foot.z * 0.7) * 0.25 + 0.3;
-  vec2 lean = vec2(0.9, 0.4) * gust * 0.22 * up;
+  // The same gust that moves the trees (scenery/models.ts).
+  float phase = foot.x * 0.13 + foot.z * 0.17;
+  float gust = 0.55 + 0.6 * sin(time * 1.1 - phase) + 0.25 * sin(time * 2.7 + phase * 5.0);
+  vec2 lean = vec2(${WIND.x.toFixed(2)}, ${WIND.z.toFixed(2)}) * gust * 0.2 * up;
 
   float pressed = 0.0;
   vec2 away = vec2(0.0);
@@ -127,7 +130,7 @@ export function createGrass(
 ): GrassSystem {
   const track = createTrack();
   const uniforms = {
-    time: { value: 0 },
+    time: WIND.time,
     density: { value: density },
     eye: { value: ctx.camera.position },
     track: { value: track.points },
@@ -198,7 +201,6 @@ export function createGrass(
 
   return {
     update(dt, tankPos) {
-      uniforms.time.value += dt;
       track.update(dt, tankPos);
 
       for (const { mesh, middle, total } of chunks) {
