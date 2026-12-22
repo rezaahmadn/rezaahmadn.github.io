@@ -118,12 +118,24 @@ All from pooled objects, total lifetime ~0.7 s, no textures needed:
 
 ## 7. POIs & project data
 
-### 7.1 Hovering label
-- Canvas-rendered text (`CanvasTexture` on a `Sprite`, ~256×64 px, white text, subtle dark rounded backing) floating above each building; gentle bob (±0.3 units, 2 s period) and slow sway. Always faces camera (sprites do by default).
-- Within 15 units of the tank, the label brightens/scales up slightly — a nudge toward "this thing is interactive".
+A site is a project or a landmark that has a building on the map (`getGameSites()` in `src/data/sites.ts`). The building and its information must connect: the building carries the project's name, the things on its lot stand for facts about the project, and the label, the radio line and the card all use the same words for them. Those words live in `src/data/places.ts`.
 
-### 7.2 Popup card (HTML overlay)
-Opens on POI hit. Pauses game input (except Esc). Content: title, `blurb`, tech chips, buttons **[Visit project →]** (real `<a target="_blank" rel="noopener">`) and **[Keep exploring]** (Esc or click-outside also closes). Enter animation: scale 0.95→1 + fade, 150 ms. While open, the game world keeps rendering (water keeps moving) — it's a pause of input, not of time.
+### 7.1 Hovering label and approach cue (`world/label.ts`, `world/lotMarker.ts`, `world/poi.ts`)
+- Each label is a canvas sprite with two lines, the title and below it the building's name (`place.name`). The pill hugs its text and is painted at the device's resolution. It bobs gently (±0.3 units, 2 s) and nothing in the world hides it.
+- A visited site's label shows a small check.
+- The nearest site within 15 units of the tank is the active site. There is never more than one. Its label turns opaque with an amber edge and grows by 12%, and four amber brackets fade in on the ground around its lot.
+- The active label stays inside the view when the building is taller than the screen. If that would put it over a large sign painted on the building, it moves below the sign.
+- The radio line of a site plays the first time that site becomes active, so the line is always about the building with the brackets.
+
+### 7.2 Field report (`ui/report.ts`, `ui/popup.ts`, `ui/modal.ts`, `world/portrait.ts`)
+Opens when a shell hits a site and pauses game input. Time keeps running, so the water keeps moving.
+- **Content, in reading order:** portrait of the building, kicker, title, `blurb`, "On site" list, chips, actions.
+- **Portrait.** The game's own renderer draws a copy of the real building into an off-screen target when the card opens: three-quarter view from the front, warm light, no fog. The shaders compile once behind the entry curtains, so opening costs a few milliseconds.
+- **Pins.** Each clue of the site's `place` has a numbered pin on the portrait and a row with the same number. A row says what the thing is and then what it means. Hovering, focusing or tapping one lights up the other. A clue without a position on the building keeps its row and gets no pin.
+- **Without a `place`** (scenery fallback, §7.4) the card shows the portrait without pins and leaves out the list.
+- **Layout.** From 720 px wide there are two columns, portrait and list on the left and the text on the right. Below that there is one column. The actions stick to the bottom of the card at every size.
+- **Actions.** The link opens in a new tab (`mailto:` does not). A project without a `url` shows `Classified, no public link`. **[Keep exploring]**, Esc and a press outside the card close it. Presses in the first 400 ms are ignored, so a player who is still firing does not hit a button.
+- **Accessibility.** The card is a native modal `<dialog>`: focus moves in, stays in and returns on close. The portrait has a text alternative with the building's name and clues. Text contrast is at least 4.5:1. `prefers-reduced-motion` turns the transitions off.
 
 ### 7.3 `data/projects.ts` — the single source of truth
 
@@ -133,40 +145,57 @@ export interface Project {
   title: string;        // hovering label + popup title
   blurb: string;        // 1–2 sentences shown in the popup (SITREP)
   tech: string[];       // chips (ARMAMENT)
-  url: string;          // "Deploy to project" target
-  building?: 'wrecked-building' | 'low-poly-house';  // omit → auto-alternate by index
+  url?: string;         // "Deploy to project" target; omit → CLASSIFIED
+  building?: PoiBuilding; // a key of PLACES, or a scenery model; omit → auto-alternate scenery by index
   radioLine?: string;   // Commander Reza's proximity quip; invalid → stripped w/ warning, never drops the entry
   classicHidden?: boolean; // hide from the classic page's project list (still a game POI) — used by commander-hq
+  gameHidden?: boolean;    // classic page only, no building on the map
+  featured?: boolean;      // listed first on the classic page; needs a url
 }
 ```
 
-**Everything downstream derives from this array — POI count, placement, labels, hit zones, popups.** Nothing else in the codebase may reference a specific project id, count, or hardcode per-project behavior.
+**POI count, placement, labels, hit zones and cards derive from this array and from `data/landmarks.ts`.** No game code may reference a specific project id or count.
 
-Content (URLs are live; `url` omitted ⇒ the popup/classic page show **CLASSIFIED** instead of a link). Each project has a hand-modeled landmark building (the ex-POI `wrecked-building`/`low-poly-house` are now scattered ambience decoration with colliders):
+Buildings and what stands on them (`src/data/places.ts` is the source of truth for names, signs and clues; titles, blurbs, tech and links are in `projects.ts` and `landmarks.ts`):
 
-| id | title | url | building (landmark) |
-|---|---|---|---|
-| `jwallet-mobile` | J-Wallet Mobile App | play.google.com/store/apps/details?id=to.jagad.wallet | `low-poly-bank` (columned bank + gold coin) |
-| `jwallet-miniapp` | J-Wallet Telegram Mini App | t.me/JagadWalletBot | `watchtower` (Telegram outpost) |
-| `jwallet-backend` | J-Wallet Backend | — (CLASSIFIED) | `concrete-bunker` |
-| `easyidrbot` | easyIDRBot | t.me/easyIDRBot | `relay-station` (dish + antenna) |
-| `adx-asia` | ADX Asia Platform | adxasia.co.id | `billboard-tower` (OOH billboard) |
-| `commander-hq` | Commander HQ — About Reza | linkedin.com/in/rezaahmadn | `command-post` (flag + sandbags) |
+| site id | `building` | named on the card and radio |
+|---|---|---|
+| `jwallet-mobile` | `wallet-bank` | Bank, main branch |
+| `jwallet-miniapp` | `wallet-branch` | Bank, mini branch |
+| `jwallet-backend` | `wallet-vault` | Bank vault |
+| `easyidrbot` | `bot-station` | Robot radio station |
+| `adx-asia-2026` | `office-hq` | ADX head office |
+| `adx-asia` | `billboard-yard` | Billboard yard |
+| `commander-hq` | `command-post` | Command post |
+| `kikitori` | `listening-booth` | Listening booth |
+| `trayfold` | `fold-hangar` | Folding hangar |
+| `dumb-dumb-man` | `arcade-hall` | Arcade hall |
+| `slice` | `clock-tower` | Clock tower |
+| `pour` | `water-tower` | Water tower |
+| `ai-workshop` (landmark) | `ai-workshop` | Assembly line |
+| `resume-post-office` (landmark) | `post-office` | Post office |
+| `japan-signpost` (landmark) | `japan-signpost` | Signpost |
 
-(Blurbs/tech unchanged — see `src/data/projects.ts`, the source of truth.)
+### 7.4 Adding a project later
 
-### 7.4 Adding a project later (design requirement, not just convenience)
+One step is enough:
 
-Reza will add projects over time. The complete workflow must be:
+1. Append one `Project` object to `src/data/projects.ts` with `id`, `title`, `blurb` and `tech`, plus `url` if there is a public link.
 
-1. Open `src/data/projects.ts`, append one `Project` object.
-2. Done. On next load the world has one more labeled building that opens the new popup.
+The next load has one more labelled building that opens its card. Without a `building` it uses a scenery house or wreck, and the card has a portrait but no pins or list.
+
+To give it a building of its own:
+
+2. Add an entry to `PLACES` in `src/data/places.ts`: `name`, `sign`, and two or more `clues`. Each `meaning` restates a fact from the blurb or tech list.
+3. Write the builder in `src/world/buildings/` and register it in `index.ts` there. It returns one position per clue, in the same order; the pins go there.
+4. Set `building` to the new key, and write a `radioLine` that says the building's name and mentions a clue, in at most 210 characters, ending with "Over."
+
+Tests check steps 2 to 4.
 
 Rules that make this hold:
-- Placement (§5.3) iterates over the projects array — never a hardcoded count. POI min-spacing adapts to the count: start at 22 units and, if rejection sampling can't place everything, relax by 20% per round (already specified). This comfortably supports ~10–12 POIs on the 100×100 terrain; if the array ever exceeds 12, log a console warning suggesting a larger terrain export.
-- `building` omitted → alternate wrecked-building / low-poly-house by index, so a minimal entry is just id/title/blurb/tech/url.
-- Labels and popups render from data at runtime (canvas text, DOM) — nothing is pre-baked per project.
-- Keep `projects.ts` free of imports from the rest of the app (pure data) so editing it can never break game code, and a malformed entry fails loudly: validate the array at startup (non-empty strings, valid URL) and `console.error` + skip invalid entries rather than crashing the world.
+- Placement (§5.3) iterates over the sites, never a hardcoded count. The map fits 12 projects and 15 sites with landmarks. Mark extra projects `gameHidden`; `validateProjects` warns above the limit.
+- Labels, portraits and cards are made from data and the live building at runtime. Nothing is pre-baked per project.
+- `projects.ts`, `landmarks.ts`, `places.ts` and `sites.ts` are pure data without imports from the game. Startup validation skips a malformed entry with a `console.error` instead of crashing the world.
 
 ## 8. UI copy & screens (exact text)
 
@@ -192,15 +221,19 @@ Bottom-left: transparent `stage #<seed>` (click = copy shareable URL, flash "cop
 Header: `COMMANDER REZA — TRANSMISSION`
 1. `*bzzt* Commander Reza here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.`
 2. `Controls, listen up: WASD drives. ◄ ► swings the turret. SPACE fires. Go on — squeeze one off. Over.` — touch: `Controls, listen up: left stick drives. Drag the right side to swing the turret. Tap FIRE. Go on — squeeze one off. Over.`
-3. `No missions. No score. No ending. See a building with a floating sign? That's one of my projects — put a shell near it and I'll send you the field report. Out.`
+3. `No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.`
 After step 3 the bubble dismisses permanently (per-visit; no persistence needed).
 
-### 8.4 FIELD REPORT popup
-See §7.2, restyled as a report: `FIELD REPORT` kicker chip, title, `SITREP` label + blurb, `ARMAMENT` label + chips, `[Deploy to project →]` `[Keep exploring]`, footer `— transmission ends —`.
+### 8.4 Field report card
+Behaviour in §7.2. Copy (kicker and section labels show in capitals):
+- Kicker: `Field report · <place.name>` for a project, `Intel · <place.name>` for a landmark. Without a place it is the first part only.
+- Section labels: `On site`, then `Armament` or the landmark's `chipsLabel`.
+- Buttons: `Deploy to project →` or the landmark's `ctaLabel`, or `Classified, no public link`; and `Keep exploring`.
+- Footer on wide screens: `End of transmission`.
 
 ### 8.5 Radio toasts + finale
-- Proximity toast (bottom-center): header `COMMANDER REZA — INCOMING TRANSMISSION`, typewriter body from `project.radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; queued one-at-a-time; never pauses input.
-- Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `TOUR COMPLETE`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `✉ Open a channel` (mailto) / `LinkedIn` / `Keep roaming`, footer `— end of transmission —`.
+- Proximity toast (bottom-center, above the FIRE button on touch): header `Commander Reza · <place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; queued one-at-a-time; never pauses input. A line is about two short sentences and the call to fire.
+- Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `✉ Open a channel` (mailto) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`, footer `End of transmission`.
 
 ## 9. Architecture / file map
 
@@ -217,12 +250,15 @@ src/
 ├─ world/terrain.ts      # terrain mesh, sampleGround(x, z), world bounds
 ├─ world/water.ts        # §5.4 sim: ambient waves, ripple sources, addRipple(x, z, A)
 ├─ world/scatter.ts      # §5.3 seeded placement of POIs + decoration; collider registry
-├─ world/poi.ts          # buildings, hovering labels, hit test, proximity glow
+├─ world/poi.ts          # buildings, hit test, the active site
+├─ world/label.ts        # hovering labels · world/lotMarker.ts: ground brackets
+├─ world/portrait.ts     # picture of a building for its card
 ├─ tank/tank.ts          # movement, terrain follow, water rule, collider slide, track spin
 ├─ tank/projectile.ts    # pool, ballistics, impact routing (POI / water / ground)
 ├─ fx/explosion.ts       # muzzle flash, ground explosion, splash (pooled)
-├─ ui/loading.ts  ui/dialog.ts  ui/popup.ts  ui/hud.ts
-└─ data/projects.ts      # §7.3
+├─ ui/loading.ts  ui/dialog.ts  ui/hud.ts
+├─ ui/report.ts → ui/popup.ts → ui/modal.ts   # field report: words, DOM, dialog behaviour
+└─ data/projects.ts  landmarks.ts  places.ts → sites.ts   # §7.3
 ```
 `index.html` holds the canvas plus one `<div id="ui">` layer containing the four UI roots. Keep modules dependency-light: systems communicate through small interfaces passed in `main.ts`, not globals.
 

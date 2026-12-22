@@ -155,6 +155,8 @@ export interface POISystem {
   hitTest(p: THREE.Vector3): PlacedPOI | null;
   /** Kick off the building scale-pulse (1 → 1.06 → 1, 200 ms) on a POI hit (§5.5). */
   pulse(target: PlacedPOI): void;
+  /** Put the "visited" check on a site's label. */
+  setVisited(id: string): void;
   update(dt: number, tankPos: THREE.Vector3): void;
 }
 
@@ -194,10 +196,27 @@ export interface IntroDialog {
   done: boolean;
 }
 
+/** A point in a picture: fractions of its width and height from the top left. */
+export interface PicturePoint {
+  x: number;
+  y: number;
+}
+
+/** Takes the pictures of buildings that the field report shows. */
+export interface PortraitStudio {
+  /** Size of every picture in pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** Where each of the POI's clues lands in its picture, and the picture itself. */
+  shoot(poi: PlacedPOI): { pins: PicturePoint[]; image: Promise<ImageData> };
+  /** Compile every shader the pictures need, so the first card opens without a hitch. */
+  warmUp(pois: readonly PlacedPOI[]): void;
+}
+
 export interface Popup {
-  open(site: Site): void;
+  open(poi: PlacedPOI): void;
   close(): void;
-  isOpen: boolean;
+  readonly isOpen: boolean;
 }
 
 export interface HUD {
@@ -225,7 +244,8 @@ export interface MinimapSystem {
  * plus the one input-pausing finale card shown when every site is visited.
  */
 export interface RadioSystem {
-  say(text: string): void;
+  /** `about` names the building the line is about, for the toast's header. */
+  say(text: string, about: string): void;
   finale(): void;
 }
 

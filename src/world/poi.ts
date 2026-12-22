@@ -1,11 +1,14 @@
 /**
  * poi.ts — §7 points of interest.
  *
- * createPOIs(ctx, spots) instantiates one building per PoiSpot (a dressed GLB
- * or a procedural model, see world/buildings), seats it on the ground,
- * registers its core collider, runs its idle animation, and floats a
- * canvas-text label above it. Labels bob (±0.3, 2 s), always face camera
- * (sprites do), and brighten / scale up when the tank is within 15 units.
+ * createPOIs(ctx, spots) instantiates one building per PoiSpot (see
+ * world/buildings), seats it on the ground, registers its core collider, runs
+ * its idle animation, and floats a label above it.
+ *
+ * At most one site is active: the nearest one while the tank is close. The
+ * active site's label brightens and stays inside the view, brackets appear on
+ * the ground around its lot, and Commander Reza's radio line about it plays the
+ * first time.
  */
 
 import * as THREE from 'three';
@@ -17,8 +20,10 @@ import type {
   POISystem,
   RadioSystem,
 } from '../types';
-import { POI_RADIUS } from '../config';
+import { CAMERA_FOV, CAMERA_OFFSET, POI_RADIUS } from '../config';
 import { createBuilding } from './buildings';
+import { createLabel, placeInView, type Label, type ViewLimits, type ViewRect } from './label';
+import { createLotMarker } from './lotMarker';
 
 // --- Local tunables (not named by config) ---------------------------------
 /** Ground probes at this fraction of the lot radius pick the seat height. */
@@ -29,16 +34,21 @@ const LABEL_BOB_AMP = 0.3;
 const LABEL_BOB_PERIOD = 2; // seconds
 const LABEL_BOB_OMEGA = (Math.PI * 2) / LABEL_BOB_PERIOD;
 const LABEL_SWAY_AMP = 0.08;
-/** Within this xz distance the label brightens / scales up (§7.1). */
-const LABEL_NEAR_DIST = 15;
-const LABEL_NEAR_BOOST = 0.25; // extra scale fraction when adjacent
-const LABEL_BASE_OPACITY = 0.85;
-const LABEL_APPROACH = 0.15; // per-frame lerp toward the near/far target
+/** The nearest site within this xz distance of the tank is the active one (§7.1). */
+const ACTIVE_DIST = 15;
+/** Another site must be this much closer to take over, so the cue never flickers. */
+const ACTIVE_HYSTERESIS = 1;
+const LABEL_ACTIVE_BOOST = 0.12; // extra scale fraction when active
+const LABEL_BASE_OPACITY = 0.88;
+const CUE_RATE = 9; // 1/s, how fast the cue eases in and out
 
-const LABEL_CANVAS_W = 256;
-const LABEL_CANVAS_H = 64;
-/** World width of a label sprite (height derives from the canvas aspect). */
-const LABEL_WORLD_WIDTH = 5;
+/** Free space at the view's edges for a clamped label, CSS px (the HUD is up there). */
+const VIEW_INSET = { side: 10, top: 26, bottom: 60 };
+/** On narrow screens a label is as wide as the view: keep it below the radar. */
+const NARROW_VIEW = 520;
+const NARROW_TOP_INSET = 160;
+/** Painted signs at least this fraction of the building's biggest are kept clear. */
+const SIGN_MIN_AREA = 0.4;
 
 /** Scale-pulse on POI hit: 1 → PULSE_PEAK → 1 over PULSE_MS (§5.5). */
 const PULSE_MS = 200;
@@ -47,76 +57,50 @@ const PULSE_PEAK = 0.06;
 
 interface Entry {
   poi: PlacedPOI;
-  sprite: THREE.Sprite;
+  label: Label;
   mesh: THREE.Object3D;
   update?: (time: number) => void; // the building's idle animation
+  signs: SignQuad[];
   baseX: number;
   baseZ: number;
   baseY: number;
   phase: number;
-  boost: number; // smoothed 0..1 nearness
+  boost: number; // smoothed 0..1, 1 = active
+  /** Smoothed shift along the camera's right and up that keeps the label in view. */
+  shiftX: number;
+  shiftY: number;
   pulseAge: number; // ≥ PULSE_S when idle (no pulse running)
 }
 
-/** Render `text` into a rounded-backed canvas sprite (§7.1). */
-function makeLabel(text: string): THREE.Sprite {
-  const canvas = document.createElement('canvas');
-  canvas.width = LABEL_CANVAS_W;
-  canvas.height = LABEL_CANVAS_H;
-  const g = canvas.getContext('2d');
+/** One painted sign: its corners in the space of the mesh that carries it. */
+interface SignQuad {
+  mesh: THREE.Mesh;
+  corners: THREE.Vector3[];
+}
 
-  if (g) {
-    const pad = 10;
-    const r = 14;
-    const w = LABEL_CANVAS_W;
-    const h = LABEL_CANVAS_H;
-
-    // Rounded dark backing.
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = 'rgba(18, 22, 34, 0.72)';
-    g.beginPath();
-    g.moveTo(pad + r, pad);
-    g.lineTo(w - pad - r, pad);
-    g.arcTo(w - pad, pad, w - pad, pad + r, r);
-    g.lineTo(w - pad, h - pad - r);
-    g.arcTo(w - pad, h - pad, w - pad - r, h - pad, r);
-    g.lineTo(pad + r, h - pad);
-    g.arcTo(pad, h - pad, pad, h - pad - r, r);
-    g.lineTo(pad, pad + r);
-    g.arcTo(pad, pad, pad + r, pad, r);
-    g.closePath();
-    g.fill();
-
-    // Fit the text horizontally by shrinking the font if needed.
-    let fontSize = 26;
-    const maxW = w - pad * 2 - 12;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    do {
-      g.font = `600 ${fontSize}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`;
-      if (g.measureText(text).width <= maxW || fontSize <= 12) break;
-      fontSize -= 1;
-    } while (fontSize > 12);
-
-    g.fillStyle = '#f4f6ff';
-    g.fillText(text, w / 2, h / 2 + 1);
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    opacity: LABEL_BASE_OPACITY,
+/** The building's large signs, which its own label must not cover. */
+function findSigns(building: THREE.Object3D): SignQuad[] {
+  const found: Array<SignQuad & { area: number }> = [];
+  building.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.name !== 'signs') return;
+    const pos = o.geometry.getAttribute('position');
+    // Every sign is one plane of four vertices: top left, top right, bottom left, bottom right.
+    for (let i = 0; i + 3 < pos.count; i += 4) {
+      const corners = [0, 1, 2, 3].map((k) => new THREE.Vector3().fromBufferAttribute(pos, i + k));
+      const area = corners[0].distanceTo(corners[1]) * corners[0].distanceTo(corners[2]);
+      found.push({ mesh: o, corners, area });
+    }
   });
+  const biggest = Math.max(0, ...found.map((f) => f.area));
+  return found.filter((f) => f.area >= biggest * SIGN_MIN_AREA);
+}
 
-  const sprite = new THREE.Sprite(material);
-  const aspect = LABEL_CANVAS_H / LABEL_CANVAS_W;
-  sprite.scale.set(LABEL_WORLD_WIDTH, LABEL_WORLD_WIDTH * aspect, 1);
-  return sprite;
+/** Device pixels per world unit where the tank is, for painting labels sharp. */
+function labelDensity(renderer: THREE.WebGLRenderer): number {
+  const distance = Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z);
+  const viewHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
+  const pixels = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
+  return THREE.MathUtils.clamp((pixels / viewHeight) * (1 + LABEL_ACTIVE_BOOST), 48, 160);
 }
 
 export function createPOIs(
@@ -130,6 +114,11 @@ export function createPOIs(
   let time = 0;
   // Radio quips fire once per POI per visit, the first time the tank gets close.
   const announced = new Set<string>();
+  const density = labelDensity(ctx.renderer);
+  const marker = createLotMarker(ctx.scene, ctx.sampleGround);
+  let active: Entry | null = null; // the active site, if any
+  let marked: Entry | null = null; // the lot the marker is on, until it has faded out
+  let markerStrength = 0;
 
   spots.forEach((spot, index) => {
     // --- Building ---------------------------------------------------------
@@ -151,11 +140,10 @@ export function createPOIs(
     ctx.colliders.push(collider);
 
     // --- Hovering label ---------------------------------------------------
-    const sprite = makeLabel(spot.site.title);
+    const label = createLabel(spot.site.title, spot.site.place?.name, density);
     const topY = seatY + building.height;
-    const baseY = topY + LABEL_GAP + sprite.scale.y / 2;
-    sprite.position.set(spot.position.x, baseY, spot.position.z);
-    ctx.scene.add(sprite);
+    const baseY = topY + LABEL_GAP + label.height / 2;
+    ctx.scene.add(label.sprite);
 
     const poi: PlacedPOI = {
       site: spot.site,
@@ -168,14 +156,17 @@ export function createPOIs(
     pois.push(poi);
     entries.push({
       poi,
-      sprite,
+      label,
       mesh,
       update: building.update,
+      signs: findSigns(mesh),
       baseX: spot.position.x,
       baseZ: spot.position.z,
       baseY,
       phase: index * 1.3,
       boost: 0,
+      shiftX: 0,
+      shiftY: 0,
       pulseAge: PULSE_S, // idle (no pulse)
     });
   });
@@ -207,8 +198,108 @@ export function createPOIs(
     }
   }
 
+  function setVisited(id: string): void {
+    entries.find((e) => e.poi.site.id === id)?.label.setVisited();
+  }
+
+  function nearest(tankPos: THREE.Vector3): Entry | null {
+    let best: Entry | null = null;
+    let bestDist = ACTIVE_DIST;
+    for (const e of entries) {
+      const dist =
+        Math.hypot(tankPos.x - e.baseX, tankPos.z - e.baseZ) - (e === active ? ACTIVE_HYSTERESIS : 0);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  function activate(next: Entry | null): void {
+    if (next === active) return;
+    active?.label.setActive(false);
+    next?.label.setActive(true);
+    active = next;
+  }
+
+  const target: ViewRect = { x: 0, y: 0, halfW: 0, halfH: 0 };
+  const limits: ViewLimits = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
+  const signRects: ViewRect[] = [];
+  const v = new THREE.Vector3();
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+
+  /** Where the active label goes in the camera's plane; returns the shift from `at`. */
+  function shiftIntoView(e: Entry, at: THREE.Vector3): ViewRect {
+    const { camera } = ctx;
+    v.copy(at).applyMatrix4(camera.matrixWorldInverse);
+    const depth = -v.z;
+    const { x, y } = v;
+    target.x = x;
+    target.y = y;
+    target.halfW = e.label.sprite.scale.x / 2;
+    target.halfH = e.label.sprite.scale.y / 2;
+
+    const halfH = depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfW = halfH * camera.aspect;
+    const unitsPerPx = (2 * halfH) / window.innerHeight;
+    const narrow = window.innerWidth <= NARROW_VIEW;
+    limits.minX = -halfW + VIEW_INSET.side * unitsPerPx;
+    limits.maxX = halfW - VIEW_INSET.side * unitsPerPx;
+    limits.maxY = halfH - (narrow ? NARROW_TOP_INSET : VIEW_INSET.top) * unitsPerPx;
+    limits.minY = -halfH + VIEW_INSET.bottom * unitsPerPx;
+
+    e.signs.forEach((sign, i) => {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const corner of sign.corners) {
+        v.copy(corner).applyMatrix4(sign.mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+        const toLabelDepth = depth / -v.z;
+        minX = Math.min(minX, v.x * toLabelDepth);
+        maxX = Math.max(maxX, v.x * toLabelDepth);
+        minY = Math.min(minY, v.y * toLabelDepth);
+        maxY = Math.max(maxY, v.y * toLabelDepth);
+      }
+      const rect = (signRects[i] ??= { x: 0, y: 0, halfW: 0, halfH: 0 });
+      rect.x = (minX + maxX) / 2;
+      rect.y = (minY + maxY) / 2;
+      rect.halfW = (maxX - minX) / 2;
+      rect.halfH = (maxY - minY) / 2;
+    });
+    placeInView(target, limits, signRects, e.signs.length);
+    target.x -= x;
+    target.y -= y;
+    return target;
+  }
+
   function update(dt: number, tankPos: THREE.Vector3): void {
     time += dt;
+    const ease = 1 - Math.exp(-CUE_RATE * dt);
+    activate(nearest(tankPos));
+
+    // Commander Reza's line, once per site, when the intro is over and no card
+    // is open. Only ever about the active site, the one the cue points at.
+    if (active && radio && !announced.has(active.poi.site.id) && (canTalk?.() ?? true)) {
+      const { id, title, place, radioLine } = active.poi.site;
+      announced.add(id);
+      if (radioLine) radio.say(radioLine, place?.name ?? title);
+    }
+
+    // The marker fades out where it is before it moves to another lot.
+    if (active && marked !== active && markerStrength < 0.05) {
+      marked = active;
+      marker.moveTo(active.baseX, active.baseZ, active.mesh.rotation.y);
+    }
+    markerStrength += ((active && marked === active ? 1 : 0) - markerStrength) * ease;
+    marker.setStrength(markerStrength);
+
+    ctx.camera.updateMatrixWorld();
+    right.setFromMatrixColumn(ctx.camera.matrixWorld, 0);
+    up.setFromMatrixColumn(ctx.camera.matrixWorld, 1);
+
     for (const e of entries) {
       // Scale-pulse: half-sine 1 → 1+PULSE_PEAK → 1 across PULSE_S (§5.5).
       if (e.pulseAge < PULSE_S) {
@@ -218,37 +309,25 @@ export function createPOIs(
       }
       e.update?.(time);
 
+      e.boost += ((e === active ? 1 : 0) - e.boost) * ease;
+      const { sprite, width, height } = e.label;
+      const scale = 1 + LABEL_ACTIVE_BOOST * e.boost;
+      sprite.scale.set(width * scale, height * scale, 1);
+      sprite.material.opacity = LABEL_BASE_OPACITY + (1 - LABEL_BASE_OPACITY) * e.boost;
+
       const bob = Math.sin(time * LABEL_BOB_OMEGA + e.phase) * LABEL_BOB_AMP;
       const sway = Math.sin(time * 0.6 + e.phase) * LABEL_SWAY_AMP;
-      e.sprite.position.set(e.baseX + sway, e.baseY + bob, e.baseZ);
-
-      const dx = tankPos.x - e.poi.position.x;
-      const dz = tankPos.z - e.poi.position.z;
-      const dist = Math.sqrt(dx * dx + dz * dz);
-      const target = dist < LABEL_NEAR_DIST ? 1 - dist / LABEL_NEAR_DIST : 0;
-      e.boost += (target - e.boost) * LABEL_APPROACH;
-
-      // Commander Reza's proximity quip (§ radio): first time near, when the
-      // intro dialog is done and no popup is open.
-      const line = e.poi.site.radioLine;
-      if (
-        radio &&
-        line &&
-        dist < LABEL_NEAR_DIST &&
-        !announced.has(e.poi.site.id) &&
-        (canTalk?.() ?? true)
-      ) {
-        announced.add(e.poi.site.id);
-        radio.say(line);
-      }
-
-      const scale = 1 + LABEL_NEAR_BOOST * e.boost;
-      const aspect = LABEL_CANVAS_H / LABEL_CANVAS_W;
-      e.sprite.scale.set(LABEL_WORLD_WIDTH * scale, LABEL_WORLD_WIDTH * aspect * scale, 1);
-      const mat = e.sprite.material as THREE.SpriteMaterial;
-      mat.opacity = LABEL_BASE_OPACITY + (1 - LABEL_BASE_OPACITY) * e.boost;
+      sprite.position.set(e.baseX, e.baseY, e.baseZ);
+      const shift = e === active ? shiftIntoView(e, sprite.position) : null;
+      e.shiftX += ((shift?.x ?? 0) - e.shiftX) * ease;
+      e.shiftY += ((shift?.y ?? 0) - e.shiftY) * ease;
+      // A label held inside the view stays put; free ones bob.
+      const free = 1 / (1 + 4 * Math.abs(e.shiftY));
+      sprite.position.addScaledVector(right, e.shiftX).addScaledVector(up, e.shiftY);
+      sprite.position.x += sway * free;
+      sprite.position.y += bob * free;
     }
   }
 
-  return { pois, hitTest, pulse, update };
+  return { pois, hitTest, pulse, setVisited, update };
 }

@@ -1,20 +1,20 @@
 /**
  * ui/radio.ts — Commander Reza's radio.
  *
- * say(text): queued, non-blocking transmission toast (bottom-center, above the
- * seed chip): "COMMANDER REZA — INCOMING TRANSMISSION" header + typewriter body.
- * One toast at a time; auto-dismisses a few seconds after the text completes;
- * never pauses input.
+ * say(text, about): queued, non-blocking transmission toast (bottom-center,
+ * above the seed chip): a header that names the building the line is about, and
+ * a typewriter body. One toast at a time; auto-dismisses a few seconds after the
+ * text completes; never pauses input.
  *
- * finale(): the one modal moment — an input-pausing radio card (reuses the
- * popup's styling) shown when every site has been visited, with contact and
- * resume links.
+ * finale(): the one modal moment, an input-pausing radio card in the popup's
+ * style, shown when every site has been visited, with contact and resume links.
  */
 
 import type { InputSystem, RadioSystem } from '../types';
 import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
+import { createModal } from './modal';
 
-const HEADER = `COMMANDER ${FIRST_NAME.toUpperCase()} — INCOMING TRANSMISSION`;
+const SENDER = `Commander ${FIRST_NAME}`;
 const TYPE_CPS = 45; // typewriter chars/second
 const HOLD_MS = 5500; // toast lifetime after the text completes
 const FADE_MS = 250;
@@ -38,23 +38,25 @@ export function createRadio(input: InputSystem): RadioSystem {
     <div class="radio-head"></div>
     <div class="radio-body"></div>
   `;
-  (toast.querySelector('.radio-head') as HTMLElement).textContent = HEADER;
+  const head = toast.querySelector('.radio-head') as HTMLElement;
   const body = toast.querySelector('.radio-body') as HTMLElement;
   root.appendChild(toast);
 
-  const queue: string[] = [];
+  const queue: Array<{ text: string; about: string }> = [];
   let current: string | null = null; // full text of the toast on screen
   let typing = 0; // interval id (0 = not typing)
   let holdTimer = 0;
   let fadeTimer = 0;
 
   function showNext(): void {
-    const text = queue.shift();
-    if (text === undefined) {
+    const next = queue.shift();
+    if (next === undefined) {
       current = null;
       return;
     }
+    const { text } = next;
     current = text;
+    head.textContent = `${SENDER} · ${next.about}`;
 
     window.clearTimeout(fadeTimer);
     toast.classList.remove('hidden');
@@ -80,8 +82,8 @@ export function createRadio(input: InputSystem): RadioSystem {
     fadeTimer = window.setTimeout(showNext, FADE_MS);
   }
 
-  function say(text: string): void {
-    queue.push(text);
+  function say(text: string, about: string): void {
+    queue.push({ text, about });
     if (current === null) showNext();
   }
 
@@ -105,12 +107,10 @@ export function createRadio(input: InputSystem): RadioSystem {
     if (finaleShown) return;
     finaleShown = true;
 
-    const container = document.createElement('div');
-    container.className = 'popup finale';
-    container.innerHTML = `
-      <div class="backdrop"></div>
-      <div class="popup-card" role="dialog" aria-modal="true">
-        <h2>TOUR COMPLETE</h2>
+    const modal = createModal(root, input, {
+      labelledBy: 'finale-title',
+      html: `
+        <h2 id="finale-title">Tour complete</h2>
         <p class="blurb"></p>
         <div class="actions">
           <a class="btn primary"></a>
@@ -118,9 +118,10 @@ export function createRadio(input: InputSystem): RadioSystem {
           <a class="btn ghost resume"></a>
           <button class="btn ghost" type="button"></button>
         </div>
-        <div class="footer">— end of transmission —</div>
-      </div>
-    `;
+        <p class="footer">End of transmission</p>
+      `,
+    });
+    const container = modal.card;
     (container.querySelector('.blurb') as HTMLElement).textContent = FINALE_TEXT;
     const emailBtn = container.querySelector('.btn.primary') as HTMLAnchorElement;
     emailBtn.textContent = '✉ Open a channel';
@@ -138,26 +139,8 @@ export function createRadio(input: InputSystem): RadioSystem {
     const closeBtn = container.querySelector('button.btn.ghost') as HTMLButtonElement;
     closeBtn.textContent = 'Keep roaming';
 
-    root.appendChild(container);
-    // Next frame so the .open transition runs.
-    requestAnimationFrame(() => container.classList.add('open'));
-    input.paused = true;
-
-    const close = (): void => {
-      container.classList.remove('open');
-      input.paused = false;
-      window.removeEventListener('keydown', onKey);
-      window.setTimeout(() => container.remove(), 200);
-    };
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') close();
-    };
-    closeBtn.addEventListener('click', close);
-    container.addEventListener('pointerdown', (e) => {
-      if (e.target === container || (e.target as HTMLElement).classList?.contains('backdrop'))
-        close();
-    });
-    window.addEventListener('keydown', onKey);
+    closeBtn.addEventListener('click', modal.close);
+    modal.open();
   }
 
   return { say, finale };

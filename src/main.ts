@@ -29,6 +29,7 @@ import { createWater } from './world/water';
 import { generateWorld } from './world/scatter';
 import { createGrass } from './world/grass';
 import { createPOIs } from './world/poi';
+import { createPortraitStudio } from './world/portrait';
 import { createInput } from './input';
 import { createRadio } from './ui/radio';
 import { createTank } from './tank/tank';
@@ -199,10 +200,18 @@ async function boot(): Promise<void> {
   (window as unknown as Record<string, unknown>).__visit = (id: string) =>
     markVisited(id);
 
+  // Dev-only: open a site's field report from the console.
+  (window as unknown as Record<string, unknown>).__open = (id: string) => {
+    const target = poi.pois.find((p) => p.site.id === id);
+    if (target) popup.open(target);
+  };
+
   // 6) UI. The popup must exist before projectiles so the POI-hit callback can
   //    open it. A POI hit opens the FIELD REPORT and advances the tour; when
   //    every site has been visited, Commander Reza sends the finale.
-  const popup = createPopup(input);
+  const studio = createPortraitStudio(renderer);
+  studio.warmUp(poi.pois);
+  const popup = createPopup(input, studio);
   const hud = createHUD(seed, input.isTouch);
   // Navigation radar: the whole playfield with POI dots + the tank's heading.
   const minimap = createMinimap(ctx, poi.pois, input.isTouch);
@@ -217,6 +226,7 @@ async function boot(): Promise<void> {
     visited.add(id);
     hud.setSites(visited.size, totalSites);
     minimap.setVisited(id);
+    poi.setVisited(id);
     if (visited.size === totalSites && totalSites > 0) {
       const check = window.setInterval(() => {
         if (!popup.isOpen) {
@@ -228,7 +238,7 @@ async function boot(): Promise<void> {
   }
 
   const projectiles = createProjectiles(ctx, fx, poi, water, scenery, (p) => {
-    popup.open(p.site);
+    popup.open(p);
     markVisited(p.site.id);
   });
 
