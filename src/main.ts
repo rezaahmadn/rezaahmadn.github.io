@@ -222,8 +222,7 @@ async function boot(): Promise<void> {
   studio.warmUp(poi.pois);
   const popup = createPopup(input, studio);
   const hud = createHUD(seed, input.isTouch);
-  // Navigation radar: the whole playfield with POI dots + the tank's heading.
-  const minimap = createMinimap(ctx, poi.pois, input.isTouch, roads);
+  const minimap = createMinimap(ctx, poi.pois, roads);
   const visited = new Set<string>();
   const totalSites = poi.pois.length;
   hud.setSites(0, totalSites);

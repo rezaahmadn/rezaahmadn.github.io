@@ -1,148 +1,267 @@
 /* ============================================================
-   HUD: small dark panels, readable over any ground
+   HUD: what is on screen while driving. Wide screens keep the
+   controls on the left and the map over the sites on the right;
+   small ones have the sites on the left, over the controls.
    ============================================================ */
-.hud-panel {
-  position: fixed;
-  left: calc(14px + var(--safe-left));
-  z-index: 12;
-  padding: 8px 12px;
-  border: 1px solid rgba(231, 236, 243, 0.12);
-  border-radius: 10px;
-  background: var(--hud-back);
-  color: var(--ink);
-  font-size: 13px;
-  line-height: 1.5;
-  letter-spacing: 0.02em;
-  pointer-events: none;
+:root {
+  --hud-gap: 18px;
+  --map: 176px;
+}
+#hud {
+  inset: calc(var(--hud-gap) + var(--safe-top)) calc(var(--hud-gap) + var(--safe-right)) auto
+    calc(var(--hud-gap) + var(--safe-left));
+  display: grid;
+  grid-template: 'controls map' auto 'controls sites' auto / minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  -webkit-user-select: none;
   user-select: none;
 }
 .hud {
-  top: calc(14px + var(--safe-top));
+  grid-area: controls;
+  justify-self: start;
+  width: max-content;
 }
-.hud .keys {
+.sites {
+  grid-area: sites;
+  justify-self: end;
+}
+.minimap {
+  grid-area: map;
+  justify-self: end;
+}
+
+/* --- Controls -------------------------------------------------- */
+.hud {
+  --pad-y: 10px;
+  --pad-x: 12px;
+  --lip: 6px;
+  font-size: 16px;
+}
+.keys {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 14px;
+  align-items: center;
+}
+.keys[hidden] {
+  display: none;
+}
+.caps {
   display: flex;
-  gap: 2px 14px;
-  flex-wrap: wrap;
+  gap: 6px;
+}
+.key.wide {
+  flex: 1;
 }
 .hud b {
-  font-family: var(--mono);
-  color: var(--accent);
-  font-weight: 600;
+  font-weight: 900;
 }
-.hud .keys,
-.hud b,
-.classic-link {
-  transition: color 600ms ease;
-}
-.hud.dim .keys,
-.hud.dim b,
-.hud.dim .classic-link {
-  color: var(--ink-dim);
-}
-.classic-link {
-  color: var(--ink);
-  text-decoration: none;
-  pointer-events: auto;
-}
-.hud .classic-link:hover {
-  color: var(--accent);
-}
-.status {
-  bottom: calc(14px + var(--safe-bottom));
-  font-family: var(--mono);
-  font-size: 12px;
-}
-.seed {
-  pointer-events: auto;
-  cursor: pointer;
-}
-.seed:hover {
-  color: var(--accent);
-}
-.seed.copied {
-  color: var(--accent-2);
-}
-/* The radar and the sound button share the top edge. */
-@media (max-width: 520px) {
-  .hud {
-    max-width: calc(100vw - 174px - var(--safe-left) - var(--safe-right));
-    font-size: 12px;
-  }
-  body.is-touch .hud {
-    max-width: calc(100vw - 134px - var(--safe-left) - var(--safe-right));
-  }
-}
-
-/* ============================================================
-   Audio mute toggle
-   Top-right round button — clear of the HUD (top-left) and the
-   seed chip (bottom-right). Re-enables pointer events over the
-   pointer-events:none #ui overlay.
-   ============================================================ */
-#audio-ctl {
-  pointer-events: none;
-}
-.mute-btn {
-  position: fixed;
-  top: calc(14px + var(--safe-top));
-  right: calc(14px + var(--safe-right));
-  left: auto;
-  bottom: auto;
-  z-index: 40;
-  pointer-events: auto;
+.hud-more {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
+  gap: 16px;
+  margin-top: 6px;
+}
+.folded .hud-more {
+  margin: -4px 0;
+}
+.hud-toggle,
+.classic-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
   padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: rgba(16, 21, 31, 0.55);
-  color: var(--ink);
-  font-size: 18px;
-  line-height: 1;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--white);
+  font: 900 15px/1.2 var(--font);
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  user-select: none;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  transition: transform 80ms ease, background 120ms ease, border-color 120ms ease;
+  pointer-events: auto;
 }
-.mute-btn:hover {
-  border-color: var(--accent);
-  background: rgba(29, 38, 55, 0.7);
+.hud-toggle[hidden] {
+  display: none;
 }
-.mute-btn:active {
-  transform: translateY(1px);
+.hud-toggle:hover,
+.classic-link:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.hud-toggle:focus-visible,
+.classic-link:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 3px;
 }
 
-/* ============================================================
-   Navigation minimap (radar)
-   Top-right, tucked below the mute button (top:14 + 40px tall).
-   Purely a HUD indicator — pointer-events stay off so it never
-   eats touches over the canvas.
-   ============================================================ */
-.minimap {
+/* --- Sites ----------------------------------------------------- */
+.sites {
+  --pad-y: 9px;
+  --pad-x: 13px;
+  --lip: 6px;
+}
+.sites-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 7px;
+  font: 900 16px/1.25 var(--font);
+  white-space: nowrap;
+}
+.seed {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+/* The whole panel is the button's target. */
+.seed::after {
+  content: '';
+  position: absolute;
+  inset: -12px -60px -30px -14px;
+}
+.seed:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.seed:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.seed.copied {
+  color: var(--green);
+  text-decoration: none;
+}
+.houses {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  justify-content: space-between;
+  gap: 5px 6px;
+}
+.houses svg {
+  display: block;
+}
+@keyframes hop {
+  30% {
+    transform: translateY(-9px) scale(1.12);
+  }
+  60% {
+    transform: translateY(0) scale(1.08, 0.86);
+  }
+}
+.hop {
+  transform-origin: 50% 100%;
+  animation: hop 460ms ease-out 200ms;
+}
+/* A shell opens a card over the panel: hop when the player is back. */
+body:has(dialog[open]) .hop {
+  animation-play-state: paused;
+}
+
+/* --- Sound ------------------------------------------------------ */
+.mute-btn {
+  --pad-x: 0px;
+  --pad-y: 0px;
+  --lip: 6px;
   position: fixed;
-  top: calc(64px + var(--safe-top));
-  right: calc(14px + var(--safe-right));
-  left: auto;
-  bottom: auto;
-  z-index: 13;
-  pointer-events: none;
-  user-select: none;
+  top: calc(var(--hud-gap) + var(--safe-top));
+  right: calc(var(--hud-gap) + var(--map) + 12px + var(--safe-right));
+  width: 52px;
+  min-height: 52px;
+  border-radius: 15px;
+}
+
+/* --- Map -------------------------------------------------------- */
+.minimap {
+  width: var(--map);
+  height: var(--map);
+  padding: 5px;
+  border: 4px solid var(--navy);
   border-radius: 50%;
-  /* Slightly see-through so it recedes behind the intro/radio dialog when they
-     overlap, rather than competing with it. */
-  opacity: 0.82;
-  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
+  background: var(--white);
+  box-shadow: 0 8px 14px rgba(20, 28, 20, 0.32);
 }
 .minimap canvas {
   display: block;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
 }
-@media (max-width: 520px) {
-  .minimap {
-    top: calc(60px + var(--safe-top));
+
+@media (max-width: 700px), (max-height: 500px) {
+  :root {
+    --hud-gap: 10px;
+    --map: 112px;
+  }
+  #hud {
+    grid-template: 'sites map' auto 'controls map' auto / minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .sites {
+    --pad-y: 6px;
+    --pad-x: 10px;
+    --lip: 5px;
+    justify-self: start;
+  }
+  .sites-head {
+    margin-bottom: 5px;
+    font-size: 14px;
+  }
+  .houses {
+    gap: 4px;
+  }
+  .houses svg {
+    width: 20px;
+    height: 16px;
+  }
+  .hud {
+    --pad-y: 6px;
+    --lip: 5px;
+    font-size: 14px;
+  }
+  .keys {
+    gap: 5px 12px;
+  }
+}
+/* Upright phones have no room beside the map. */
+@media (max-width: 700px) {
+  .mute-btn {
+    top: calc(var(--hud-gap) + var(--map) + 8px + var(--safe-top));
+    right: calc(var(--hud-gap) + var(--safe-right));
+  }
+}
+/* On phones held sideways the middle of the left side is for the thumb and the messages. */
+@media (max-height: 500px) and (min-width: 560px) {
+  #hud {
+    grid-template: 'sites controls map' auto / auto 1fr auto;
+  }
+}
+/* The link is a full touch target, so its plate needs no padding of its own. */
+body.is-touch .hud-more {
+  margin: -8px 0 -10px;
+}
+body.is-touch .classic-link,
+body.is-touch .hud-toggle {
+  min-height: 48px;
+}
+/* The intro says the same in its own bubble. */
+body.is-touch:has(.bubble:not(.hidden)) .keys {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hop {
+    animation: none;
   }
 }

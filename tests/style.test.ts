@@ -72,12 +72,19 @@ describe('field report styles', () => {
 });
 
 describe('HUD styles', () => {
-  it('stays readable over the brightest ground, dimmed or not', () => {
-    const [r, g, b, a] = (vars.get('--hud-back') ?? '').match(/[\d.]+/g)?.map(Number) ?? [];
-    const overWhite = [r, g, b].map((c) => Math.round(c * a + 255 * (1 - a)).toString(16).padStart(2, '0')).join('');
-    expect(rule('.hud-panel').get('background')).toBe('var(--hud-back)');
-    for (const text of ['--ink', '--ink-dim', '--accent', '--accent-2']) {
-      expect(contrast(vars.get(text) ?? '', overWhite), text).toBeGreaterThanOrEqual(4.5);
+  it('stands on solid plates, so it reads over the brightest ground', () => {
+    expect(rule('.plate').get('background')).toBe('var(--face)');
+    expect([...css.matchAll(/--face: ([^;]+);/g)].map(([, face]) => face).join()).not.toMatch(/rgba|transparent/);
+  });
+
+  it.each([
+    ['.classic-link', '--blue'],
+    ['.seed.copied', '--cream'],
+  ])('%s has a contrast of at least 4.5:1', (selector, face) => {
+    const all = [...css.matchAll(new RegExp(`${selector.replace(/\./g, '\\.')} \\{[^}]*?[^-]color: var\\((--[\\w-]+)\\)`, 'g'))];
+    expect(all.length).toBeGreaterThan(0);
+    for (const [, name] of all) {
+      expect(contrast(vars.get(name) ?? '', vars.get(face) ?? '')).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

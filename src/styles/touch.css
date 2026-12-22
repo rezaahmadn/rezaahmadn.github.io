@@ -1,72 +1,100 @@
 /* ============================================================
-   Touch controls
+   Touch controls: a stick that rests in the left corner and
+   comes to the thumb, and FIRE in the right one.
    ============================================================ */
 #touch-controls {
+  --corner: calc(14px + var(--safe-bottom));
   inset: 0;
   pointer-events: none;
 }
 .joystick {
   position: absolute;
+  left: calc(64px + var(--safe-left));
+  top: calc(100% - 50px - var(--corner));
   width: 112px;
   height: 112px;
+  border: 3px solid var(--navy);
   border-radius: 50%;
-  border: 2px solid rgba(231, 236, 243, 0.28);
-  background: rgba(16, 21, 31, 0.35);
+  background: rgba(28, 37, 65, 0.3);
+  box-shadow: inset 0 0 0 6px var(--cream);
   pointer-events: none;
-  transform: translate(-50%, -50%);
+  /* At rest it is as big as FIRE. */
+  transform: translate(-50%, -50%) scale(0.9);
   touch-action: none;
+}
+.joystick.held {
+  transform: translate(-50%, -50%);
 }
 .joystick .nub {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 52px;
-  height: 52px;
-  margin: -26px 0 0 -26px;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 3px solid var(--navy);
   border-radius: 50%;
-  background: rgba(231, 236, 243, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: var(--blue);
+  box-shadow:
+    inset 0 0 0 3px var(--white),
+    inset 0 -9px 0 0 var(--blue-lip);
 }
 .fire-btn {
+  --lip: 8px;
   position: absolute;
-  right: calc(24px + var(--safe-right));
-  bottom: calc(30px + var(--safe-bottom));
-  width: 72px;
-  height: 72px;
+  right: calc(14px + var(--safe-right));
+  bottom: var(--corner);
+  display: grid;
+  place-items: center;
+  width: 100px;
+  height: 100px;
+  padding: 0 0 9px;
   border-radius: 50%;
+  font: 900 21px/1 var(--font);
   pointer-events: auto;
   touch-action: none;
-  border: 2px solid var(--accent);
-  background: radial-gradient(circle at 50% 40%, rgba(232, 162, 61, 0.35), rgba(16, 21, 31, 0.6));
-  color: var(--accent);
-  font-weight: 800;
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   user-select: none;
-  overflow: hidden;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    translate 90ms ease-out,
+    box-shadow 90ms ease-out;
 }
+.fire-btn.down {
+  translate: 0 5px;
+  box-shadow:
+    inset 0 0 0 var(--rim) var(--white),
+    inset 0 calc(-1 * (3px + var(--rim))) 0 0 var(--red-lip),
+    0 2px 4px rgba(20, 28, 20, 0.35);
+}
+.fire-btn span {
+  position: relative;
+}
+/* The part still loading is dark. */
 .fire-btn .sweep {
   position: absolute;
-  inset: 0;
+  inset: 3px;
   border-radius: 50%;
-  background: conic-gradient(rgba(16, 21, 31, 0.72) var(--sweep, 0deg), transparent 0deg);
+  background: conic-gradient(rgba(28, 37, 65, 0.6) var(--sweep, 0deg), transparent 0deg);
   pointer-events: none;
 }
 .rotate-hint {
-  position: fixed;
+  --pad-x: 8px;
+  --pad-y: 5px;
+  --lip: 5px;
+  position: absolute;
   left: 50%;
-  bottom: calc(120px + var(--safe-bottom));
-  transform: translateX(-50%);
+  bottom: var(--corner);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 124px;
+  border-radius: 15px;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
   pointer-events: auto;
-  background: rgba(16, 21, 31, 0.75);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 12px;
-  color: var(--ink-dim);
+  transform: translateX(-50%);
   transition: opacity 300ms ease;
 }
 .rotate-hint.hidden {
@@ -74,10 +102,8 @@
   pointer-events: none;
 }
 
-/* touch-only visibility helpers modules may use */
-.touch-only {
-  display: none;
-}
-body.is-touch .touch-only {
-  display: block;
+@media (prefers-reduced-motion: reduce) {
+  .fire-btn {
+    transition: none;
+  }
 }
