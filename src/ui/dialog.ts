@@ -28,7 +28,7 @@ const STEPS: Step[] = [
       'Controls, listen up: left stick drives. Drag the right side to swing the turret. Tap FIRE. Go on — squeeze one off. Over.',
   },
   {
-    text: "No missions. No score. No ending. See a building with a floating sign? That's one of my projects, or a landmark about how I work — put a shell near it and I'll send you the field report. Out.",
+    text: "No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.",
   },
 ];
 

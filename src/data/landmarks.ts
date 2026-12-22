@@ -35,7 +35,7 @@ const LANDMARKS: Landmark[] = [
     title: 'AI workshop',
     text: AI_WORKSHOP_TEXT,
     radioLine:
-      'AI workshop on your flank. That line runs spec, plan, implement, verify, ship — agents do the legwork, every release still needs my sign-off. Fire for the briefing. Over.',
+      'Assembly line on your flank, five stations: spec, plan, implement, verify, ship. Agents do the legwork, and they stop at the first mismatch. Fire for the briefing. Over.',
     building: 'ai-workshop',
     chips: ['spec', 'plan', 'implement', 'verify', 'ship'],
     chipsLabel: 'BUILD LOOP',
@@ -45,7 +45,7 @@ const LANDMARKS: Landmark[] = [
     title: 'Résumé post office',
     text: 'Pick up my résumé here: my experience and skills in one PDF.',
     radioLine:
-      'Post office ahead. My service record is waiting in the mailbox — one PDF. Shell it to collect. Over.',
+      'Post office ahead, with a red mailbox. My résumé is waiting inside, one PDF. Shell it to collect. Over.',
     building: 'post-office',
     url: RESUME_URL,
     ctaLabel: `Open ${RESUME_LABEL} →`,
@@ -55,7 +55,7 @@ const LANDMARKS: Landmark[] = [
     title: 'Japan signpost',
     text: JAPAN_TEXT,
     radioLine:
-      'Signpost, soldier. Every arrow on it points somewhere in Japan — that is where I am headed. Fire for the details. Over.',
+      'Signpost, soldier, and a packed suitcase. I am open to English-speaking roles anywhere in Japan, and to moving there. Fire for the details. Over.',
     building: 'japan-signpost',
     url: EMAIL_URL,
     ctaLabel: '✉ Open a channel',

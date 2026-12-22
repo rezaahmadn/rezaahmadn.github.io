@@ -56,7 +56,7 @@ const PROJECTS: Project[] = [
     building: 'wallet-bank',
     featured: true,
     radioLine:
-      "That's J-Wallet HQ, soldier. A crypto wallet for Indonesia — live on Google Play. Fire on it for the field report. Over.",
+      "Bank, main branch, the one with the giant phone. That's J-Wallet, a wallet and payment app for Indonesia, live on Google Play. Fire for the field report. Over.",
   },
   {
     id: 'jwallet-miniapp',
@@ -67,7 +67,7 @@ const PROJECTS: Project[] = [
     url: 'https://t.me/JagadWalletBot',
     building: 'wallet-branch',
     radioLine:
-      'Telegram outpost ahead. We rebuilt the entire wallet inside Telegram at ninety percent parity. Shell it for details. Over.',
+      'Bank, mini branch, the one with the paper plane. Same wallet, now inside Telegram, at about ninety percent feature parity. Put a shell on it. Over.',
   },
   {
     id: 'jwallet-backend',
@@ -78,7 +78,7 @@ const PROJECTS: Project[] = [
     // No public link — internal backend. The popup shows CLASSIFIED instead.
     building: 'wallet-vault',
     radioLine:
-      'That bunker runs the backend — settlements, escrow, payment rails. Rock solid under fire. Take the shot. Over.',
+      "That's the bank vault, soldier. Behind the vault door sits the engine of J-Wallet: escrow workers and crypto-to-fiat settlement. Test the walls. Over.",
   },
   {
     id: 'easyidrbot',
@@ -89,7 +89,7 @@ const PROJECTS: Project[] = [
     url: 'https://t.me/easyIDRBot',
     building: 'bot-station',
     radioLine:
-      'Comms relay station. Built a Telegram bot for Coinfest Asia — kept serving long after the conference ended. Light it up. Over.',
+      "Robot radio station ahead, mast still on air. The robot is a Telegram bot made for the Coinfest Asia conference, and it stayed on as Jagad's onboarding path. Light it up. Over.",
   },
   {
     id: 'adx-asia-2026',
@@ -100,7 +100,7 @@ const PROJECTS: Project[] = [
     // Internal tools — nothing public to link. The popup shows CLASSIFIED.
     building: 'office-hq',
     radioLine:
-      'Back at ADX, second tour. Internal ops apps — approvals, audit trails, dashboards. Contents classified, target still valid. Over.',
+      'ADX head office, the one with the giant approval stamp. Inside: internal apps for approvals, permissions and reports, built from requirements to production. Classified, but a valid target. Fire. Over.',
   },
   {
     id: 'adx-asia',
@@ -111,7 +111,7 @@ const PROJECTS: Project[] = [
     url: 'https://adxasia.co.id/',
     building: 'billboard-yard',
     radioLine:
-      'Old ADX garrison, my first tour. Vue.js ops platform and a landing-page rework. One round, on target. Over.',
+      'Billboard yard, soldier. ADX Asia, 2022: the crates are Stack, their operations app, and the fresh poster is the landing page rework. One round, on target. Over.',
   },
   {
     id: 'commander-hq',
@@ -122,7 +122,7 @@ const PROJECTS: Project[] = [
     url: LINKEDIN_URL,
     building: 'command-post',
     radioLine:
-      "That's my HQ, soldier. The full story on your commander is inside. Knock first — with the cannon. Over.",
+      "That's my command post, soldier. Four stripes for four-plus years across web and mobile, shipped end to end. Knock first, with the cannon. Over.",
     classicHidden: true, // the classic page's About section already covers this
   },
   {
@@ -134,7 +134,7 @@ const PROJECTS: Project[] = [
     url: 'https://rezaahmadn.github.io/kikitori/',
     building: 'listening-booth',
     radioLine:
-      'Listening booth ahead. It catches Japanese off the anime feed and decodes it on-device — nothing leaves the booth. Take the shot. Over.',
+      'Listening booth ahead, TV on the counter. kikitori looks up Japanese words while you watch anime, and nothing leaves your own device. Take the shot. Over.',
     featured: true,
   },
   {
@@ -146,7 +146,7 @@ const PROJECTS: Project[] = [
     url: 'https://github.com/rezaahmadn/TrayFold',
     building: 'fold-hangar',
     radioLine:
-      'Hangar ahead, doors folding. TrayFold tucks menu-bar clutter away from the notch — no network lines in or out. Knock with the cannon. Over.',
+      'Folding hangar, black notch over the door. TrayFold gives notched MacBooks a Windows-style tray in the menu bar, no network needed. Knock with the cannon. Over.',
   },
   {
     id: 'dumb-dumb-man',
@@ -156,7 +156,7 @@ const PROJECTS: Project[] = [
     url: 'https://dumb-dumb-man.netlify.app',
     building: 'arcade-hall',
     radioLine:
-      "Arcade hall, soldier — watch the floor, it's booby-trapped. A two-player trap board game, built for phones. Fire from range. Over.",
+      'Arcade hall, soldier, and mind the trapdoor. dumb-dumb-man is a two-player online board game full of traps, made for phones first. Fire from range. Over.',
     featured: true,
   },
   {
@@ -167,7 +167,7 @@ const PROJECTS: Project[] = [
     url: 'https://github.com/rezaahmadn/Slice',
     building: 'clock-tower',
     radioLine:
-      'Clock tower, tomato on top. Slice is a Pomodoro timer that lives in the macOS menu bar. Time on target: now. Over.',
+      'Clock tower, tomato on the roof. Slice is a minimal Pomodoro timer that lives in the macOS menu bar. Time on target: now. Over.',
   },
   {
     id: 'pour',
@@ -178,7 +178,7 @@ const PROJECTS: Project[] = [
     url: 'https://github.com/rezaahmadn/pour',
     building: 'water-tower',
     radioLine:
-      "Water tower ahead. pour runs one anonymous, append-only timeline on Cloudflare Workers — what's poured in stays in. Fire away. Over.",
+      'Water tower ahead, with a chain around it. pour is one shared, anonymous timeline: posts go in and stay in. Fire away. Over.',
   },
   // --- Classic page only (gameHidden): smaller builds that don't need a building.
   {
