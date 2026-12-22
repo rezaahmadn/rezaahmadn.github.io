@@ -62,19 +62,10 @@
 
 .who-plate {
   --pad-y: 9px;
-}
-.who-plate p {
   margin: 0;
-}
-.who-plate .name {
   font-weight: 900;
   font-size: 22px;
   line-height: 1.25;
-}
-.who-plate .tagline {
-  font-size: 16px;
-  line-height: 1.35;
-  text-wrap: balance;
 }
 
 .choices {
@@ -212,12 +203,7 @@
   }
   .who-plate {
     border-radius: 22px;
-  }
-  .who-plate .name {
     font-size: 28px;
-  }
-  .who-plate .tagline {
-    font-size: 19px;
   }
   .choices {
     justify-self: center;

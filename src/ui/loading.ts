@@ -2,12 +2,13 @@
  * ui/loading.ts — start screen (PRD §8.1).
  *
  * Over a picture of the real game (already in index.html, so it shows before
- * this script runs): the title in bricks, a plate with name, role and stack, two
+ * this script runs): the title in bricks, a plate with the name, two
  * choices and the contact links. While assets load, a progress bar stands where
  * "Press start" will be; everything else works from the first moment.
  *
  * The pixel tank is a menu cursor, as in the 8-bit game: it points at the
- * focused or hovered choice, and the up and down arrows move it.
+ * focused or hovered choice, and the up and down arrows move it. Enter and Space
+ * press it; no other key starts the game, so shortcuts such as Cmd+R stay safe.
  *
  * hide() plays a Battle City-style stage wipe: gray curtains close over the
  * start screen, a "STAGE 1" card shows, then the curtains open onto the world.
@@ -23,14 +24,10 @@ import {
   NAME,
   RESUME_LABEL,
   RESUME_URL,
-  ROLE,
-  STACK,
 } from '../data/profile';
 import { brickWord, sprite } from './pixels';
 
 const TITLE = 'PLAYER 2';
-/** Lines break between technologies, not inside one. */
-const TAGLINE = `${ROLE}. ${STACK.replace(/ /g, '\u00a0').replace(/\u00a0·\u00a0/g, ', ')}`;
 const START_LABEL = 'Press start';
 const CLASSIC_LABEL = 'Just the facts';
 const CLASSIC_HREF = 'classic.html';
@@ -58,10 +55,7 @@ export function createLoading(): LoadingUI {
   wrap.className = 'loading';
   wrap.innerHTML = `
     <h1></h1>
-    <div class="who-plate plate green">
-      <p class="name"></p>
-      <p class="tagline"></p>
-    </div>
+    <p class="who-plate plate green"></p>
     <div class="choices">
       <div class="progress plate stone" role="progressbar" aria-label="Loading">
         <div class="bar"><span></span></div>
@@ -84,8 +78,7 @@ export function createLoading(): LoadingUI {
   };
   title.append(lines('title-wide', [TITLE]), lines('title-tall', TITLE.split(' ')));
 
-  (wrap.querySelector('.name') as HTMLElement).textContent = NAME;
-  (wrap.querySelector('.tagline') as HTMLElement).textContent = TAGLINE;
+  (wrap.querySelector('.who-plate') as HTMLElement).textContent = NAME;
 
   const linksEl = wrap.querySelector('.load-links') as HTMLElement;
   for (const l of LINKS) {
@@ -152,23 +145,18 @@ export function createLoading(): LoadingUI {
         resolve();
       };
       const onKey = (e: KeyboardEvent): void => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           choices[e.key === 'ArrowUp' ? 0 : 1].focus();
           return;
         }
-        // Enter presses what has the focus; with no focus, what the tank points at.
-        if (e.key === 'Enter' && !wrap.contains(document.activeElement)) {
+        // With a focus the browser presses that; without one, press what the tank points at.
+        if ((e.key === 'Enter' || e.key === ' ') && !wrap.contains(document.activeElement)) {
           e.preventDefault();
           chosen.click();
-          return;
         }
-        // Let keyboard users Tab/activate the links without launching the game.
-        if (e.key === 'Tab' || e.key === 'Shift' || e.key === 'Enter') return;
-        finish();
       };
-      // Start button + most keys. (Clicks elsewhere do nothing — the facts and
-      // contact links must stay ordinary navigations.)
       startBtn.addEventListener('click', finish);
       window.addEventListener('keydown', onKey);
     });
