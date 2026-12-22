@@ -163,6 +163,7 @@ export function createPOIs(
       radius: POI_RADIUS,
       top: topY,
       mesh,
+      clues: building.clues,
     };
     pois.push(poi);
     entries.push({

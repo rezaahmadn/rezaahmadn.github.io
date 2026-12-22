@@ -86,5 +86,6 @@ export function createTerrain(
   return {
     sampleGround,
     mesh: groundMeshes[0],
+    prepare: () => ({ distance: () => Infinity }),
   };
 }

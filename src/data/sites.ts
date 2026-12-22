@@ -6,6 +6,7 @@
 
 import { getGameProjects, type PoiBuilding } from './projects';
 import { getLandmarks } from './landmarks';
+import { PLACES, isSiteBuilding, type Place } from './places';
 
 export type SiteKind = 'project' | 'landmark';
 
@@ -23,10 +24,15 @@ export interface Site {
   ctaLabel?: string;
   radioLine?: string;
   building: PoiBuilding;
+  /** What the building is and what its props mean; scenery fallbacks have none. */
+  place?: Place;
 }
 
 /** Buildings the 100×100 terrain fits readably, projects and landmarks together. */
 export const MAX_GAME_SITES = 15;
+
+const placeOf = (building: PoiBuilding): Place | undefined =>
+  isSiteBuilding(building) ? PLACES[building] : undefined;
 
 /** Projects first (data order), then landmarks. */
 export function getGameSites(): Site[] {
@@ -40,6 +46,7 @@ export function getGameSites(): Site[] {
     radioLine: p.radioLine,
     // validateProjects() always fills building in.
     building: p.building ?? 'wrecked-building',
+    place: placeOf(p.building ?? 'wrecked-building'),
   }));
   const landmarks: Site[] = getLandmarks().map((l) => ({
     id: l.id,
@@ -52,6 +59,7 @@ export function getGameSites(): Site[] {
     ctaLabel: l.ctaLabel,
     radioLine: l.radioLine,
     building: l.building,
+    place: placeOf(l.building),
   }));
   return [...projects, ...landmarks];
 }

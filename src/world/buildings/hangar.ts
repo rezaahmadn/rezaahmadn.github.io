@@ -105,6 +105,7 @@ export const buildFoldHangar: Builder = (k) => {
 
   return {
     collider: 3.4,
+    clues: [],
     update(time: number) {
       const a = foldAmount(time) * FOLD_MAX;
       // Leaf 1 swings out about the jamb; leaf 2 folds back against it.

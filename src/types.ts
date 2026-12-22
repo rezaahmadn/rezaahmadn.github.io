@@ -38,6 +38,8 @@ export interface PlacedPOI {
   /** World Y of the building's top — used to gate mid-air hit tests (§5.5). */
   top: number;
   mesh: THREE.Object3D;
+  /** Where each of the site's clues stands, in the mesh's local space (same order). */
+  clues: readonly THREE.Vector3[];
 }
 
 /** A chosen POI location before the building mesh is instantiated. */
@@ -56,12 +58,6 @@ export type AssetKey =
   | 'terrain'
   | 'wrecked-building'
   | 'low-poly-house'
-  | 'low-poly-bank'
-  | 'watchtower'
-  | 'concrete-bunker'
-  | 'relay-station'
-  | 'billboard-tower'
-  | 'command-post'
   | 'low-poly-tree'
   | 'lowpoly-oak-tree'
   | 'low-poly-bush'
@@ -124,6 +120,8 @@ export interface FXSystem {
 export interface TerrainSystem {
   sampleGround(x: number, z: number): GroundSample;
   mesh: THREE.Object3D;
+  /** Level the lots, lay the roads between them and paint both onto the ground. */
+  prepare(spots: readonly PoiSpot[]): RoadNet;
 }
 
 export interface WaterSystem {
@@ -131,10 +129,28 @@ export interface WaterSystem {
   addRipple(x: number, z: number, amp: number): void;
 }
 
+/** The roads between sites, as seen by anything that must stay off them. */
+export interface RoadNet {
+  /** Distance from (x, z) to the nearest road edge; negative on the road. */
+  distance(x: number, z: number): number;
+}
+
+/** Trees, bushes, houses and vehicles that react to the tank and its shells. */
+export interface ScenerySystem {
+  update(dt: number, tankPos: THREE.Vector3): void;
+  /** True if a shell at `p` moving along `dir` hit something, which then reacts. */
+  hitTest(p: THREE.Vector3, dir: THREE.Vector3): boolean;
+}
+
+export interface GrassSystem {
+  update(dt: number, tankPos: THREE.Vector3): void;
+}
+
 export interface ScatterResult {
   colliders: Collider[];
   poiSpots: PoiSpot[];
   decoration: THREE.Object3D[];
+  scenery: ScenerySystem;
 }
 
 export interface POISystem {

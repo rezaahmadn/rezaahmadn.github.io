@@ -21,12 +21,13 @@ import {
   CAMERA_OFFSET,
   FIRE_COOLDOWN,
 } from './config';
-import type { GameContext, Collider } from './types';
+import type { GameContext, Collider, RoadNet } from './types';
 import { createAssetLibrary } from './util/assets';
 import { initRng } from './util/rng';
 import { createTerrain } from './world/terrain';
 import { createWater } from './world/water';
 import { generateWorld } from './world/scatter';
+import { createGrass } from './world/grass';
 import { createPOIs } from './world/poi';
 import { createInput } from './input';
 import { createRadio } from './ui/radio';
@@ -41,7 +42,7 @@ import { createPopup } from './ui/popup';
 import { createHUD } from './ui/hud';
 import { createMinimap } from './ui/minimap';
 import { createSun, SHADOW_HALF_EXTENT } from './world/sun';
-import { readShowcase, readSpawn } from './devflags';
+import { measureFrames, readShowcase, readSpawn } from './devflags';
 import { SITE_LOT_RADIUS } from './config';
 
 // --- Canvas -----------------------------------------------------------------
@@ -153,7 +154,9 @@ async function boot(): Promise<void> {
 
   // 4) Water (single shared instance) and the procedural world layout.
   const water = createWater(scene, assets);
-  const { poiSpots } = generateWorld(ctx);
+  let roads: RoadNet | undefined;
+  const { poiSpots, scenery } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)));
+  const grass = createGrass(ctx, poiSpots, roads);
 
   // 5) Input, radio, and POIs. The radio needs input (its finale pauses the
   //    game); POIs need the radio for proximity quips. canTalk defers reading
@@ -224,7 +227,7 @@ async function boot(): Promise<void> {
     }
   }
 
-  const projectiles = createProjectiles(ctx, fx, poi, water, (p) => {
+  const projectiles = createProjectiles(ctx, fx, poi, water, scenery, (p) => {
     popup.open(p.site);
     markVisited(p.site.id);
   });
@@ -283,6 +286,8 @@ async function boot(): Promise<void> {
     _shadowCenter.copy(viewTarget).addScaledVector(_viewDir, SHADOW_FAR_BIAS * viewZoom);
     sun.update(_shadowCenter);
     water.update(dt);
+    grass.update(dt, tank.position);
+    scenery.update(dt, tank.position);
     projectiles.update(dt);
     poi.update(dt, tank.position);
     fx.update(dt);
@@ -296,6 +301,9 @@ async function boot(): Promise<void> {
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   }
+
+  // Dev-only: cost of drawing the current view, for before/after comparisons.
+  if (showcase) (window as unknown as Record<string, unknown>).__perf = () => measureFrames(renderer, scene, camera);
 
   tick();
 }

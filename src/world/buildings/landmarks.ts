@@ -97,6 +97,7 @@ export const buildAIWorkshop: Builder = (k) => {
 
   return {
     collider: 3.6,
+    clues: [],
     update(time: number) {
       crates.node.position.x = -beltLen / 2 + 0.5 + ((time * BELT_SPEED) % CRATE_SPACING);
       arm.node.rotation.y = Math.sin(time * 1.1) * 0.7;
@@ -169,6 +170,7 @@ export const buildPostOffice: Builder = (k) => {
 
   return {
     collider: 2.8,
+    clues: [],
     update(time: number) {
       // Flag up for a few seconds every 8 s: "you've got mail".
       const up = time % 8 < 4.5;
@@ -248,5 +250,5 @@ export const buildJapanSignpost: Builder = (k) => {
   for (let i = 0; i < 4; i++) {
     k.cyl(0.3, 0.34, 0.06, 6, k.vary(P.stone, 0.1), { x: 0.2 * (i % 2 ? 1 : -1), y: 0.14, z: 1.5 + i * 0.75, ry: i });
   }
-  return { collider: 1.2 };
+  return { collider: 1.2, clues: [] };
 };

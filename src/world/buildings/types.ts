@@ -9,6 +9,11 @@ import type { Kit } from './kit';
 export interface BuilderResult {
   /** Radius of the solid core the tank collides with (props outside are drive-through). */
   collider: number;
+  /**
+   * Where each clue of the site's Place (data/places.ts) stands, in the same
+   * order: a point on the prop, building space. The popup pins its numbers here.
+   */
+  clues: ReadonlyArray<readonly [x: number, y: number, z: number]>;
   /** Idle animation, called every frame with the elapsed time in seconds. */
   update?: (time: number) => void;
 }
@@ -23,5 +28,6 @@ export interface Building {
   /** Largest xz distance of any geometry from the origin (any yaw) — the lot. */
   radius: number;
   collider: number;
+  clues: readonly THREE.Vector3[];
   update?: (time: number) => void;
 }

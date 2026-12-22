@@ -120,6 +120,7 @@ export const buildClockTower: Builder = (k) => {
 
   return {
     collider: 2.2,
+    clues: [],
     update(time: number) {
       // A visible sweep: one turn every 25 s (a Pomodoro, sped up 60×).
       const a = -(time / 25) * TAU;
@@ -220,6 +221,7 @@ export const buildWaterTower: Builder = (k) => {
 
   return {
     collider: 2.4,
+    clues: [],
     update(time: number) {
       stream.node.scale.x = 1 + Math.sin(time * 9) * 0.12;
       const t = (time * 0.8) % 1;

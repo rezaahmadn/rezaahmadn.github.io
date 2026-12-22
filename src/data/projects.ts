@@ -2,8 +2,8 @@
  * projects.ts — the single source of truth for POIs (PRD §7.3).
  *
  * IMPORTANT: keep this file free of imports from the rest of the app (pure data)
- * so editing it can never break game code. The one exception is ./profile,
- * which is pure data too. Everything downstream (POI count,
+ * so editing it can never break game code. The exceptions are ./profile and
+ * ./places, which are pure data too. Everything downstream (POI count,
  * placement, labels, hit zones, popups) derives from this array.
  *
  * To add a project: append one Project object with at least id/title/blurb/tech/url.
@@ -12,32 +12,14 @@
  * entries `gameHidden` (tests enforce the limit).
  */
 
+import type { SiteBuilding } from './places';
 import { LINKEDIN_URL } from './profile';
 
-/**
- * Buildings a site may use as its POI landmark. The first two are the generic
- * ambience models (the auto-assigned fallback for an entry with no `building`);
- * the next six are Reza's hand-modelled GLBs; the rest are procedural
- * (src/world/buildings/). Each game-visible project should get its own.
- */
-export type PoiBuilding =
-  | 'wrecked-building'
-  | 'low-poly-house'
-  | 'low-poly-bank'
-  | 'watchtower'
-  | 'concrete-bunker'
-  | 'relay-station'
-  | 'billboard-tower'
-  | 'command-post'
-  | 'listening-booth'
-  | 'fold-hangar'
-  | 'arcade-hall'
-  | 'office-hq'
-  | 'clock-tower'
-  | 'water-tower'
-  | 'ai-workshop'
-  | 'post-office'
-  | 'japan-signpost';
+/** Scenery models: the fallback for an entry with no `building` of its own. */
+export type SceneryBuilding = 'wrecked-building' | 'low-poly-house';
+
+/** Every building a site may use. Site buildings are described in ./places. */
+export type PoiBuilding = SceneryBuilding | SiteBuilding;
 
 export interface Project {
   id: string;
@@ -71,7 +53,7 @@ const PROJECTS: Project[] = [
       'A decentralized wallet and payment app for Indonesia — crypto top-ups, an IDR-backed stablecoin, everyday payments, and withdrawals to local banks and e-wallets. Live on Google Play.',
     tech: ['React Native', 'TypeScript', 'Solana', 'Zustand', 'Fastlane'],
     url: 'https://play.google.com/store/apps/details?id=to.jagad.wallet',
-    building: 'low-poly-bank',
+    building: 'wallet-bank',
     featured: true,
     radioLine:
       "That's J-Wallet HQ, soldier. A crypto wallet for Indonesia — live on Google Play. Fire on it for the field report. Over.",
@@ -83,7 +65,7 @@ const PROJECTS: Project[] = [
       'The mobile wallet ported into a TON-based Telegram Mini App at ~90% feature parity, with a from-scratch Storybook component library and deep Telegram WebApp SDK integration.',
     tech: ['React', 'TypeScript', 'Vite', 'styled-components', 'TON'],
     url: 'https://t.me/JagadWalletBot',
-    building: 'watchtower',
+    building: 'wallet-branch',
     radioLine:
       'Telegram outpost ahead. We rebuilt the entire wallet inside Telegram at ninety percent parity. Shell it for details. Over.',
   },
@@ -94,7 +76,7 @@ const PROJECTS: Project[] = [
       'The Node.js/TypeScript engine behind J-Wallet: crypto-to-fiat settlement, payment-link APIs, escrow workers, and bank virtual-account top-ups — with Jest/Supertest coverage.',
     tech: ['Node.js', 'TypeScript', 'Express', 'Prisma', 'Solana'],
     // No public link — internal backend. The popup shows CLASSIFIED instead.
-    building: 'concrete-bunker',
+    building: 'wallet-vault',
     radioLine:
       'That bunker runs the backend — settlements, escrow, payment rails. Rock solid under fire. Take the shot. Over.',
   },
@@ -105,7 +87,7 @@ const PROJECTS: Project[] = [
       "A Telegram bot built for the Coinfest Asia web3 conference that became Jagad's ongoing onboarding path — simple service access straight from Telegram.",
     tech: ['TypeScript', 'Telegram Bot API'],
     url: 'https://t.me/easyIDRBot',
-    building: 'relay-station',
+    building: 'bot-station',
     radioLine:
       'Comms relay station. Built a Telegram bot for Coinfest Asia — kept serving long after the conference ended. Light it up. Over.',
   },
@@ -127,7 +109,7 @@ const PROJECTS: Project[] = [
       'Landing page rework and "Stack", an operations-management app for an out-of-home advertising platform.',
     tech: ['Vue.js', 'SCSS', 'Node.js', 'Firebase'],
     url: 'https://adxasia.co.id/',
-    building: 'billboard-tower',
+    building: 'billboard-yard',
     radioLine:
       'Old ADX garrison, my first tour. Vue.js ops platform and a landing-page rework. One round, on target. Over.',
   },

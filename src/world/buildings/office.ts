@@ -83,6 +83,7 @@ export const buildOfficeHQ: Builder = (k) => {
 
   return {
     collider: 3.4,
+    clues: [],
     update(time: number) {
       flags.forEach((f, i) => (f.node.rotation.y = Math.sin(time * 1.3 + i) * 0.25));
     },

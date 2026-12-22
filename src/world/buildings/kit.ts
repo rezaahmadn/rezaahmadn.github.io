@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BAKED_MATERIAL } from '../../util/bake';
 import { makeRng } from '../../util/rng';
-import { createSignMesh, type SignRequest } from './signs';
+import { createSignMeshes, type SignRequest } from './signs';
 import { matrixOf, type At } from './transform';
 
 export type { At } from './transform';
@@ -263,8 +263,7 @@ function emit(state: KitState, isRoot: boolean, bounds: { height: number; radius
     grow(glow);
     state.node.add(new THREE.Mesh(glow, GLOW_MATERIAL));
   }
-  const signs = createSignMesh(state.signs);
-  if (signs) {
+  for (const signs of createSignMeshes(state.signs)) {
     grow(signs.geometry);
     state.node.add(signs);
   }

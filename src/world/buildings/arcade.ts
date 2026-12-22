@@ -106,5 +106,5 @@ export const buildArcadeHall: Builder = (k) => {
   lampPost(k, { x: 3.6, y: 0.1, z: 3.4, ry: Math.PI });
   lampPost(k, { x: -3.6, y: 0.1, z: 3.4 });
 
-  return { collider: 3.6 };
+  return { collider: 3.6, clues: [] };
 };

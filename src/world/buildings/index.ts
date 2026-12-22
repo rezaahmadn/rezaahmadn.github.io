@@ -1,20 +1,21 @@
 /**
  * buildings/index.ts — build the landmark for a site.
  *
- * Two families share one result shape (Building):
- *   - Reza's hand-modelled GLBs (bank, watchtower, bunker, relay, billboard,
- *     command post, plus the generic house/wreck fallbacks): the baked model,
- *     scaled so its largest side is GLB_MAX_DIM, plus procedural dressing
- *     (lamps, crates, antennas…) merged into one extra mesh;
- *   - procedural buildings (src/world/buildings/*.ts) built with the kit.
+ * Every site has its own procedural building, modelled with the kit from the
+ * clues in data/places.ts. A project without a `building` falls back to one of
+ * the scenery GLBs (house, wreck), scaled so its largest side is GLB_MAX_DIM.
  */
 
 import * as THREE from 'three';
-import type { AssetKey, AssetLibrary } from '../../types';
-import type { PoiBuilding } from '../../data/projects';
+import type { AssetLibrary } from '../../types';
+import { isSiteBuilding, type SiteBuilding } from '../../data/places';
+import type { PoiBuilding, SceneryBuilding } from '../../data/projects';
 import { buildKit, createKit } from './kit';
 import type { Builder, Building } from './types';
-import { DRESSING, type GlbDims } from './dressing';
+import { buildWalletBank, buildWalletBranch, buildWalletVault } from './wallet';
+import { buildBotStation } from './bot';
+import { buildBillboardYard } from './billboard';
+import { buildCommandPost } from './command';
 import { buildListeningBooth } from './booth';
 import { buildFoldHangar } from './hangar';
 import { buildArcadeHall } from './arcade';
@@ -31,9 +32,13 @@ export type { Building } from './types';
  */
 const GLB_MAX_DIM = 8;
 
-type GlbBuilding = Extract<PoiBuilding, AssetKey>;
-
-const PROCEDURAL: Record<Exclude<PoiBuilding, GlbBuilding>, Builder> = {
+const PROCEDURAL: Record<SiteBuilding, Builder> = {
+  'wallet-bank': buildWalletBank,
+  'wallet-branch': buildWalletBranch,
+  'wallet-vault': buildWalletVault,
+  'bot-station': buildBotStation,
+  'billboard-yard': buildBillboardYard,
+  'command-post': buildCommandPost,
   'listening-booth': buildListeningBooth,
   'fold-hangar': buildFoldHangar,
   'arcade-hall': buildArcadeHall,
@@ -44,10 +49,6 @@ const PROCEDURAL: Record<Exclude<PoiBuilding, GlbBuilding>, Builder> = {
   'post-office': buildPostOffice,
   'japan-signpost': buildJapanSignpost,
 };
-
-function isProcedural(kind: PoiBuilding): kind is Exclude<PoiBuilding, GlbBuilding> {
-  return kind in PROCEDURAL;
-}
 
 /** Stable small integer from a string (seeds per-building colour jitter). */
 function hashSeed(s: string): number {
@@ -77,23 +78,7 @@ function measure(root: THREE.Object3D): { radius: number; height: number } {
   return { radius, height };
 }
 
-/** Highest vertex of `model`, in its parent's space (e.g. a mast tip). */
-function peakOf(model: THREE.Object3D): { x: number; y: number; z: number } {
-  model.updateMatrixWorld(true);
-  const v = new THREE.Vector3();
-  const best = new THREE.Vector3(0, -Infinity, 0);
-  model.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
-    const pos = o.geometry.getAttribute('position');
-    for (let i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
-      if (v.y > best.y) best.copy(v);
-    }
-  });
-  return { x: best.x, y: best.y, z: best.z };
-}
-
-function createGlbBuilding(kind: GlbBuilding, assets: AssetLibrary): Building {
+function createGlbBuilding(kind: SceneryBuilding, assets: AssetLibrary): Building {
   const model = assets.clone(kind);
   model.updateMatrixWorld(true);
   const box0 = new THREE.Box3().setFromObject(model, true);
@@ -112,37 +97,27 @@ function createGlbBuilding(kind: GlbBuilding, assets: AssetLibrary): Building {
   root.name = kind;
   root.add(model);
 
-  const dims: GlbDims = {
-    minX: box0.min.x * s,
-    maxX: box0.max.x * s,
-    minZ: box0.min.z * s,
-    maxZ: box0.max.z * s,
-    height: size0.y * s,
-    peak: peakOf(model),
-  };
-  const dress = DRESSING[kind];
-  let update: ((time: number) => void) | undefined;
-  if (dress) {
-    const kit = createKit(hashSeed(kind));
-    update = dress(kit, dims);
-    root.add(buildKit(kit).object);
-  }
-
   const { radius, height } = measure(root);
-  // Solid core: the model's own footprint (its pad included), not the dressing.
-  const collider = Math.max(dims.maxX - dims.minX, dims.maxZ - dims.minZ) / 2;
-  return { object: root, radius, height, collider, update };
+  const collider = (Math.max(size0.x, size0.z) * s) / 2;
+  return { object: root, radius, height, collider, clues: [] };
 }
 
-function createProceduralBuilding(kind: Exclude<PoiBuilding, GlbBuilding>): Building {
+function createProceduralBuilding(kind: SiteBuilding): Building {
   const kit = createKit(hashSeed(kind));
-  const { collider, update } = PROCEDURAL[kind](kit);
+  const { collider, clues, update } = PROCEDURAL[kind](kit);
   const built = buildKit(kit);
   built.object.name = kind;
-  return { object: built.object, radius: built.radius, height: built.height, collider, update };
+  return {
+    object: built.object,
+    radius: built.radius,
+    height: built.height,
+    collider,
+    clues: clues.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    update,
+  };
 }
 
 /** The landmark building for `kind`, at world scale, centred on its local origin. */
 export function createBuilding(kind: PoiBuilding, assets: AssetLibrary): Building {
-  return isProcedural(kind) ? createProceduralBuilding(kind) : createGlbBuilding(kind, assets);
+  return isSiteBuilding(kind) ? createProceduralBuilding(kind) : createGlbBuilding(kind, assets);
 }

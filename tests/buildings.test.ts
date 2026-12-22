@@ -1,38 +1,19 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import { createBuilding } from '../src/world/buildings';
 import { getGameSites } from '../src/data/sites';
 import { SITE_LOT_RADIUS } from '../src/config';
-import { bakeStatic } from '../src/util/bake';
-import type { AssetKey, AssetLibrary } from '../src/types';
-import { loadGlb } from './helpers/glb';
+import type { AssetLibrary } from '../src/types';
 
-const GLB_FILES: Partial<Record<AssetKey, string>> = {
-  'low-poly-bank': 'low-poly-bank.glb',
-  watchtower: 'watchtower.glb',
-  'concrete-bunker': 'concrete-bunker.glb',
-  'relay-station': 'relay-station.glb',
-  'billboard-tower': 'billboard-tower.glb',
-  'command-post': 'command-post.glb',
-};
 /** Draw calls one building may cost in the main pass (static + glow + parts). */
 const MAX_MESHES_PER_BUILDING = 9;
 
 describe('site buildings', () => {
-  let assets: AssetLibrary;
-
-  beforeAll(async () => {
-    const baked = new Map<AssetKey, THREE.Group>();
-    for (const [key, file] of Object.entries(GLB_FILES) as Array<[AssetKey, string]>) {
-      baked.set(key, bakeStatic(await loadGlb(file)));
-    }
-    const get = (k: AssetKey): THREE.Group => {
-      const g = baked.get(k);
-      if (!g) throw new Error(`not loaded: ${k}`);
-      return g;
-    };
-    assets = { scene: get, clone: (k) => get(k).clone(true) };
-  });
+  // No site uses a scenery GLB, so loading one here is a mistake.
+  const noGlb = (): never => {
+    throw new Error('site buildings are procedural');
+  };
+  const assets: AssetLibrary = { scene: noGlb, clone: noGlb };
 
   it('builds every site building inside its lot, with a core collider and a top', () => {
     for (const site of getGameSites()) {
@@ -42,6 +23,18 @@ describe('site buildings', () => {
       expect(b.height, site.building).toBeGreaterThan(2.5);
       expect(b.collider, site.building).toBeGreaterThan(0.5);
       expect(b.collider, site.building).toBeLessThanOrEqual(b.radius);
+    }
+  });
+
+  it('models every clue the popup lists, on the building and within the lot', () => {
+    for (const site of getGameSites()) {
+      const b = createBuilding(site.building, assets);
+      expect(b.clues.length, site.building).toBe(site.place?.clues.length);
+      for (const c of b.clues) {
+        expect(Math.hypot(c.x, c.z), site.building).toBeLessThanOrEqual(SITE_LOT_RADIUS);
+        expect(c.y, site.building).toBeGreaterThanOrEqual(0);
+        expect(c.y, site.building).toBeLessThanOrEqual(b.height);
+      }
     }
   });
 

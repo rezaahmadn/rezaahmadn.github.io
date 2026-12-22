@@ -16,7 +16,7 @@
  */
 
 import * as THREE from 'three';
-import type { AssetKey, Collider, GameContext, PoiSpot, ScatterResult } from '../types';
+import type { AssetKey, Collider, GameContext, PoiSpot, RoadNet, ScatterResult } from '../types';
 import { MAX_GAME_SITES, getGameSites } from '../data/sites';
 import {
   DECO_BUSHES,
@@ -207,6 +207,7 @@ function placeSites(ctx: GameContext): PoiSpot[] {
 function scatterDecoration(
   ctx: GameContext,
   spots: PoiSpot[],
+  _roads: RoadNet,
 ): { decoration: THREE.Object3D[]; colliders: Collider[] } {
   const decoration: THREE.Object3D[] = [];
   const decoColliders: Collider[] = [];
@@ -335,8 +336,19 @@ function scatterDecoration(
   return { decoration, colliders: decoColliders };
 }
 
-export function generateWorld(ctx: GameContext): ScatterResult {
+const NO_ROADS: RoadNet = { distance: () => Infinity };
+
+/**
+ * `prepareGround` runs between the two steps: it may level the lots, so it also
+ * re-reads each spot's height before decoration is seated on the new ground.
+ */
+export function generateWorld(
+  ctx: GameContext,
+  prepareGround?: (spots: readonly PoiSpot[]) => RoadNet,
+): ScatterResult {
   const poiSpots = placeSites(ctx);
-  const { decoration, colliders } = scatterDecoration(ctx, poiSpots);
-  return { colliders, poiSpots, decoration };
+  const roads = prepareGround?.(poiSpots) ?? NO_ROADS;
+  for (const s of poiSpots) s.position.y = ctx.sampleGround(s.position.x, s.position.z).height;
+  const { decoration, colliders } = scatterDecoration(ctx, poiSpots, roads);
+  return { colliders, poiSpots, decoration, scenery: { update() {}, hitTest: () => false } };
 }

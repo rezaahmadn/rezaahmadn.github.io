@@ -4,11 +4,19 @@
  * A fixed pool of SHELL_POOL shells (small stretched spheres). `fire` activates
  * one at the muzzle with a velocity along the aim direction and triggers the
  * muzzle flash. `update` integrates gravity and, per active shell, tests impacts
- * in order: POI hit → water splash (over the lake) → ground explosion → expire.
+ * in order: POI hit → scenery hit → water splash (over the lake) → ground explosion → expire.
  */
 
 import * as THREE from 'three';
-import type { GameContext, FXSystem, POISystem, WaterSystem, PlacedPOI, ProjectileSystem } from '../types';
+import type {
+  GameContext,
+  FXSystem,
+  POISystem,
+  WaterSystem,
+  PlacedPOI,
+  ProjectileSystem,
+  ScenerySystem,
+} from '../types';
 import {
   SHELL_POOL,
   SHELL_SPEED,
@@ -36,6 +44,7 @@ export function createProjectiles(
   fx: FXSystem,
   poi: POISystem,
   water: WaterSystem,
+  scenery: ScenerySystem,
   onPoiHit: (p: PlacedPOI) => void,
 ): ProjectileSystem {
   // Shared geometry: a small sphere stretched along Z into a shell-like slug.
@@ -131,7 +140,14 @@ export function createProjectiles(
         continue;
       }
 
-      // 2) Water splash — below the surface while over the lake. The lakebed is
+      // 2) Scenery hit — trees snap, vehicles and houses take the shell.
+      if (scenery.hitTest(pos, _dir.copy(s.velocity).normalize())) {
+        fx.groundExplosion(pos);
+        deactivate(s);
+        continue;
+      }
+
+      // 3) Water splash — below the surface while over the lake. The lakebed is
       // the only terrain that dips beneath WATER_LEVEL, so a ground sample below
       // the surface reliably identifies "over the lake".
       const ground = ctx.sampleGround(pos.x, pos.z);
@@ -142,14 +158,14 @@ export function createProjectiles(
         continue;
       }
 
-      // 3) Ground explosion — at or below the terrain surface.
+      // 4) Ground explosion — at or below the terrain surface.
       if (pos.y <= ground.height) {
         fx.groundExplosion(pos);
         deactivate(s);
         continue;
       }
 
-      // 4) Expire after its lifetime with no impact.
+      // 5) Expire after its lifetime with no impact.
       if (s.age > SHELL_LIFETIME) {
         deactivate(s);
       }

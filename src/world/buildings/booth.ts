@@ -116,6 +116,7 @@ export const buildListeningBooth: Builder = (k) => {
 
   return {
     collider: 3.2,
+    clues: [],
     update(time: number) {
       head.node.rotation.y = Math.sin(time * 0.35) * 0.9;
       const pulse = (time * 0.6) % 1; // 0 → 1 as the rings travel outward
