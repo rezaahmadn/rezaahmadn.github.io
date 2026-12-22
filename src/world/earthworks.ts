@@ -7,7 +7,8 @@
  * way. The road vertices of the lattice are then drawn toward the natural ground,
  * smoothed along the road, kept within what the lots leave them, and every pair of
  * neighbours that is too steep is pulled together until none is. The land around takes
- * up the difference over a few units and keeps its own shape on top of it.
+ * up the difference over a few units and keeps its own shape on top of it, and no bank
+ * is left steeper than BANK.
  */
 
 import { SITE_LOT_RADIUS, SPAWN_FLAT_RADIUS, WATER_LEVEL, WORLD_CELLS } from '../config';
@@ -32,6 +33,10 @@ const GRADE_ROUNDS = 300;
 /** The land takes up a cut or a fill over about CELL / (2·√this) units. */
 const SPREAD = 0.014;
 const SPREAD_ROUNDS = 40;
+/** Rise over run of the steepest bank: about 40 degrees. */
+const BANK = 0.85;
+/** From a vertex to four of its neighbours; the other four lie the opposite way. */
+const AROUND = [1, SIDE - 1, SIDE, SIDE + 1] as const;
 
 export function levelGround(natural: Float32Array, roads: RoadLayout, lots: readonly Point[]): Float32Array {
   // --- Who shares a height ----------------------------------------------------------
@@ -182,9 +187,33 @@ export function levelGround(natural: Float32Array, roads: RoadLayout, lots: read
     for (let v = 0; v < natural.length; v++) follow(v);
     for (let v = natural.length - 1; v >= 0; v--) follow(v);
   }
-  return natural.map((h, v) => {
-    const y = h + lift[v];
-    // Works may fill in a bit of the lake, but never widen it.
-    return Math.max(y, Math.min(h, WATER_LEVEL + 0.06));
-  });
+  // Works may fill in a bit of the lake, but never widen it.
+  const ground = natural.map((h, v) => Math.max(h + lift[v], Math.min(h, WATER_LEVEL + 0.06)));
+  const free = (v: number): boolean =>
+    owner[v] === FREE &&
+    v % SIDE > 0 &&
+    v % SIDE < WORLD_CELLS &&
+    v >= SIDE &&
+    v < natural.length - SIDE &&
+    !AROUND.some((step) => natural[v + step] < WATER_LEVEL || natural[v - step] < WATER_LEVEL);
+  easeBanks(ground, free);
+  return ground;
+}
+
+/** Cut free ground that stands too steeply over its neighbours, then fill what lies too far below them. */
+function easeBanks(ground: Float32Array, free: (v: number) => boolean): void {
+  for (const sign of [1, -1]) {
+    // One sweep down the lattice and one back carry a bank as far as it needs to go.
+    for (const way of [-1, 1, -1, 1]) {
+      for (let k = 0; k < ground.length; k++) {
+        const v = way < 0 ? k : ground.length - 1 - k;
+        if (!free(v)) continue;
+        for (const step of AROUND) {
+          const n = v + way * step;
+          const limit = ground[n] + sign * BANK * Math.hypot(VERTEX_X[v] - VERTEX_X[n], VERTEX_Z[v] - VERTEX_Z[n]);
+          if (sign * (ground[v] - limit) > 0) ground[v] = limit;
+        }
+      }
+    }
+  }
 }

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { makeRng } from '../../src/util/rng';
 import { generateWorld } from '../../src/world/scatter';
 import type { RoadLayout } from '../../src/world/roads';
+import type { Rocks } from '../../src/world/rocks';
 import { createTerrain, type Ground } from '../../src/world/terrain';
 import type { AssetKey, AssetLibrary, Collider, GameContext, GroundSample, PoiSpot } from '../../src/types';
 import { loadGlb } from './glb';
@@ -58,6 +59,7 @@ export interface PreparedWorld {
   terrain: Ground;
   spots: PoiSpot[];
   roads: RoadLayout;
+  rocks: Rocks;
 }
 
 /** Returns a factory of worlds built the way the game builds them: lots levelled, roads laid. */
@@ -68,7 +70,7 @@ export async function preparedWorldFactory(): Promise<(seed: number) => Prepared
     const terrain = createTerrain(scene, seed);
     const ctx = { ...baseContext(seed, (x, z) => terrain.sampleGround(x, z)), scene, assets };
     let roads!: RoadLayout;
-    const { poiSpots: spots } = generateWorld(ctx, (s) => (roads = terrain.prepare(s)), terrain.landform.isField);
-    return { seed, ctx, terrain, spots, roads };
+    const { poiSpots: spots, rocks } = generateWorld(ctx, (s) => (roads = terrain.prepare(s)), terrain.landform.isField);
+    return { seed, ctx, terrain, spots, roads, rocks };
   };
 }
