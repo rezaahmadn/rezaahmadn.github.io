@@ -31,8 +31,8 @@ const SMOKE = new THREE.Color(0xa39c92);
 const SMOKE_DARK = new THREE.Color(0x4a433c);
 const GUN_SMOKE = new THREE.Color(0xfff6e4);
 const GUN_SMOKE_END = new THREE.Color(0xd9d2c4);
-const DUST = new THREE.Color(0xd9c08e);
-const DUST_END = new THREE.Color(0xc9b585);
+const DUST = new THREE.Color(0xecd9b0);
+const DUST_END = new THREE.Color(0xdcc99c);
 const EARTH = new THREE.Color(0x5f4a2e);
 const EARTH_DARK = new THREE.Color(0x3b2f20);
 const FIRE_CORE = new THREE.Color(0xffe98a);
@@ -57,6 +57,7 @@ export interface FX extends FXSystem {
 }
 
 interface Bit {
+  /** Starts below zero for a bit that should appear late. */
   age: number;
   life: number;
   pos: THREE.Vector3;
@@ -157,6 +158,10 @@ function createBits(scene: THREE.Scene, material: THREE.Material, capacity: numb
         bits[i] = bits[live];
         bits[live] = b;
         i--;
+        continue;
+      }
+      if (b.age < 0) {
+        mesh.setMatrixAt(i, matrix.makeScale(0, 0, 0));
         continue;
       }
       const t = b.age / b.life;
@@ -320,22 +325,23 @@ export function createFX(scene: THREE.Scene): FX {
   }
 
   function groundExplosion(pos: THREE.Vector3): void {
-    start(glows, at.copy(pos).setY(pos.y + 0.6), 0.3, 5, 0.85);
+    start(glows, at.copy(pos).setY(pos.y + 0.6), 0.22, 3.4, 0.85);
 
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + rand(-0.3, 0.3);
       const reach = i < 2 ? 0 : 1;
       at.set(pos.x + Math.cos(a) * 0.35 * reach, pos.y + rand(0.2, 0.7), pos.z + Math.sin(a) * 0.35 * reach);
-      const ball = hot.spawn(at, rand(0.4, 0.62) * (EXPLOSION_LIFETIME / 0.7), i < 2 ? 1.15 : rand(0.45, 0.8), 0.25, FIRE_CORE, i % 3 ? FIRE_EDGE : FIRE_END);
+      const ball = hot.spawn(at, rand(0.4, 0.62) * (EXPLOSION_LIFETIME / 0.7), i < 2 ? 0.95 : rand(0.45, 0.8), 0.25, i % 3 ? FIRE_EDGE : FIRE_CORE, i % 3 ? FIRE_END : FIRE_EDGE);
       if (!ball) break;
       ball.vel.set(Math.cos(a) * 3.2 * reach, rand(1.2, 3.4), Math.sin(a) * 3.2 * reach);
       ball.drag = 3.5;
     }
-    for (let i = 0; i < 7; i++) {
-      const a = rand(0, Math.PI * 2);
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2 + rand(-0.3, 0.3);
       at.set(pos.x + Math.cos(a) * 0.5, pos.y + rand(0.3, 1.1), pos.z + Math.sin(a) * 0.5);
-      const puff = soft.spawn(at, rand(0.9, 1.5), rand(0.45, 0.85), 0.35, SMOKE_DARK, SMOKE);
+      const puff = soft.spawn(at, rand(0.8, 1.5), rand(0.35, 0.8), 0.35, SMOKE_DARK, SMOKE);
       if (!puff) break;
+      puff.age = -rand(0.12, 0.3);
       puff.vel.set(Math.cos(a) * rand(0.6, 1.8), rand(1.6, 3.2), Math.sin(a) * rand(0.6, 1.8));
       puff.drag = 1.4;
       puff.alpha = 0.75;
@@ -383,7 +389,7 @@ export function createFX(scene: THREE.Scene): FX {
     if (!puff) return;
     puff.vel.set(vx + rand(-0.7, 0.7), rand(0.4, 1.3), vz + rand(-0.7, 0.7));
     puff.drag = 2;
-    puff.alpha = 0.55;
+    puff.alpha = 0.42;
   }
 
   /** Age a pool; `pose` gets each live item and its progress from 0 to 1. */
