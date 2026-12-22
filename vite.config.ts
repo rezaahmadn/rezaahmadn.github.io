@@ -2,8 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   base: './',
-  // Tests that build many worlds take seconds, more on a busy machine.
-  test: { testTimeout: 30_000 },
+  // Tests that build many worlds take seconds here and up to a minute on GitHub's machines.
+  test: { testTimeout: 240_000, hookTimeout: 240_000, setupFiles: './tests/setup.ts' },
   build: {
     target: 'es2020',
     assetsInlineLimit: 0,

@@ -8,6 +8,7 @@ import { createScenery } from '../src/world/scenery';
 import { CRAWL, KINDS, kindOf, type KindName } from '../src/world/scenery/catalog';
 import { planScenery, type Layout } from '../src/world/scenery/layout';
 import { sceneryModels } from '../src/world/scenery/models';
+import { breathe } from './helpers/breathe';
 import { flatContext, preparedWorldFactory, terrainContextFactory, type PreparedWorld } from './helpers/fakeContext';
 import { siteRoads } from './helpers/fakeRoads';
 
@@ -311,8 +312,9 @@ describe('tanks on display', () => {
   /** Concrete under each one, as half length and half width. */
   const SLAB = { 'heavy-tank': [2.6, 1.5], 'tank-destroyer': [2.2, 1.3] } as const;
 
-  it('stand side by side near Commander HQ on every seed, clear of all else', () => {
+  it('stand side by side near Commander HQ on every seed, clear of all else', async () => {
     for (const seed of [7, 42, 2199309, ...Array.from({ length: 40 }, (_, i) => 1000 + i * 37)]) {
+      await breathe();
       const { ctx, spots, roads } = world(seed);
       const { props } = planScenery(ctx, spots, roads);
       const parked = props.filter((p) => p.kind in SLAB);
@@ -340,5 +342,5 @@ describe('tanks on display', () => {
         }
       }
     }
-  }, 60_000);
+  });
 });
