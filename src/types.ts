@@ -58,10 +58,7 @@ export type AssetKey =
   | 'terrain'
   | 'wrecked-building'
   | 'low-poly-house'
-  | 'low-poly-tree'
-  | 'lowpoly-oak-tree'
-  | 'low-poly-bush'
-  | 'low-poly-rocks';
+  | 'scenery';
 
 /** Loaded GLB registry. `scene` returns the shared loaded group; `clone` a deep copy. */
 export interface AssetLibrary {

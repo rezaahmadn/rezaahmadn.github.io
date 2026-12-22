@@ -1,6 +1,6 @@
 /**
  * Fake GameContexts for placement tests: flat ground with unit-box assets, or
- * the real terrain GLB (via createTerrain) with the same stand-in assets.
+ * the real terrain and scenery GLBs.
  */
 import * as THREE from 'three';
 import { makeRng } from '../../src/util/rng';
@@ -38,7 +38,11 @@ export function flatContext(seed: number): GameContext {
 /** Returns a factory of contexts on the real terrain (loaded once). */
 export async function terrainContextFactory(): Promise<(seed: number) => GameContext> {
   const group = await loadGlb('low-poly-terrain.glb');
-  const assets: AssetLibrary = { scene: () => group, clone: () => group.clone(true) };
-  const terrain = createTerrain(new THREE.Scene(), assets);
-  return (seed) => baseContext(seed, (x, z) => terrain.sampleGround(x, z));
+  const terrainAssets: AssetLibrary = { scene: () => group, clone: () => group.clone(true) };
+  const terrain = createTerrain(new THREE.Scene(), terrainAssets);
+  const scenery = await loadGlb('scenery.glb');
+  return (seed) => {
+    const ctx = baseContext(seed, (x, z) => terrain.sampleGround(x, z));
+    return { ...ctx, assets: { ...ctx.assets, scene: () => scenery } };
+  };
 }

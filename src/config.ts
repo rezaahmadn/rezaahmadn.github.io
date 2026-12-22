@@ -36,13 +36,15 @@ export const POI_MIN_FROM_SPAWN = 12;
 export const POI_MAX_FROM_ORIGIN = 40;
 
 // --- Decoration ---
-export const DECO_TREES = 45;
-export const DECO_BUSHES = 30;
-export const DECO_ROCKS = 18;
+/** Upper limits; the layout stops earlier when it runs out of good ground. */
+export const DECO_TREES = 150;
+export const DECO_BUSHES = 170;
+export const DECO_ROCKS = 22;
 export const DECO_MIN_FROM_SPAWN = 8;
 /** Decoration stays this far outside a site's lot (SITE_LOT_RADIUS). */
 export const DECO_LOT_MARGIN = 1;
-export const DECO_MIN_SPACING = 2.5;
+/** Clear ground between the edge of a road and anything that stands beside it. */
+export const DECO_ROAD_MARGIN = 1;
 
 // --- Camera ---
 export const CAMERA_FOV = 20;

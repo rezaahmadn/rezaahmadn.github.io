@@ -38,19 +38,19 @@ describe('bakeStatic (one draw call per static model)', () => {
   });
 
   it('keeps a real GLB in the same place with the same triangle count', async () => {
-    const tree = await loadGlb('lowpoly-oak-tree.glb');
+    const house = await loadGlb('low-poly-house.glb');
     let tris = 0;
-    tree.traverse((o) => {
+    house.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         const g = o.geometry as THREE.BufferGeometry;
         tris += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
       }
     });
-    const before = new THREE.Box3().setFromObject(tree, true); // exact, per vertex
+    const before = new THREE.Box3().setFromObject(house, true); // exact, per vertex
 
-    const baked = bakeStatic(tree);
+    const baked = bakeStatic(house);
     const mesh = baked.children[0] as THREE.Mesh;
-    expect(countMeshes(tree)).toBeGreaterThan(10);
+    expect(countMeshes(house)).toBeGreaterThan(10);
     expect(countMeshes(baked)).toBe(1);
     expect(mesh.geometry.getAttribute('position').count / 3).toBe(tris);
 
