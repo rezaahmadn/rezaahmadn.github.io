@@ -216,7 +216,8 @@ export interface LoadingUI {
 
 export interface IntroDialog {
   start(anchor: () => { x: number; y: number } | null): void;
-  update(): void;
+  /** Types on by `dt` seconds and keeps the bubble at its anchor. */
+  update(dt: number): void;
   done: boolean;
 }
 

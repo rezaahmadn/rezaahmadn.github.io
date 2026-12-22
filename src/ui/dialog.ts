@@ -90,34 +90,29 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
 
   // Typewriter reveal: first advance-press skips to the full line, the next
   // one moves to the following step (radio-transmission feel, PRD §8.3).
-  let typing = 0; // interval id (0 = not typing)
   let fullText = '';
+  let age = 0; // seconds since the line began
+  let typed = 0; // characters shown
 
   function render(): void {
     const s = STEPS[step];
     fullText = isTouch && s.touch ? s.touch : s.text;
     dotEls.forEach((d, i) => d.classList.toggle('on', i === step));
 
-    window.clearInterval(typing);
-    showTyped(textEl, fullText, 0);
-    let i = 0;
-    typing = window.setInterval(() => {
-      i++;
-      showTyped(textEl, fullText, i);
-      if (i >= fullText.length) {
-        window.clearInterval(typing);
-        typing = 0;
-      }
-    }, 1000 / TYPE_CPS);
+    age = 0;
+    type(0);
+  }
+
+  function type(count: number): void {
+    typed = Math.min(fullText.length, count);
+    showTyped(textEl, fullText, typed);
   }
 
   function advance(): void {
     if (api.done || !started) return;
-    if (typing !== 0) {
+    if (typed < fullText.length) {
       // Mid-type: complete the current line instead of advancing.
-      window.clearInterval(typing);
-      typing = 0;
-      showTyped(textEl, fullText, fullText.length);
+      type(fullText.length);
       return;
     }
     step++;
@@ -130,8 +125,6 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
 
   function finish(): void {
     api.done = true;
-    window.clearInterval(typing);
-    typing = 0;
     bubble.classList.add('hidden');
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('pointerdown', onPointer);
@@ -147,7 +140,9 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
     }
   }
 
-  function onPointer(): void {
+  function onPointer(e: PointerEvent): void {
+    // A press on a card, the menu or a button of the HUD is meant for that.
+    if ((e.target as Element).closest('dialog, button, a')) return;
     advance();
   }
 
@@ -162,8 +157,11 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
     window.addEventListener('pointerdown', onPointer);
   }
 
-  function update(): void {
+  function update(dt: number): void {
     if (api.done || !started || !anchorFn) return;
+    age += dt;
+    const due = Math.floor(age * TYPE_CPS);
+    if (due > typed && typed < fullText.length) type(due);
     const p = anchorFn();
     if (!p) {
       // Tank not on screen (behind camera): hide the bubble this frame.

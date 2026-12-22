@@ -1,0 +1,100 @@
+/* ============================================================
+   Pause menu: a cream plate with a list, as on the start screen.
+   The pixel tank stands in the gutter left of the words.
+   ============================================================ */
+.popup-card.pause {
+  --pad-y: 14px;
+  --pad-x: 14px;
+  /* Held at the top, so that the entries stay put when the keys unfold below
+     them; with the keys the plate is about 600px tall. */
+  align-self: start;
+  width: min(420px, 100%);
+  margin-top: max(0px, 50dvh - 316px);
+}
+/* Room for the focus ring, which the scrolling box would cut. */
+.pause .popup-content {
+  padding: 6px 8px 8px;
+}
+.popup-card.pause h2 {
+  margin-bottom: 12px;
+  color: var(--navy);
+  font-size: 34px;
+  text-align: center;
+}
+.entries {
+  display: grid;
+  gap: 10px;
+}
+.pause .entry {
+  --pad-x: 14px;
+  position: relative;
+  justify-content: space-between;
+  min-height: 54px;
+  padding-left: 76px;
+  box-shadow:
+    inset 0 0 0 var(--rim) var(--white),
+    inset 0 calc(-1 * (var(--lip) + var(--rim))) 0 0 var(--edge);
+  text-align: left;
+}
+.pause .entry > svg:last-child {
+  flex: none;
+}
+.pause .cursor {
+  left: 14px;
+  width: 48px;
+}
+/* Yellow would be lost on cream. */
+.pause .entry.blue:focus-visible {
+  outline-color: var(--navy);
+}
+.pause-keys {
+  --pad-y: 10px;
+  --lip: 0px;
+  margin-top: 12px;
+  box-shadow: none;
+}
+.pause-keys .keys {
+  justify-content: center;
+}
+
+@media (max-width: 420px) {
+  .popup-card.pause {
+    --pad-x: 6px;
+  }
+  .pause .entry {
+    padding-left: 70px;
+    font-size: 17px;
+  }
+}
+/* On phones held sideways the list has two columns. */
+@media (max-height: 500px) and (min-width: 560px) {
+  .popup-card.pause {
+    --pad-y: 4px;
+    width: min(680px, 100%);
+  }
+  .pause .popup-content {
+    padding-block: 0 6px;
+  }
+  .popup-card.pause h2 {
+    margin-bottom: 6px;
+    font-size: 24px;
+  }
+  .pause .entry {
+    min-height: 48px;
+    font-size: 17px;
+  }
+  .entries {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+  }
+  .pause-keys {
+    --pad-y: 2px;
+    margin-top: 8px;
+  }
+  .pause-keys .keys {
+    gap: 2px 14px;
+  }
+  .pause .entry:first-child {
+    grid-column: 1 / -1;
+  }
+}

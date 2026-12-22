@@ -9,6 +9,8 @@
  *   ?showcase=<site-id> same, but at normal zoom with the tank parked in front
  *                       of that site (e.g. ?showcase=ai-workshop)
  *
+ * index.html knows these names too: it sends such an address on to game.html.
+ *
  * With ?showcase, window.__perf() reports what the current view costs to draw.
  */
 

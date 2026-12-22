@@ -28,26 +28,24 @@ describe('portfolio project lists', () => {
     }
   });
 
-  it('lists featured projects first on the classic page, without duplicates or hidden ones', () => {
-    const { featured, others } = getClassicProjects();
-    expect(featured.every((p) => p.featured)).toBe(true);
-    expect(others.some((p) => p.featured)).toBe(false);
-
-    const ids = [...featured, ...others].map((p) => p.id);
-    expect(new Set(ids).size).toBe(ids.length);
-
-    const expected = getProjects()
-      .filter((p) => !p.classicHidden)
-      .map((p) => p.id);
-    expect([...ids].sort()).toEqual([...expected].sort());
+  it('lists on the résumé page the projects of the résumé PDF: work, then personal', () => {
+    const { work, personal } = getClassicProjects();
+    expect(work.map((p) => p.id)).toEqual([
+      'jwallet-mobile',
+      'jwallet-miniapp',
+      'jwallet-backend',
+      'easyidrbot',
+      'adx-asia-2026',
+      'adx-asia',
+    ]);
+    expect(personal.map((p) => p.id)).toEqual(['kikitori', 'dumb-dumb-man']);
   });
 
-  it('features J-Wallet Mobile, kikitori and dumb-dumb-man in that order', () => {
-    expect(getClassicProjects().featured.map((p) => p.id)).toEqual([
-      'jwallet-mobile',
-      'kikitori',
-      'dumb-dumb-man',
-    ]);
+  it('shows in the game everything the résumé page lists, and more', () => {
+    const { work, personal } = getClassicProjects();
+    const gameIds = getGameProjects().map((p) => p.id);
+    expect(gameIds).toEqual(expect.arrayContaining([...work, ...personal].map((p) => p.id)));
+    expect(gameIds).toEqual(expect.arrayContaining(['trayfold', 'slice', 'pour']));
   });
 
   it('does not list the withdrawn MCP bridge projects anywhere', () => {

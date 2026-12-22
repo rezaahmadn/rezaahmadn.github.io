@@ -1,6 +1,6 @@
 # PLAYER 2
 
-Reza Ahmad Nurfauzan's portfolio as a small 3D game. You drive a tank around a low-poly 1990s Jakarta, and every building is one project or landmark. Shell a building and its field report opens: a picture of that building, what the things on it stand for, and the project itself. `classic.html` has the same projects on a normal page.
+Reza Ahmad Nurfauzan's portfolio: his résumé as a page, and a small 3D game behind it. In the game you drive a tank around a low-poly 1990s Jakarta, and every building is one project or landmark. Shell a building and its field report opens: a picture of that building, what the things on it stand for, and the project itself. The main page (`index.html`) is the résumé; the game is `game.html`.
 
 Built with three.js, TypeScript and Vite, without a framework. [PRD.md](PRD.md) is the full specification.
 
@@ -18,8 +18,9 @@ npm run build    # type check and static build in dist/
 | Drive | W A S D | left side of the screen |
 | Turret | ← → | drag on the right side |
 | Fire | Space | FIRE button |
+| Menu | Esc | pause button |
 
-`?seed=7` gives the same world every time. `src/devflags.ts` lists the other URL flags for development. In the browser console, `__open('slice')` opens the report of a site by its id.
+`game.html?seed=7` gives the same world every time. `src/devflags.ts` lists the other URL flags for development. In the browser console, `__open('slice')` opens the report of a site by its id.
 
 ## Add a project
 
@@ -35,7 +36,7 @@ Append an entry to `src/data/projects.ts`:
 },
 ```
 
-That is all it needs. The project gets a house or a wreck from the scenery, a label and a field report. The map fits 12 projects, so mark one that should only appear on the classic page with `gameHidden: true`.
+That is all it needs. The project gets a house or a wreck from the scenery, a label and a field report, and it is listed on the résumé page. That page shows only what is in the résumé PDF: mark anything else `classicHidden: true`. The map fits 12 projects; `gameHidden: true` keeps one off it.
 
 To give it its own building:
 
