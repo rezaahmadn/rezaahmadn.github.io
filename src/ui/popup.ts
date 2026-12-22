@@ -1,25 +1,43 @@
 /**
- * ui/popup.ts — site popup card (PRD §7.2, §8.4).
+ * ui/popup.ts — the field report: a site's card (PRD §7.2, §8.4).
  *
- * open(site) fills title / blurb / chips / [Deploy to project →] (a real
- * <a target="_blank" rel="noopener"> to site.url) / [Keep exploring].
- * Projects read as a FIELD REPORT (no url → CLASSIFIED); landmarks as INTEL,
- * with their own chip heading and link label (and no CLASSIFIED stamp).
- * Footer: "— transmission ends —". Sets input.paused=true while open;
- * Esc or click-outside closes (input.paused=false). Enter animation (scale
- * .95→1 + fade, 150ms) is driven by the .open class in style.css.
+ * open(poi) shows a portrait of the building that was hit, with numbered pins on
+ * the things standing there, a list that says what each one means, and the
+ * project itself. Pins and rows share numbers and highlight each other. The
+ * words come from ui/report.ts, the picture and pin positions from
+ * world/portrait.ts, the dialog behaviour from ui/modal.ts.
  */
 
-import type { InputSystem, Popup } from '../types';
-import type { Site } from '../data/sites';
+import type { InputSystem, PlacedPOI, Popup, PortraitStudio } from '../types';
+import { buildReport, type Report, type ReportAction } from './report';
+import { createModal } from './modal';
 
-const KICKER_TEXT = 'FIELD REPORT';
-const LANDMARK_KICKER_TEXT = 'INTEL';
-const FOOTER_TEXT = '— transmission ends —';
-const VISIT_LABEL = 'Deploy to project →';
+const CARD_HTML = `
+  <div class="report-site">
+    <figure class="portrait">
+      <canvas role="img"></canvas>
+      <div class="pins" aria-hidden="true"></div>
+    </figure>
+    <section class="on-site">
+      <h3 class="sec-label">On site</h3>
+      <ol class="clues"></ol>
+    </section>
+  </div>
+  <div class="report-text">
+    <header class="report-head">
+      <p class="kicker" id="report-kicker"></p>
+      <h2 id="report-title"></h2>
+      <p class="blurb"></p>
+    </header>
+    <section class="report-tech">
+      <h3 class="sec-label"></h3>
+      <ul class="chips"></ul>
+    </section>
+    <div class="actions"></div>
+    <p class="footer">End of transmission</p>
+  </div>
+`;
 const CLOSE_LABEL = 'Keep exploring';
-const SITREP_LABEL = 'SITREP';
-const ARMAMENT_LABEL = 'ARMAMENT';
 
 function mustGet(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -27,105 +45,158 @@ function mustGet(id: string): HTMLElement {
   return el;
 }
 
-export function createPopup(input: InputSystem): Popup {
-  const root = mustGet('popup');
+function element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text = '',
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
 
-  const container = document.createElement('div');
-  container.className = 'popup';
-  container.innerHTML = `
-    <div class="backdrop"></div>
-    <div class="popup-card" role="dialog" aria-modal="true">
-      <div class="kicker"></div>
-      <h2></h2>
-      <div class="sec-label sitrep"></div>
-      <p class="blurb"></p>
-      <div class="sec-label armament"></div>
-      <div class="chips"></div>
-      <div class="actions">
-        <a class="btn primary" target="_blank" rel="noopener"></a>
-        <span class="btn classified">⛔ CLASSIFIED</span>
-        <button class="btn ghost" type="button"></button>
-      </div>
-      <div class="footer"></div>
-    </div>
-  `;
-  (container.querySelector('.sec-label.sitrep') as HTMLElement).textContent = SITREP_LABEL;
-
-  const backdrop = container.querySelector('.backdrop') as HTMLElement;
-  const kickerEl = container.querySelector('.kicker') as HTMLElement;
-  const chipsLabelEl = container.querySelector('.sec-label.armament') as HTMLElement;
-  const card = container.querySelector('.popup-card') as HTMLElement;
-  const titleEl = container.querySelector('h2') as HTMLElement;
-  const blurbEl = container.querySelector('.blurb') as HTMLElement;
-  const chipsEl = container.querySelector('.chips') as HTMLElement;
-  const visitEl = container.querySelector('.btn.primary') as HTMLAnchorElement;
-  const classifiedEl = container.querySelector('.btn.classified') as HTMLElement;
-  const closeEl = container.querySelector('.btn.ghost') as HTMLButtonElement;
-  const footerEl = container.querySelector('.footer') as HTMLElement;
-
-  closeEl.textContent = CLOSE_LABEL;
-  footerEl.textContent = FOOTER_TEXT;
-
-  root.appendChild(container);
-
-  const api: Popup = { isOpen: false, open, close };
-
-  function open(site: Site): void {
-    const isProject = site.kind === 'project';
-    kickerEl.textContent = isProject ? KICKER_TEXT : LANDMARK_KICKER_TEXT;
-    titleEl.textContent = site.title;
-    blurbEl.textContent = site.blurb;
-
-    // No url → a project is CLASSIFIED (internal work with nothing public);
-    // a landmark simply has no link.
-    visitEl.style.display = site.url ? '' : 'none';
-    classifiedEl.style.display = !site.url && isProject ? '' : 'none';
-    if (site.url) {
-      visitEl.href = site.url;
-      visitEl.textContent = site.ctaLabel ?? VISIT_LABEL;
-      // mailto: opens the mail app; only web links get a new tab.
-      if (site.url.startsWith('mailto:')) {
-        visitEl.removeAttribute('target');
-      } else {
-        visitEl.target = '_blank';
+function actionElement(action: ReportAction): HTMLElement | null {
+  switch (action.kind) {
+    case 'link': {
+      const a = element('a', 'btn primary', action.label);
+      a.href = action.href;
+      if (action.newTab) {
+        a.target = '_blank';
+        a.rel = 'noopener';
       }
+      return a;
     }
+    case 'classified':
+      return element('span', 'btn classified', action.label);
+    case 'none':
+      return null;
+  }
+}
 
-    chipsLabelEl.textContent = site.chipsLabel ?? ARMAMENT_LABEL;
-    chipsLabelEl.style.display = site.tech.length > 0 ? '' : 'none';
-    chipsEl.style.display = site.tech.length > 0 ? '' : 'none';
-    chipsEl.replaceChildren();
-    for (const t of site.tech) {
-      const chip = document.createElement('span');
-      chip.className = 'chip';
-      chip.textContent = t;
-      chipsEl.appendChild(chip);
+export function createPopup(input: InputSystem, studio: PortraitStudio): Popup {
+  const modal = createModal(mustGet('popup'), input, {
+    className: 'report',
+    labelledBy: 'report-kicker report-title',
+    html: CARD_HTML,
+  });
+  const find = <T extends HTMLElement>(selector: string): T => modal.card.querySelector(selector) as T;
+  const canvas = find<HTMLCanvasElement>('.portrait canvas');
+  const pinsEl = find('.pins');
+  const onSiteEl = find('.on-site');
+  const cluesEl = find('.clues');
+  const kickerEl = find('.kicker');
+  const titleEl = find('h2');
+  const blurbEl = find('.blurb');
+  const techEl = find('.report-tech');
+  const chipsLabelEl = find('.report-tech .sec-label');
+  const chipsEl = find('.chips');
+  const actionsEl = find('.actions');
+
+  const closeEl = element('button', 'btn ghost', CLOSE_LABEL);
+  closeEl.type = 'button';
+  closeEl.addEventListener('click', modal.close);
+
+  canvas.width = studio.width;
+  canvas.height = studio.height;
+  const ink = canvas.getContext('2d');
+
+  // The clue the reader picked stays lit; hovering or focusing previews another.
+  let picked = 0;
+
+  function highlight(number: number): void {
+    for (const el of modal.card.querySelectorAll<HTMLElement>('[data-clue]')) {
+      el.classList.toggle('on', number > 0 && el.dataset.clue === String(number));
     }
-
-    container.classList.add('open');
-    api.isOpen = true;
-    input.paused = true;
-    card.scrollTop = 0;
   }
 
-  function close(): void {
-    if (!api.isOpen) return;
-    container.classList.remove('open');
-    api.isOpen = false;
-    input.paused = false;
+  function clueNumber(e: Event): number {
+    const el = (e.target as Element).closest<HTMLElement>('[data-clue]');
+    return Number(el?.dataset.clue ?? 0);
   }
 
-  // Click outside the card (backdrop or padding area) closes.
-  container.addEventListener('pointerdown', (e) => {
-    if (!api.isOpen) return;
-    if (e.target === container || e.target === backdrop) close();
-  });
-  closeEl.addEventListener('click', close);
+  for (const area of [pinsEl, cluesEl]) {
+    area.addEventListener('pointerover', (e) => highlight(clueNumber(e) || picked));
+    area.addEventListener('pointerleave', () => highlight(picked));
+    area.addEventListener('focusin', (e) => highlight(clueNumber(e)));
+    area.addEventListener('focusout', () => highlight(picked));
+    area.addEventListener('click', (e) => {
+      const number = clueNumber(e);
+      if (number === 0) return;
+      picked = number;
+      highlight(picked);
+    });
+  }
 
-  // Esc closes (allowed even though input is paused).
-  window.addEventListener('keydown', (e) => {
-    if (api.isOpen && e.key === 'Escape') close();
-  });
+  function showPortrait(poi: PlacedPOI, report: Report): void {
+    canvas.setAttribute('aria-label', report.portraitAlt);
+    ink?.clearRect(0, 0, canvas.width, canvas.height);
+    const { pins, image } = studio.shoot(poi);
+    // A building may report fewer clue points than its list has: those clues
+    // keep their row and get no pin.
+    const pinned = pins.slice(0, report.clues.length);
 
-  return api;
+    pinsEl.replaceChildren(
+      ...pinned.map((p, i) => {
+        const pin = element('span', 'pin', String(i + 1));
+        pin.dataset.clue = String(i + 1);
+        pin.style.left = `${p.x * 100}%`;
+        pin.style.top = `${p.y * 100}%`;
+        return pin;
+      }),
+    );
+    onSiteEl.hidden = report.clues.length === 0;
+    cluesEl.replaceChildren(
+      ...report.clues.map((clue) => {
+        const row = element(clue.number <= pinned.length ? 'button' : 'div', 'clue');
+        if (row instanceof HTMLButtonElement) {
+          row.type = 'button';
+          row.dataset.clue = String(clue.number);
+        }
+        row.append(
+          element('span', 'clue-number', String(clue.number)),
+          element('span', 'clue-thing', clue.thing),
+          element('span', 'clue-meaning', clue.meaning),
+        );
+        const li = document.createElement('li');
+        li.append(row);
+        return li;
+      }),
+    );
+
+    image.then(
+      (pixels) => {
+        if (shown === poi) ink?.putImageData(pixels, 0, 0);
+      },
+      (err) => console.warn('[popup] no portrait:', err),
+    );
+  }
+
+  let shown: PlacedPOI | null = null;
+
+  function open(poi: PlacedPOI): void {
+    const report = buildReport(poi.site);
+    shown = poi;
+    picked = 0;
+
+    kickerEl.textContent = report.kicker;
+    titleEl.textContent = report.title;
+    blurbEl.textContent = report.blurb;
+    techEl.hidden = report.chips.length === 0;
+    chipsLabelEl.textContent = report.chipsLabel;
+    chipsEl.replaceChildren(...report.chips.map((t) => element('li', 'chip', t)));
+    const action = actionElement(report.action);
+    actionsEl.replaceChildren(...(action ? [action, closeEl] : [closeEl]));
+    showPortrait(poi, report);
+
+    modal.open();
+  }
+
+  return {
+    open,
+    close: modal.close,
+    get isOpen() {
+      return modal.isOpen;
+    },
+  };
 }

@@ -19,7 +19,7 @@
   --line: #2c3852;
   --accent: #e8a23d; /* warm muzzle-flash amber */
   --accent-2: #6fd3c6; /* cool teal */
-  --danger: #d8613c;
+  --danger: #f0825f;
 
   --radius: 14px;
   --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
@@ -181,16 +181,16 @@ body {
   cursor: pointer;
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--ink-dim);
+  color: var(--ink);
   background: transparent;
   border: none;
   padding: 5px 4px;
   /* Keep it legible over the 3D world without a background plate. */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   z-index: 12;
 }
 .seed:hover {
-  color: var(--ink);
+  color: var(--accent);
 }
 .seed.copied {
   color: var(--accent-2);
@@ -267,67 +267,87 @@ body {
 }
 
 /* ============================================================
-   Popup card
+   Popup card: a modal <dialog> that fills the screen and holds one card
+   (field report, finale). Layout of the field report is further down.
    ============================================================ */
 .popup {
   position: fixed;
   inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(20px + var(--safe-top)) 20px calc(20px + var(--safe-bottom));
-}
-.popup.open {
-  pointer-events: auto;
-}
-.popup .backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(6, 9, 15, 0.62);
-  backdrop-filter: blur(3px);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  padding: calc(16px + var(--safe-top)) calc(12px + var(--safe-right)) calc(16px + var(--safe-bottom))
+    calc(12px + var(--safe-left));
   opacity: 0;
-  transition: opacity 150ms ease;
+  transition: opacity 150ms ease, overlay 150ms ease allow-discrete, display 150ms ease allow-discrete;
 }
-.popup.open .backdrop {
+.popup[open] {
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
   opacity: 1;
+}
+.popup::backdrop {
+  background: rgba(6, 9, 15, 0.66);
 }
 .popup-card {
   position: relative;
-  width: min(440px, 92vw);
-  max-height: 84vh;
+  width: min(440px, 100%);
+  max-height: 100%;
   overflow-y: auto;
-  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  overscroll-behavior: contain;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 22px 22px 18px;
-  transform: scale(0.95);
-  opacity: 0;
-  transition: transform 150ms ease, opacity 150ms ease;
+  transform: scale(0.96);
+  transition: transform 150ms ease;
 }
-.popup.open .popup-card {
-  transform: scale(1);
-  opacity: 1;
+.popup[open] .popup-card {
+  transform: none;
+}
+@starting-style {
+  .popup[open] {
+    opacity: 0;
+  }
+  .popup[open] .popup-card {
+    transform: scale(0.96);
+  }
+}
+.popup-card:focus {
+  outline: none;
+}
+.popup-card :focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
 }
 .popup-card h2 {
   margin: 0 0 10px;
-  font-size: 21px;
-  letter-spacing: 0.01em;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: 0.005em;
+  text-wrap: balance;
   color: var(--ink);
 }
 .popup-card .blurb {
-  margin: 0 0 14px;
-  color: var(--ink-dim);
-  font-size: 14px;
+  margin: 0;
+  color: #c3ccda;
+  font-size: 15px;
   line-height: 1.55;
 }
 .popup-card .chips {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
-  margin-bottom: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .chip {
   font-family: var(--mono);
@@ -343,6 +363,7 @@ body {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+  margin-top: 18px;
 }
 .btn {
   appearance: none;
@@ -375,11 +396,10 @@ body {
   color: var(--ink);
 }
 .popup-card .footer {
-  margin-top: 16px;
+  margin: 14px 0 0;
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-dim);
-  opacity: 0.7;
   letter-spacing: 0.03em;
 }
 
@@ -624,16 +644,20 @@ body.is-touch .touch-only {
   box-shadow: var(--shadow);
   padding: 10px 16px 12px;
 }
+/* Clear of the FIRE button, which the line asks you to press. */
+body.is-touch .radio {
+  bottom: calc(116px + var(--safe-bottom));
+}
 .radio.hidden {
   opacity: 0;
   pointer-events: none;
 }
 .radio-head {
   font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   color: var(--accent);
-  animation: pulse 1.6s ease-in-out infinite;
 }
 .radio-body {
   margin-top: 5px;
@@ -644,25 +668,247 @@ body.is-touch .touch-only {
 }
 
 /* ============================================================
-   FIELD REPORT popup additions
+   Field report: the building on the left, the project on the right.
+   Narrow screens drop both column boxes and stack the blocks in
+   reading order, with the buttons stuck to the bottom of the card.
    ============================================================ */
-.popup-card .kicker {
-  font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.24em;
-  color: var(--accent);
-  border: 1px solid rgba(232, 162, 61, 0.5);
-  border-radius: 4px;
-  display: inline-block;
-  padding: 3px 8px;
-  margin-bottom: 10px;
+.popup-card.report {
+  width: min(960px, 100%);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 12fr) minmax(0, 11fr);
+}
+.report-site {
+  background: #121826;
+  border-right: 1px solid var(--line);
+}
+.portrait {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 3 / 2; /* of the pictures world/portrait.ts takes */
+  overflow: hidden;
+  background: linear-gradient(#3d5170, #7d8796 55%, #b99a7c);
+}
+.portrait canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* A numbered head on a stem; the stem's foot is the clue's point. */
+.pin {
+  position: absolute;
+  translate: -50% calc(-100% - 9px);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 14px/1 var(--font);
+  color: #fff;
+  background: #131a28;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  user-select: none;
+  transform-origin: 50% calc(100% + 9px);
+  transition: transform 140ms ease, background 140ms ease, color 140ms ease;
+}
+.pin::before {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 3px;
+  height: 11px;
+  margin-left: -1.5px;
+  border-radius: 0 0 2px 2px;
+  background: #fff;
+}
+/* Finger-sized target. */
+.pin::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border-radius: 50%;
+}
+.pin.on {
+  z-index: 1;
+  color: #201404;
+  background: var(--accent);
+  transform: scale(1.3);
 }
 .popup-card .sec-label {
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.2em;
+  font: 600 12px/1.2 var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--ink-dim);
-  margin: 12px 0 4px;
+  margin: 0 0 8px;
+}
+.on-site {
+  padding: 14px 14px 14px;
+}
+.on-site .sec-label {
+  padding: 0 8px;
+}
+.clues {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clue {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 11px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  transition: background 140ms ease;
+}
+button.clue {
+  cursor: pointer;
+}
+.clue-number {
+  grid-row: span 2;
+  width: 24px;
+  height: 24px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 var(--font);
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.clue-thing {
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.clue-meaning {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #b4bfd0;
+}
+.clue.on {
+  background: rgba(232, 162, 61, 0.14);
+}
+.clue.on .clue-number {
+  color: #201404;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.report-text {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 26px 26px 0;
+}
+.report .kicker {
+  margin: 0 0 12px;
+  font: 600 12px/1.45 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.report .actions {
+  position: sticky;
+  bottom: 0;
+  margin: auto -26px 0;
+  padding: 14px 26px;
+  background: var(--panel);
+}
+.report .footer {
+  margin: -22px 0 0;
+  padding-bottom: 14px;
+}
+.report .btn.classified {
+  font: 600 13.5px/1.4 var(--font);
+  letter-spacing: 0.01em;
+}
+.report [hidden] {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .report h2 {
+    font-size: 28px;
+  }
+  .report .blurb {
+    font-size: 16px;
+  }
+}
+@media (max-width: 719px) {
+  .popup-card.report {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .report-site,
+  .report-text {
+    display: contents;
+  }
+  .report > * > * {
+    margin-inline: 18px;
+  }
+  .report .portrait {
+    order: 1;
+    flex: none;
+    margin-inline: 0;
+  }
+  .report-head {
+    order: 2;
+  }
+  .report .on-site {
+    order: 3;
+    margin-inline: 10px;
+    padding: 0;
+  }
+  .report-tech {
+    order: 4;
+  }
+  .report .actions {
+    order: 5;
+    margin: 0;
+    padding: 12px 18px;
+    border-top: 1px solid var(--line);
+  }
+  .report .actions .btn {
+    flex: 1 1 auto;
+    padding-inline: 11px;
+    text-align: center;
+  }
+  .report .footer {
+    display: none;
+  }
+  .popup-card h2 {
+    font-size: 21px;
+    margin-bottom: 8px;
+  }
+  .report .kicker {
+    margin-bottom: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup,
+  .popup-card,
+  .popup-card * {
+    transition: none !important;
+  }
+  .popup[open] .popup-card,
+  .pin.on {
+    transform: none;
+  }
+  .loading.ready .status {
+    animation: none;
+  }
 }
 
 /* ============================================================
@@ -675,8 +921,8 @@ body.is-touch .touch-only {
   pointer-events: none;
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--ink-dim);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  color: var(--ink);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   z-index: 12;
 }
 .classic-link {
@@ -686,13 +932,13 @@ body.is-touch .touch-only {
   pointer-events: auto;
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--ink-dim);
+  color: var(--ink);
   text-decoration: none;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   z-index: 12;
 }
 .classic-link:hover {
-  color: var(--ink);
+  color: var(--accent);
 }
 
 /* ============================================================
@@ -908,7 +1154,7 @@ body.classic-page {
   cursor: default;
   color: var(--danger);
   border: 1px dashed var(--danger);
-  background: rgba(216, 97, 60, 0.08);
+  background: rgba(240, 130, 95, 0.1);
   font-family: var(--mono);
   letter-spacing: 0.08em;
 }
