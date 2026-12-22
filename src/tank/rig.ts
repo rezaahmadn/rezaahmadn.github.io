@@ -4,15 +4,15 @@
  * Draws the whole tank in seven calls: hull, turret, barrel, and one instanced
  * mesh each for the links, road wheels, sprockets and idlers of both sides.
  *
- *   model               the GLB's frame: X forward, Y up, Z right, metres
- *   ├ body              rocks on the suspension
- *   │  ├ hull
- *   │  └ turret ─ barrel ─ muzzle (local +X is the line of fire)
+ *   model               the frame of the hull (gear.ts), metres
+ *   ├ hull
+ *   ├ turret ─ barrel ─ muzzle (local +X is the line of fire)
  *   └ links, wheels, sprockets, idlers
  */
 
 import * as THREE from 'three';
-import { createBelt, type GearSpec } from './belt';
+import { createBelt } from './belt';
+import { createGear, type Gear, type GearSpec, type Profile } from './gear';
 
 export const SIDES = [-1, 1] as const;
 /** Every fourth link is worn bright, so the eye can follow the belt at speed. */
@@ -20,27 +20,19 @@ const WORN_EVERY = 4;
 const LINK_TONE = new THREE.Color(1, 1, 1);
 const LINK_WORN = new THREE.Color(2.6, 2.4, 2.1);
 
-/** Pose of one side's running gear; index 0 is the left track, 1 the right. */
-export interface TrackPose {
-  /** Metres the belt has run; forward travel counts up. */
-  distance: number;
-  /** Each road wheel's height above rest, front to rear. */
-  wheels: Float32Array;
-  /** Height above rest of the idler and the sprocket, which hang on the hull. */
-  front: number;
-  rear: number;
-}
-
 export interface TankRig {
   model: THREE.Object3D;
-  body: THREE.Object3D;
   turret: THREE.Object3D;
   barrel: THREE.Object3D;
   muzzle: THREE.Object3D;
-  gear: GearSpec;
+  gear: Gear;
   /** Length of the hull, without the barrel. */
   hullLength: number;
-  poseTracks(tracks: readonly [TrackPose, TrackPose]): void;
+  /**
+   * Pose the running gear of one side (0 left, 1 right): `run` is how far its belt has
+   * moved, forward up; `lifts` the road wheels' heights above rest from slot `first` on.
+   */
+  poseTrack(side: number, run: number, lifts: ArrayLike<number>, first: number, ground: Profile): void;
 }
 
 export function createRig(scene: THREE.Object3D): TankRig {
@@ -59,9 +51,7 @@ export function createRig(scene: THREE.Object3D): TankRig {
   };
 
   const model = part('tank');
-  const gear = model.userData as GearSpec;
-  const body = new THREE.Group();
-  body.name = 'body';
+  const gear = createGear(model.userData as GearSpec);
   const turret = part('turret');
   const barrel = part('barrel');
   for (const name of ['hull', 'turret', 'barrel']) {
@@ -94,9 +84,8 @@ export function createRig(scene: THREE.Object3D): TankRig {
   const sprockets = instanced('sprocket', 2);
   const idlers = instanced('idler', 2);
 
-  body.add(hull, turret);
   model.clear();
-  model.add(body, links, wheels, sprockets, idlers);
+  model.add(hull, turret, links, wheels, sprockets, idlers);
 
   const belt = createBelt(gear);
   const placed = new Float32Array(gear.links * 3);
@@ -109,26 +98,24 @@ export function createRig(scene: THREE.Object3D): TankRig {
     mesh.setMatrixAt(index, matrix);
   }
 
-  function poseTracks(tracks: readonly [TrackPose, TrackPose]): void {
-    for (let side = 0; side < 2; side++) {
-      const { distance, wheels: lift, front, rear } = tracks[side];
-      belt.place(lift, front, rear, distance, placed);
-      for (let i = 0; i < gear.links; i++) {
-        matrix.makeRotationZ(placed[i * 3 + 2]);
-        matrix.setPosition(placed[i * 3], placed[i * 3 + 1], SIDES[side] * gear.half);
-        links.setMatrixAt(side * gear.links + i, matrix);
-      }
-      for (let i = 0; i < road; i++) {
-        setWheel(wheels, side * road + i, side, gear.roadX[i], gear.roadY + lift[i], gear.roadR + gear.belt, distance);
-      }
-      setWheel(sprockets, side, side, gear.rearX, gear.endY + rear, gear.endR, distance);
-      setWheel(idlers, side, side, gear.frontX, gear.endY + front, gear.endR, distance);
+  function poseTrack(side: number, run: number, lifts: ArrayLike<number>, first: number, ground: Profile): void {
+    belt.place(ground, lifts, first, run, placed);
+    for (let i = 0; i < gear.links; i++) {
+      matrix.makeRotationZ(placed[i * 3 + 2]);
+      matrix.setPosition(placed[i * 3], placed[i * 3 + 1], SIDES[side] * gear.half);
+      links.setMatrixAt(side * gear.links + i, matrix);
     }
+    for (let i = 0; i < road; i++) {
+      const lift = lifts[first + i];
+      setWheel(wheels, side * road + i, side, gear.wheelX(i, lift), gear.roadY + lift, gear.roadR + gear.belt, run);
+    }
+    setWheel(sprockets, side, side, gear.rearX, gear.endY, gear.endR, run);
+    setWheel(idlers, side, side, gear.frontX, gear.endY, gear.endR, run);
     links.instanceMatrix.needsUpdate = true;
     wheels.instanceMatrix.needsUpdate = true;
     sprockets.instanceMatrix.needsUpdate = true;
     idlers.instanceMatrix.needsUpdate = true;
   }
 
-  return { model, body, turret, barrel, muzzle: part('muzzle'), gear, hullLength: max.x - min.x, poseTracks };
+  return { model, turret, barrel, muzzle: part('muzzle'), gear, hullLength: max.x - min.x, poseTrack };
 }

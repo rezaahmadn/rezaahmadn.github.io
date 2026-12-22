@@ -88,15 +88,15 @@ describe('shells fired at close range', () => {
   });
 
   it('hit whatever stops the tank', () => {
-    // A gateway is open in the middle, and rocks are lower than the gun.
-    const stops = solidKinds.filter((k) => k !== 'gapura' && k !== 'rocks');
+    // A gateway is open in the middle.
+    const stops = solidKinds.filter((k) => k !== 'gapura');
     const tested = new Set<KindName>();
     for (const kind of stops) {
       for (let turn = 0; turn < 8; turn++) {
         const r = range([{ kind, x: 0, z: -8, yaw: (turn / 4) * Math.PI }]);
         r.drive(3);
-        // Nothing to test where the tank slid past the thing instead.
-        if (Math.abs(r.tank.position.x) > 0.2 || r.tank.position.z < -8) continue;
+        // Nothing to test where the tank slid past the thing or turned off it instead.
+        if (Math.abs(r.tank.position.x) > 0.2 || r.tank.position.z < -8 || Math.abs(r.tank.aim().direction.x) > 0.1) continue;
         tested.add(kind);
         r.fire();
         const where = `${kind}, turn ${turn}`;

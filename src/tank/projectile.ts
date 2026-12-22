@@ -19,6 +19,7 @@ import type {
   ProjectileSystem,
   ScenerySystem,
 } from '../types';
+import type { Rocks } from '../world/rocks';
 import {
   GUN_REACH,
   TANK_LENGTH,
@@ -57,6 +58,7 @@ export function createProjectiles(
   water: WaterSystem,
   scenery: ScenerySystem,
   onPoiHit: (p: PlacedPOI) => void,
+  rocks?: Pick<Rocks, 'hitTest'>,
 ): ProjectileSystem {
   // Shared geometry: a small sphere stretched along Z into a shell-like slug.
   const geometry = new THREE.SphereGeometry(0.12, 8, 6);
@@ -171,8 +173,8 @@ export function createProjectiles(
         continue;
       }
 
-      // 2) Scenery hit — trees snap, vehicles and houses take the shell.
-      const met = scenery.hitTest(_from, pos);
+      // 2) Scenery hit — trees snap, vehicles and houses take the shell, rocks give off dust.
+      const met = scenery.hitTest(_from, pos) ?? rocks?.hitTest(_from, pos) ?? null;
       if (met !== null) {
         pos.lerpVectors(_from, pos, met);
         fx.groundExplosion(pos);

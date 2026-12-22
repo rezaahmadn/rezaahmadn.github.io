@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { Site } from './data/sites';
+import type { Rocks } from './world/rocks';
 
 // ---------------------------------------------------------------------------
 // Core value shapes
@@ -168,6 +169,7 @@ export interface ScatterResult {
   poiSpots: PoiSpot[];
   decoration: THREE.Object3D[];
   scenery: ScenerySystem;
+  rocks: Rocks;
 }
 
 export interface POISystem {

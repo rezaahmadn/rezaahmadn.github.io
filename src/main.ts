@@ -161,7 +161,7 @@ async function boot(): Promise<void> {
 
   // 4) The procedural world layout, then the lake over the finished ground.
   let roads: RoadLayout | undefined;
-  const { poiSpots, scenery } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)));
+  const { poiSpots, scenery, rocks } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)));
   const water = createWater(scene, assets, (x, z) => terrain.sampleGround(x, z).height);
   const grass = createGrass(ctx, poiSpots, roads, {
     isSand: terrain.isSand,
@@ -179,7 +179,7 @@ async function boot(): Promise<void> {
   // FX is built before the tank so the tank can spawn its wading wake rings
   // (§6.3) through the shared FX system.
   const fx = createFX(scene);
-  const tank = createTank(ctx, input, water, fx, { isSand: terrain.isSand, roads });
+  const tank = createTank(ctx, input, water, fx, { isSand: terrain.isSand, roads, rocks: rocks.list });
   const cameraRig = createCameraRig(camera, viewZoom);
   // What the camera follows: the tank, unless ?showcase=<site> frames a site.
   let viewTarget: THREE.Vector3 = tank.position;
@@ -249,7 +249,7 @@ async function boot(): Promise<void> {
   const projectiles = createProjectiles(ctx, fx, poi, water, scenery, (p) => {
     popup.open(p);
     markVisited(p.site.id);
-  });
+  }, rocks);
 
   // 7) Intro speech bubble, anchored just above the tank each frame.
   const _anchorWorld = new THREE.Vector3();
@@ -316,6 +316,7 @@ async function boot(): Promise<void> {
     water.update(dt);
     grass.update(dt, tank.position);
     scenery.update(dt, tank.position);
+    rocks.update(dt);
     projectiles.update(dt);
     poi.update(dt, tank.position);
     aimTimer += dt;
