@@ -8,11 +8,13 @@
  * smoothed along the road, kept within what the lots leave them, and every pair of
  * neighbours that is too steep is pulled together until none is. The land around takes
  * up the difference over a few units and keeps its own shape on top of it, and no bank
- * is left steeper than BANK.
+ * is left steeper than BANK. Once the scenery has its places, levelPads() gives every
+ * building in it a level floor the same way, only smaller.
  */
 
 import { SITE_LOT_RADIUS, SPAWN_FLAT_RADIUS, WATER_LEVEL, WORLD_CELLS } from '../config';
 import { CELL, SIDE, TRIANGLE_SPAN, VERTEX_X, VERTEX_Z } from './lattice';
+import { smoothstep } from './noise';
 import type { Point, RoadLayout } from './roads';
 
 /** Every triangle that touches a lot, or the marker around it, has its corners on the lot's level. */
@@ -33,6 +35,9 @@ const GRADE_ROUNDS = 300;
 /** The land takes up a cut or a fill over about CELL / (2·√this) units. */
 const SPREAD = 0.014;
 const SPREAD_ROUNDS = 40;
+/** A pad is level this far beyond its building, and has met the land this much further out. */
+const PAD_RIM = 0.6;
+const PAD_EASE = 2.2;
 /** Rise over run of the steepest bank: about 40 degrees. */
 const BANK = 0.85;
 /** From a vertex to four of its neighbours; the other four lie the opposite way. */
@@ -198,6 +203,48 @@ export function levelGround(natural: Float32Array, roads: RoadLayout, lots: read
     !AROUND.some((step) => natural[v + step] < WATER_LEVEL || natural[v - step] < WATER_LEVEL);
   easeBanks(ground, free);
   return ground;
+}
+
+/** Ground that has to be level: a building stands on it. */
+export interface Pad extends Point {
+  radius: number;
+}
+
+/** Level `ground` under the pads, but not where roads, lots or the lake have their own height. */
+export function levelPads(ground: Float32Array, pads: readonly Pad[], roads: RoadLayout, lots: readonly Point[]): void {
+  /** How far a vertex may follow a pad, 0 to 1. A road's shoulder gives a little. */
+  const free = (v: number): number => {
+    const [x, z] = [VERTEX_X[v], VERTEX_Z[v]];
+    if (ground[v] < WATER_LEVEL + 0.1 || Math.hypot(x, z) < SPAWN_FLAT_RADIUS) return 0;
+    if (lots.some((p) => Math.hypot(x - p.x, z - p.z) < LOT_FLAT)) return 0;
+    return smoothstep(0.4, 1.3, roads.distance(x, z));
+  };
+  const wanted = new Map<number, { most: number; sum: number; weight: number }>();
+  for (const { x, z, radius } of pads) {
+    const flat = radius + PAD_RIM;
+    const under: Array<readonly [vertex: number, share: number, pull: number]> = [];
+    let level = 0;
+    let count = 0;
+    for (let v = 0; v < ground.length; v++) {
+      const d = Math.hypot(VERTEX_X[v] - x, VERTEX_Z[v] - z);
+      if (d > flat + PAD_EASE) continue;
+      // Between two buildings the nearer one decides.
+      under.push([v, 1 - smoothstep(flat, flat + PAD_EASE, d), Math.exp(-4 * (d - radius))]);
+      if (d > radius) continue;
+      level += ground[v];
+      count++;
+    }
+    if (!count) continue;
+    level /= count;
+    for (const [v, share, pull] of under) {
+      const w = wanted.get(v) ?? { most: 0, sum: 0, weight: 0 };
+      w.most = Math.max(w.most, share);
+      w.sum += pull * level;
+      w.weight += pull;
+      wanted.set(v, w);
+    }
+  }
+  for (const [v, { most, sum, weight }] of wanted) ground[v] += (sum / weight - ground[v]) * most * free(v);
 }
 
 /** Cut free ground that stands too steeply over its neighbours, then fill what lies too far below them. */

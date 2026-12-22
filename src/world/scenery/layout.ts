@@ -2,6 +2,7 @@
  * layout.ts — decides where every piece of scenery stands. Pure: it reads the ground,
  * the sites and the roads, and draws from its own seeded rng.
  *
+ *   0. The two tanks on display get their ground beside Commander HQ (parade.ts).
  *   1. Power poles walk along the roads, street lamps stand between them.
  *   2. Kampungs: a few houses side by side facing the road, with a stall or a guard
  *      post, something parked in front, and a garden.
@@ -31,7 +32,9 @@ import {
 } from '../../config';
 import type { GameContext, PoiSpot, RoadNet } from '../../types';
 import { makeRng } from '../../util/rng';
+import type { Pad } from '../earthworks';
 import { kindOf, type KindName } from './catalog';
+import { placeParade } from './parade';
 
 export interface Prop {
   kind: KindName;
@@ -48,6 +51,8 @@ export interface Layout {
   props: Prop[];
   /** Neighbouring power poles, as indices into `props`. */
   spans: Array<readonly [number, number]>;
+  /** Where the ground has to be level. */
+  pads: Pad[];
 }
 
 const SEED_SALT = 0x5ce7e41;
@@ -67,7 +72,10 @@ const SIGHT_SLOPE = CAMERA_OFFSET.y / Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.
 const LOW = 1.6;
 /** Where the tank stands to look at a site: this far along +x and +z of its centre. */
 const VISIT = (SITE_LOT_RADIUS + 2.5) * Math.SQRT1_2;
-const BUILT_MAX_SPREAD = 0.9;
+/** How uneven the ground under a building may be before it gets its level floor. */
+const BUILT_MAX_SPREAD = 1.2;
+/** Radius around a tank on display that the camera has to see. */
+const PARADE_VIEW = 2.6;
 
 const POLE_GAP = 1.4;
 const POLE_SPACING = 8.5;
@@ -100,9 +108,33 @@ const PAINT: Partial<Record<KindName, readonly Rgb[]>> = {
 };
 
 /** These stand on the slope itself, tilted with it (scenery/index.ts). */
-const WHEELED: ReadonlySet<KindName> = new Set<KindName>(['angkot', 'bajaj', 'becak', 'gerobak', 'motorbike', 'bicycle']);
+const WHEELED: ReadonlySet<KindName> = new Set<KindName>([
+  'angkot', 'bajaj', 'becak', 'gerobak', 'motorbike', 'bicycle', 'heavy-tank', 'tank-destroyer',
+]);
+/** These get a level floor. */
+const FLOORS: ReadonlySet<KindName> = new Set<KindName>(['house-gable', 'house-hip', 'house-carport', 'warung', 'cigarette-stall', 'guard-post']);
+/** How far down the walls of a house reach on the low side. */
+const FOUNDATION = 0.4;
+/** Radius around the middle of the two parked tanks that holds both. */
+const PARADE_PAD = 4.8;
 const HOUSES: readonly KindName[] = ['house-gable', 'house-hip', 'house-carport'];
 const BUSH_KINDS: readonly KindName[] = ['boxwood', 'boxwood', 'boxwood', 'fern', 'fern', 'croton'];
+
+/** Set every prop on the ground as it is now. */
+export function seat(ctx: GameContext, props: readonly Prop[]): void {
+  const height = (x: number, z: number): number => ctx.sampleGround(x, z).height;
+  for (const p of props) {
+    p.y = height(p.x, p.z);
+    if (WHEELED.has(p.kind)) continue;
+    // On a slope the downhill side must not float.
+    const r = kindOf(p.kind).room * p.scale * (FLOORS.has(p.kind) ? 0.85 : 0.6);
+    let low = p.y;
+    for (let a = 0; a < 8; a++) {
+      low = Math.min(low, height(p.x + Math.cos((a * Math.PI) / 4) * r, p.z + Math.sin((a * Math.PI) / 4) * r));
+    }
+    p.y = Math.min(p.y, low + (HOUSES.includes(p.kind) ? FOUNDATION : 0));
+  }
+}
 
 export function planScenery(
   ctx: GameContext,
@@ -141,6 +173,15 @@ export function planScenery(
     return crosses(x) || crosses(z);
   }
 
+  /** Chosen before everything else, which then keeps clear of it. */
+  const parade = placeParade(ctx, spots, roads, (kind, x, z) => {
+    const { room, height: tall } = kindOf(kind);
+    if (Math.max(Math.abs(x), Math.abs(z)) > WORLD_BOUND - room || Math.hypot(x, z) < DECO_MIN_FROM_SPAWN + room) return false;
+    const top = height(x, z) + tall;
+    return !spots.some(({ position: { x: sx, y: sy, z: sz } }) =>
+      hides(x, z, room, top - sy, sx, sz, SITE_LOT_RADIUS * 0.85) || hides(x, z, room, top - sy, sx + VISIT, sz + VISIT, 3.2));
+  });
+
   /** Lowest and highest ground within `r` of (x, z). */
   function footing(x: number, z: number, r: number): [number, number] {
     let low = height(x, z);
@@ -176,6 +217,7 @@ export function planScenery(
       if (hides(x, z, r * 0.6, h + y - sy, sx, sz, SITE_LOT_RADIUS * 0.85)) return false;
       if (hides(x, z, r * 0.6, h + y - sy, sx + VISIT, sz + VISIT, 3.2)) return false;
     }
+    if (tall && parade.some((q) => hides(x, z, r * 0.6, h + y - height(q.x, q.z), q.x, q.z, PARADE_VIEW))) return false;
     if (roads.distance(x, z) < DECO_ROAD_MARGIN + r) return false;
     for (let i = 0; i < taken.length; i += 3) {
       const dx = x - taken[i];
@@ -197,11 +239,8 @@ export function planScenery(
   function add(kind: KindName, x: number, z: number, yaw: number, scale = 1): number {
     const paint = PAINT[kind];
     const tint: Rgb = paint ? pick(paint) : kindOf(kind).sway ? foliage() : [1, 1, 1];
-    // On a slope the downhill side must not float.
-    const [low] = footing(x, z, kindOf(kind).room * scale * 0.6);
-    const y = WHEELED.has(kind) ? height(x, z) : low;
     taken.push(x, z, kindOf(kind).room * scale);
-    return props.push({ kind, x, y, z, yaw, scale, tint }) - 1;
+    return props.push({ kind, x, y: 0, z, yaw, scale, tint }) - 1;
   }
 
   // --- Roadsides ------------------------------------------------------------------
@@ -495,6 +534,7 @@ export function planScenery(
     }
   }
 
+  for (const { kind, x, z, yaw } of parade) add(kind, x, z, yaw);
   if (hasRoads) polesAndLamps();
   kampungs();
   wayside();
@@ -502,5 +542,11 @@ export function planScenery(
   frame();
   strays();
   clumps();
-  return { props, spans };
+  seat(ctx, props);
+  const pads: Pad[] = props.filter((p) => FLOORS.has(p.kind)).map((p) => ({ x: p.x, z: p.z, radius: kindOf(p.kind).room * p.scale * 0.85 }));
+  if (parade.length) {
+    const [a, b] = parade;
+    pads.push({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, radius: PARADE_PAD });
+  }
+  return { props, spans, pads };
 }

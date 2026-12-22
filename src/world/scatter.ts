@@ -25,7 +25,8 @@ import {
 } from '../config';
 import { createRocks } from './rocks';
 import { createScenery } from './scenery';
-import { planScenery } from './scenery/layout';
+import type { Pad } from './earthworks';
+import { planScenery, seat } from './scenery/layout';
 
 // --- Local tunables (not named by config) ---------------------------------
 /** Ground below this height is lake / beach — nothing is placed there (§5.3). */
@@ -122,21 +123,29 @@ export function placeSites(ctx: GameContext, field: (x: number, z: number) => bo
 
 const NO_ROADS: RoadNet = { distance: () => Infinity };
 
-/**
- * `prepareGround` runs between the two steps: it may level the lots, so it also
- * re-reads each spot's height before the scenery is placed on the new ground.
- * Neither sites nor scenery stand on a `field`.
- */
+/** Shapes the land as the world grows on it (terrain.ts). */
+export interface GroundWorks {
+  /** Levels the lots and lays the roads, once the sites have their places. */
+  prepare(spots: readonly PoiSpot[]): RoadNet;
+  /** Levels the ground under the buildings of the scenery, once those have theirs. */
+  finish?(pads: readonly Pad[]): void;
+}
+
+/** Neither sites nor scenery stand on a `field`. */
 export function generateWorld(
   ctx: GameContext,
-  prepareGround?: (spots: readonly PoiSpot[]) => RoadNet,
+  works?: GroundWorks,
   field: (x: number, z: number) => boolean = () => false,
 ): ScatterResult {
   const poiSpots = placeSites(ctx, field);
-  const roads = prepareGround?.(poiSpots) ?? NO_ROADS;
+  const roads = works?.prepare(poiSpots) ?? NO_ROADS;
   for (const s of poiSpots) s.position.y = ctx.sampleGround(s.position.x, s.position.z).height;
   const layout = planScenery(ctx, poiSpots, roads, field);
+  if (works?.finish) {
+    works.finish(layout.pads);
+    seat(ctx, layout.props);
+  }
   const { objects, colliders, scenery } = createScenery(ctx, layout);
   const rocks = createRocks(ctx, layout.props.filter((p) => p.kind === 'rocks'));
-  return { colliders, poiSpots, decoration: objects, scenery, rocks };
+  return { colliders, poiSpots, decoration: objects, layout, scenery, rocks };
 }

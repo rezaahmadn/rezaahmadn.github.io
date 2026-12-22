@@ -5,12 +5,16 @@
  * glow and no signs. Roofs are courses of tiles because the roof is most of what the
  * camera sees. The front faces +Z. Walls are painted in WALL, which the scenery
  * replaces with a colour per house.
+ *
+ * Each house is drawn twice from the same plan: whole, as one closed shape, and in
+ * pieces that look the same while they stand together but can fall apart (ruins.ts).
  */
 
 import * as THREE from 'three';
 import { createKit, type At, type Kit, type Shapes } from '../buildings/kit';
 import { P } from '../buildings/palette';
 import { beam } from '../buildings/props';
+import { makeRng } from '../../util/rng';
 
 /** Pure white marks a surface that takes the house's own paint. */
 export const WALL = new THREE.Color(1, 1, 1);
@@ -23,43 +27,96 @@ const STONE = new THREE.Color(0x7d6a5a);
 const FLOOR = new THREE.Color(0xa65a45);
 const SHUTTER = new THREE.Color(0x3f6f62);
 
+const BRICK = new THREE.Color(0x9c5a41);
+
 const WALL_H = 1.9;
 /** Walls go below the ground so a slope never opens a gap under the house. */
 const FOOT = 0.7;
 
-/** One roof slope of overlapping tile courses, falling from `at` toward local +Z. */
-function tiles(k: Kit, at: At, width: number, run: number, rise: number, color: THREE.Color, courses = 7): void {
-  const f = k.frame(at);
+/**
+ * What a piece does when its house comes down: `base` stays, `heap` rises out of it,
+ * `wall` and `post` tip over, `roof` drops.
+ */
+export type Role = 'base' | 'heap' | 'wall' | 'post' | 'roof';
+
+/** Where a plan draws to: one kit for a whole house, or a new kit for every piece. */
+interface Draft {
+  readonly broken: boolean;
+  piece(role: Role): Kit;
+}
+
+interface Slope {
+  width: number;
+  /** Width at the top; the same as `width` unless the roof is hipped. */
+  top?: number;
+  run: number;
+  rise: number;
+  color: THREE.Color;
+  courses?: number;
+}
+
+/** One roof slope of overlapping tile courses, falling from `at` toward local +Z, in `parts` side by side. */
+function tiles(d: Draft, at: At, { width, top = width, run, rise, color, courses = 7 }: Slope, parts: number): Kit[] {
+  const n = d.broken ? parts : 1;
+  const kits = Array.from({ length: n }, () => d.piece('roof'));
+  const frames = kits.map((k) => k.frame(at));
   const step = run / courses;
   const pitch = Math.atan2(rise, run);
   const length = Math.hypot(run, rise) / courses;
   for (let i = 0; i < courses; i++) {
     const t = (i + 0.5) / courses;
-    f.box(width, 0.09, length * 1.25, k.vary(color, 0.09), { y: -rise * t, z: step * (i + 0.5), rx: pitch - 0.07 });
+    const w = top + (width - top) * Math.min(1, (i + 1) / courses);
+    const tone = kits[0].vary(color, 0.09);
+    frames.forEach((f, p) => {
+      f.box(w / n, 0.09, length * 1.25, tone, { x: ((p + 0.5) / n - 0.5) * w, y: -rise * t, z: step * (i + 0.5), rx: pitch - 0.07 });
+    });
   }
+  return kits;
 }
 
 /** Gable roof with its ridge along X, centred on `at` at eaves height. */
-function gable(k: Kit, w: number, d: number, rise: number, color: THREE.Color, at: At): void {
+function gable(d: Draft, w: number, depth: number, rise: number, color: THREE.Color, at: At): void {
   const over = 0.38;
-  const run = d / 2 + over;
-  const drop = (rise * run) / (d / 2);
-  const f = k.frame(at);
+  const run = depth / 2 + over;
+  const drop = (rise * run) / (depth / 2);
   for (const x of [-1, 1]) {
-    f.prism([[-d / 2, 0], [d / 2, 0], [0, rise]], 0.12, WALL, { x: x * (w / 2 - 0.06), ry: Math.PI / 2 });
+    const f = d.piece('wall').frame(at);
+    f.prism([[-depth / 2, 0], [depth / 2, 0], [0, rise]], 0.12, WALL, { x: x * (w / 2 - 0.06), ry: Math.PI / 2 });
     f.box(0.05, 0.42, 0.5, P.woodDark, { x: x * (w / 2 + 0.01), y: rise * 0.25 });
   }
   const m = { ...at, y: (at.y ?? 0) + rise + 0.05 };
-  tiles(k, m, w + 2 * over, run, drop, color);
-  tiles(k, { ...m, ry: (at.ry ?? 0) + Math.PI }, w + 2 * over, run, drop, color);
-  f.bevelBox(w + 2 * over + 0.1, 0.17, 0.26, 0.05, RIDGE, { y: rise + 0.03 });
+  const slope = { width: w + 2 * over, run, rise: drop, color };
+  const front = tiles(d, m, slope, 3);
+  tiles(d, { ...m, ry: (at.ry ?? 0) + Math.PI }, slope, 3);
+  const long = w + 2 * over + 0.1;
+  front.forEach((k, p) => {
+    const n = front.length;
+    k.frame(at).bevelBox(long / n, 0.17, 0.26, 0.05, RIDGE, { x: ((p + 0.5) / n - 0.5) * long, y: rise + 0.03 });
+  });
 }
 
-/** Hipped roof of stepped courses with pale ridges. */
-function hip(k: Kit, w: number, d: number, rise: number, color: THREE.Color, y: number): void {
+/** Hipped roof with pale ridges: stepped courses when whole, four slopes when it breaks. */
+function hip(d: Draft, w: number, depth: number, rise: number, color: THREE.Color, y: number): void {
   const over = 0.45;
   const w0 = w + 2 * over;
-  const d0 = d + 2 * over;
+  const d0 = depth + 2 * over;
+  const ridge = (w0 - d0) / 2;
+  const corner = (k: Shapes, sx: number, sz: number): void =>
+    beam(k, [(sx * w0) / 2, y + 0.02, (sz * d0) / 2], [sx * ridge, y + rise, 0], 0.15, RIDGE);
+  if (d.broken) {
+    const at = { y: y + rise };
+    const long = { width: w0, top: ridge * 2, run: d0 / 2, rise, color };
+    const [left, right] = tiles(d, at, long, 2);
+    tiles(d, { ...at, ry: Math.PI }, long, 2);
+    for (const k of [left, right]) k.bevelBox(ridge + 0.12, 0.17, 0.24, 0.05, RIDGE, { x: (k === left ? -1 : 1) * (ridge / 2 + 0.06), y: y + rise - 0.1 });
+    for (const sx of [-1, 1]) {
+      const [end] = tiles(d, { ...at, x: sx * ridge, ry: (sx * Math.PI) / 2 }, { width: d0, top: 0.1, run: (w0 - 2 * ridge) / 2, rise, color }, 1);
+      corner(end, sx, 1);
+      corner(end, sx, -1);
+    }
+    return;
+  }
+  const k = d.piece('roof');
   const top = 0.12;
   const courses = 7;
   const at = (t: number): number => (d0 - top) * t;
@@ -70,18 +127,76 @@ function hip(k: Kit, w: number, d: number, rise: number, color: THREE.Color, y: 
       y: y + rise * t - 0.04,
     });
   }
-  const ridge = (w0 - d0) / 2;
   k.bevelBox(ridge * 2 + 0.25, 0.17, 0.24, 0.05, RIDGE, { y: y + rise - 0.1 });
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      beam(k, [(sx * w0) / 2, y + 0.02, (sz * d0) / 2], [sx * ridge, y + rise, 0], 0.15, RIDGE);
-    }
-  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) corner(k, sx, sz);
 }
 
-function walls(k: Shapes, w: number, d: number, at: At = {}): void {
-  k.box(w, WALL_H + FOOT, d, WALL, { ...at, y: -FOOT });
-  k.box(w + 0.08, 0.42 + FOOT, d + 0.08, STONE, { ...at, y: -FOOT });
+/** Thickness of a wall that has come apart. */
+const THICK = 0.17;
+
+/**
+ * The four walls around `at`. Returns the kit that carries the wall at (x, z), for the
+ * windows and doors in it.
+ */
+function walls(d: Draft, w: number, depth: number, at: { x?: number; z: number }): (x: number, z: number) => Kit {
+  const { x: cx = 0, z: cz } = at;
+  if (!d.broken) {
+    const k = d.piece('wall');
+    k.box(w, WALL_H + FOOT, depth, WALL, { ...at, y: -FOOT });
+    k.box(w + 0.08, 0.42 + FOOT, depth + 0.08, STONE, { ...at, y: -FOOT });
+    return () => k;
+  }
+  const base = d.piece('base');
+  base.box(w + 0.08, 0.1 + FOOT, depth + 0.08, STONE, { ...at, y: -FOOT });
+  base.box(w - 0.2, 0.03, depth - 0.2, FLOOR, { ...at, y: 0.1 });
+  heap(d.piece('heap'), w, depth, cx, cz);
+
+  const slabs: Array<{ kit: Kit; x: number; z: number }> = [];
+  const side = (length: number, parts: number, x: number, z: number, ry: number): void => {
+    const lean = [0.24, -0.2, 0.16];
+    for (let i = 0; i < parts; i++) {
+      const [a, b] = [i, i + 1].map((e) => (e / parts - 0.5) * length);
+      // The cracks between slabs slant; the outer edges are the corners of the house.
+      const [ta, tb] = [i, i + 1].map((e) => (e === 0 || e === parts ? 0 : lean[(e - 1) % 3]));
+      const kit = d.piece('wall');
+      const f = kit.frame({ x: cx + x, z: cz + z, ry });
+      f.prism([[a - ta, 0.06], [b - tb, 0.06], [b + tb, WALL_H], [a + ta, WALL_H]], THICK, WALL, { z: -THICK / 2 });
+      f.prism([[a - ta, 0.06], [b - tb, 0.06], [b - tb * 0.55, 0.42], [a - ta * 0.55, 0.42]], THICK + 0.05, STONE, { z: -THICK / 2 });
+      const mid = (a + b) / 2;
+      slabs.push({ kit, x: cx + x + mid * Math.cos(ry), z: cz + z - mid * Math.sin(ry) });
+    }
+  };
+  side(w, 3, 0, depth / 2, 0);
+  side(w, 3, 0, -depth / 2, Math.PI);
+  side(depth, 2, w / 2, 0, Math.PI / 2);
+  side(depth, 2, -w / 2, 0, -Math.PI / 2);
+  return (x, z) =>
+    slabs.reduce((best, s) => (Math.hypot(s.x - x, s.z - z) < Math.hypot(best.x - x, best.z - z) ? s : best)).kit;
+}
+
+/** Height of the heap that a house leaves behind, in the middle. */
+export const HEAP = 0.62;
+
+/** A mound of broken wall and brick with lumps in it. */
+function heap(k: Kit, w: number, depth: number, x: number, z: number): void {
+  const rng = makeRng(5);
+  const [rx, rz] = [w * 0.52, depth * 0.6];
+  const dirt = STONE.clone().lerp(P.plaster, 0.35);
+  k.cyl(0.55, 1, HEAP * 0.62, 9, dirt, { x, z, sx: rx, sz: rz });
+  k.cyl(0.35, 0.62, HEAP * 0.38, 7, dirt.clone().multiplyScalar(1.1), { x: x + 0.15, z, y: HEAP * 0.6, sx: rx, sz: rz, ry: 0.4 });
+  for (let i = 0; i < 26; i++) {
+    const a = rng() * Math.PI * 2;
+    const r = Math.sqrt(rng()) * 0.95;
+    const size = 0.16 + rng() * 0.26;
+    k.box(size * 1.5, size * 0.6, size, [BRICK, WALL, STONE, TILE][i % 4], {
+      x: x + Math.cos(a) * r * rx,
+      z: z + Math.sin(a) * r * rz,
+      y: HEAP * (1 - r * r) * 0.85,
+      rx: rng() - 0.5,
+      ry: rng() * 3,
+      rz: rng() - 0.5,
+    });
+  }
 }
 
 /** Window with a frame, two panes and a sill, on a wall that faces local +Z. */
@@ -113,78 +228,104 @@ function tvAntenna(k: Shapes, x: number, y: number, z: number): void {
 }
 
 /** Ridge along the street, terrace on the left half under its own lean-to. */
-function gableHouse(k: Kit): void {
+function gableHouse(d: Draft): void {
   const w = 4.4;
-  const d = 3;
-  walls(k, w, d, { z: -0.4 });
-  gable(k, w, d, 1.05, TILE, { y: WALL_H, z: -0.4 });
-  terrace(k, 2.5, 1.3, { x: -0.95, z: 1.72 });
-  tiles(k, { x: -0.95, y: WALL_H + 0.02, z: 1.08 }, 2.8, 1.42, 0.42, TILE, 3);
-  for (const x of [-2.05, 0.15]) k.box(0.13, 1.5, 0.13, P.white, { x, y: 0.16, z: 2.2 });
-  door(k, -0.45, 1.1, P.wood);
-  window(k, { x: -1.5, z: 1.1 }, 0.8);
-  window(k, { x: 1.3, z: 1.1 }, 1.15);
-  window(k, { x: 2.2, z: -0.4, ry: Math.PI / 2 });
-  window(k, { x: -2.2, z: -0.4, ry: -Math.PI / 2 });
-  tvAntenna(k, 1.2, WALL_H + 0.8, -0.5);
+  const depth = 3;
+  const wall = walls(d, w, depth, { z: -0.4 });
+  gable(d, w, depth, 1.05, TILE, { y: WALL_H, z: -0.4 });
+  terrace(d.piece('base'), 2.5, 1.3, { x: -0.95, z: 1.72 });
+  tiles(d, { x: -0.95, y: WALL_H + 0.02, z: 1.08 }, { width: 2.8, run: 1.42, rise: 0.42, color: TILE, courses: 3 }, 2);
+  for (const x of [-2.05, 0.15]) d.piece('post').box(0.13, 1.5, 0.13, P.white, { x, y: 0.16, z: 2.2 });
+  door(wall(-0.45, 1.1), -0.45, 1.1, P.wood);
+  window(wall(-1.5, 1.1), { x: -1.5, z: 1.1 }, 0.8);
+  window(wall(1.3, 1.1), { x: 1.3, z: 1.1 }, 1.15);
+  const across = d.broken ? 0.3 : -0.4; // not across the crack
+  window(wall(2.2, across), { x: 2.2, z: across, ry: Math.PI / 2 });
+  window(wall(-2.2, across), { x: -2.2, z: across, ry: -Math.PI / 2 });
+  tvAntenna(d.piece('post'), 1.2, WALL_H + 0.8, -0.5);
 }
 
 /** Limasan: hipped roof over a deep front terrace on four posts. */
-function hipHouse(k: Kit): void {
+function hipHouse(d: Draft): void {
   const w = 4.4;
-  const d = 2.7;
-  walls(k, w, d, { z: -0.75 });
-  terrace(k, w, 1.4, { z: 1.25 });
-  k.box(w + 0.1, 0.22, 4.2, P.white, { y: WALL_H - 0.16 });
-  hip(k, w, 4.2, 1.35, TILE_OLD, WALL_H);
+  const wall = walls(d, w, 2.7, { z: -0.75 });
+  terrace(d.piece('base'), w, 1.4, { z: 1.25 });
+  if (d.broken) {
+    for (const z of [-2, 2]) d.piece('post').box(w + 0.1, 0.22, 0.2, P.white, { y: WALL_H - 0.16, z });
+  } else {
+    d.piece('roof').box(w + 0.1, 0.22, 4.2, P.white, { y: WALL_H - 0.16 });
+  }
+  hip(d, w, 4.2, 1.35, TILE_OLD, WALL_H);
   for (const x of [-2.05, -0.72, 0.72, 2.05]) {
+    const k = d.piece('post');
     k.box(0.14, WALL_H - 0.3, 0.14, P.white, { x, y: 0.16, z: 1.82 });
     k.box(0.26, 0.45, 0.26, STONE, { x, y: 0.16, z: 1.82 });
   }
-  for (const x of [-1.38, 1.38]) k.box(1.2, 0.07, 0.07, P.white, { x, y: 0.6, z: 1.82 });
-  door(k, 0, 0.6, SHUTTER);
-  window(k, { x: -1.35, z: 0.6 }, 1);
-  window(k, { x: 1.35, z: 0.6 }, 1);
-  window(k, { x: 2.2, z: -0.9, ry: Math.PI / 2 });
-  window(k, { x: -2.2, z: -0.9, ry: -Math.PI / 2 });
+  for (const x of [-1.38, 1.38]) d.piece('post').box(1.2, 0.07, 0.07, P.white, { x, y: 0.6, z: 1.82 });
+  door(wall(0, 0.6), 0, 0.6, SHUTTER);
+  window(wall(-1.35, 0.6), { x: -1.35, z: 0.6 }, 1);
+  window(wall(1.35, 0.6), { x: 1.35, z: 0.6 }, 1);
+  const across = d.broken ? -0.1 : -0.9;
+  window(wall(2.2, across), { x: 2.2, z: across, ry: Math.PI / 2 });
+  window(wall(-2.2, across), { x: -2.2, z: across, ry: -Math.PI / 2 });
 }
 
 /** Gable end to the street, a zinc carport beside it and an orange water tank behind. */
-function carportHouse(k: Kit): void {
+function carportHouse(d: Draft): void {
   const w = 2.9;
-  const d = 3.9;
+  const depth = 3.9;
   const x = -0.85;
-  walls(k, w, d, { x, z: -0.1 });
-  gable(k, d, w, 1.1, TILE, { x, y: WALL_H, z: -0.1, ry: Math.PI / 2 });
-  terrace(k, 1.5, 0.7, { x: x - 0.6, z: 2.15 });
-  door(k, x - 0.6, 1.85, P.woodPale);
-  window(k, { x: x + 0.7, z: 1.85 }, 1);
-  k.box(1.7, 0.05, 1, P.white, { x: x - 0.5, y: 1.72, z: 2.2, rx: 0.12 });
-  window(k, { x: x - w / 2, z: -0.4, ry: -Math.PI / 2 }, 1.1);
+  const wall = walls(d, w, depth, { x, z: -0.1 });
+  gable(d, depth, w, 1.1, TILE, { x, y: WALL_H, z: -0.1, ry: Math.PI / 2 });
+  const base = d.piece('base');
+  terrace(base, 1.5, 0.7, { x: x - 0.6, z: 2.15 });
+  door(wall(x - 0.6, 1.85), x - 0.6, 1.85, P.woodPale);
+  window(wall(x + 0.7, 1.85), { x: x + 0.7, z: 1.85 }, 1);
+  d.piece('roof').box(1.7, 0.05, 1, P.white, { x: x - 0.5, y: 1.72, z: 2.2, rx: 0.12 });
+  window(wall(x - w / 2, -0.9), { x: x - w / 2, z: d.broken ? -1 : -0.4, ry: -Math.PI / 2 }, 1.1);
 
-  k.box(1.8, 0.1 + FOOT, 3.6, P.concreteMid, { x: 1.55, y: -FOOT, z: 0.2 });
-  for (const z of [-1.4, 1.8]) k.box(0.1, 1.62, 0.1, P.gunmetal, { x: 2.3, y: 0.1, z });
+  base.box(1.8, 0.1 + FOOT, 3.6, P.concreteMid, { x: 1.55, y: -FOOT, z: 0.2 });
+  for (const z of [-1.4, 1.8]) d.piece('post').box(0.1, 1.62, 0.1, P.gunmetal, { x: 2.3, y: 0.1, z });
+  const sheets = [d.piece('roof'), d.piece('roof')];
   for (let i = 0; i < 6; i++) {
-    k.box(1.9, 0.06, 0.6, k.vary(ZINC, 0.07), { x: 1.5, y: 1.74, z: -1.4 + i * 0.64, rz: -0.07 });
+    sheets[i < 3 ? 0 : 1].box(1.9, 0.06, 0.6, sheets[0].vary(ZINC, 0.07), { x: 1.5, y: 1.74, z: -1.4 + i * 0.64, rz: -0.07 });
   }
+  const tower = d.piece('post');
   for (const [dx, dz] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
-    k.box(0.08, 2.5, 0.08, P.gunmetal, { x: 1.6 + dx, z: -2.05 + dz });
+    tower.box(0.08, 2.5, 0.08, P.gunmetal, { x: 1.6 + dx, z: -2.05 + dz });
   }
-  k.box(1, 0.08, 1, P.woodDark, { x: 1.6, y: 2.5, z: -2.05 });
-  k.cyl(0.4, 0.42, 0.75, 8, P.orange, { x: 1.6, y: 2.58, z: -2.05 });
-  k.cyl(0.16, 0.38, 0.14, 8, P.orange, { x: 1.6, y: 3.33, z: -2.05 });
+  tower.box(1, 0.08, 1, P.woodDark, { x: 1.6, y: 2.5, z: -2.05 });
+  const tank = d.piece('roof');
+  tank.cyl(0.4, 0.42, 0.75, 8, P.orange, { x: 1.6, y: 2.58, z: -2.05 });
+  tank.cyl(0.16, 0.38, 0.14, 8, P.orange, { x: 1.6, y: 3.33, z: -2.05 });
 }
 
-/** A fresh kit per house; the caller builds and instances it. */
-export function houseKits(): Record<'house-gable' | 'house-hip' | 'house-carport', Kit> {
-  const build = (seed: number, draw: (k: Kit) => void): Kit => {
-    const k = createKit(seed);
-    draw(k);
-    return k;
-  };
-  return {
-    'house-gable': build(11, gableHouse),
-    'house-hip': build(12, hipHouse),
-    'house-carport': build(13, carportHouse),
-  };
+const PLANS = {
+  'house-gable': { seed: 11, draw: gableHouse },
+  'house-hip': { seed: 12, draw: hipHouse },
+  'house-carport': { seed: 13, draw: carportHouse },
+};
+export type HouseName = keyof typeof PLANS;
+export const HOUSE_NAMES = Object.keys(PLANS) as HouseName[];
+
+/** A fresh kit with the whole house; the caller builds and instances it. */
+export function houseKit(name: HouseName): Kit {
+  const k = createKit(PLANS[name].seed);
+  PLANS[name].draw({ broken: false, piece: () => k });
+  return k;
+}
+
+/** The same house as the pieces it falls into. */
+export function housePieces(name: HouseName): Array<{ role: Role; kit: Kit }> {
+  const pieces: Array<{ role: Role; kit: Kit }> = [];
+  const { seed, draw } = PLANS[name];
+  draw({
+    broken: true,
+    piece(role) {
+      const kit = createKit(seed + pieces.length);
+      pieces.push({ role, kit });
+      return kit;
+    },
+  });
+  return pieces;
 }

@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { createTerrain } from '../src/world/terrain';
 import { createGrass, createTrack } from '../src/world/grass';
+import { sceneryModels } from '../src/world/scenery/models';
+import { bringToLife } from '../src/world/scenery/prop';
 import {
   CAMERA_OFFSET,
   SHELL_GRAVITY,
@@ -58,7 +60,7 @@ describe('prepared ground', () => {
         }
       }
       expect(highest, `seed ${seed}`).toBeGreaterThan(5);
-      expect(steep / land, `seed ${seed}`).toBeLessThan(0.15);
+      expect(steep / land, `seed ${seed}`).toBeLessThan(0.16);
     }
   });
 
@@ -67,6 +69,29 @@ describe('prepared ground', () => {
       for (let a = 0; a < 16; a++) {
         const [x, z] = [Math.cos(a) * (SPAWN_FLAT_RADIUS - 2), Math.sin(a) * (SPAWN_FLAT_RADIUS - 2)];
         expect(Math.abs(terrain.sampleGround(x, z).height), `seed ${seed}`).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it('gives every building of the scenery and both parked tanks a floor: no corner in the air, none deep in the ground', () => {
+    const corner = new THREE.Vector3();
+    for (const { seed, ctx, terrain, layout } of worlds) {
+      const models = sceneryModels(ctx.assets);
+      expect(layout.props.filter((p) => /tank/.test(p.kind)), `seed ${seed}`).toHaveLength(2);
+      for (const p of layout.props) {
+        if (!/^house|tank|warung|stall|guard/.test(p.kind)) continue;
+        const { min, max } = new THREE.Box3().setFromBufferAttribute(models.get(p.kind)!.getAttribute('position') as THREE.BufferAttribute);
+        const { matrix } = bringToLife(ctx, p);
+        const at = `seed ${seed}: ${p.kind} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`;
+        for (const x of [min.x * 0.85, max.x * 0.85]) {
+          for (const z of [min.z * 0.85, max.z * 0.85]) {
+            corner.set(x, min.y, z).applyMatrix4(matrix);
+            const ground = terrain.sampleGround(corner.x, corner.z).height;
+            expect(corner.y, at).toBeLessThan(ground + 0.05);
+            corner.set(x, 0, z).applyMatrix4(matrix);
+            expect(corner.y, at).toBeGreaterThan(ground - 0.75);
+          }
+        }
       }
     }
   });

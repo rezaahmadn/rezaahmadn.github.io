@@ -96,7 +96,7 @@ describe('site placement keeps every lot readable (no overlaps)', () => {
         for (const lay of [siteRoads, () => CROSSROADS]) {
           const ctx = makeCtx(seed);
           let roads = CROSSROADS;
-          const world = generateWorld(ctx, (spots) => (roads = lay(spots)));
+          const world = generateWorld(ctx, { prepare: (spots) => (roads = lay(spots)) });
           expectReadableLayout(world, ctx);
           expect(world.colliders.length).toBeGreaterThan(80);
           for (const c of world.colliders) {
@@ -110,8 +110,8 @@ describe('site placement keeps every lot readable (no overlaps)', () => {
     });
 
     it('leaves every site of seed 7 where it was, with or without roads', () => {
-      for (const prepare of [undefined, siteRoads]) {
-        const { poiSpots } = generateWorld(makeCtx(7), prepare, createLandform(7).isField);
+      for (const works of [undefined, { prepare: siteRoads }]) {
+        const { poiSpots } = generateWorld(makeCtx(7), works, createLandform(7).isField);
         expect(poiSpots.map((s) => s.site.id)).toEqual(SEED_7.map(([id]) => id));
         poiSpots.forEach((s, i) => {
           const [, x, z, yaw] = SEED_7[i];

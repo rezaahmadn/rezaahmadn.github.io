@@ -12,21 +12,25 @@ interface Sprite {
   colors: Readonly<Record<string, string>>;
 }
 
+/** Seen from the side, like the houses, the barrel to the right. */
 const TANK: Sprite = {
   rows: [
-    'kkk.............',
-    'kykk..kkk.......',
-    'kkkkkkkyyk......',
-    'kykyyyyyyyk.....',
-    'kkkyhhhyydkkkkkk',
-    'kykyhyyydykyyyyk',
-    'kkkyhyyydykkkkkk',
-    'kykyydddyyk.....',
-    'kkkkkkkyyk......',
-    'kykk..kkk.......',
-    'kkk.............',
+    '......kkkkk.........',
+    '.....khhhhykk.......',
+    '....khyyyyyykkkkkkkk',
+    '....khyyyyyyhhhhhhhk',
+    '....kyyyyyydkkkkkkkk',
+    '.kkkkyddddddkkkk....',
+    'khhhkkkkkkkkhhhykk..',
+    'khyyyyyyyyyyyyyyydk.',
+    'kydddddddddddddddkk.',
+    'kkkkkkkkkkkkkkkkkkk.',
+    'ktkwwkkwwkkwwkkwwktk',
+    'ktkwlkkwlkkwlkkwlktk',
+    '.kttkktttkktttkkttk.',
+    '..kkkkkkkkkkkkkkkk..',
   ],
-  colors: { k: NAVY, y: '#c9a227', h: '#f3d774', d: '#8a6a12' },
+  colors: { k: NAVY, y: '#c9a227', h: '#f3d774', d: '#8a6a12', t: '#565d78', l: '#9aa0b4', w: '#c7cad6' },
 };
 
 const HOUSE_ROWS = [

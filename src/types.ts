@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { Site } from './data/sites';
+import type { Layout } from './world/scenery/layout';
 import type { Rocks } from './world/rocks';
 
 // ---------------------------------------------------------------------------
@@ -151,12 +152,14 @@ export interface RoadNet {
 
 /** Trees, bushes, houses and vehicles that react to the tank and its shells. */
 export interface ScenerySystem {
-  update(dt: number, tankPos: THREE.Vector3): void;
+  update(dt: number, tank: Pick<THREE.Object3D, 'position' | 'quaternion'>): void;
   /**
    * The first thing a shell flies into between `from` and `to`, which then reacts:
    * how far along that is (0..1), or null. What `from` is already inside does not count.
    */
   hitTest(from: THREE.Vector3, to: THREE.Vector3): number | null;
+  /** A puff of dust within `spread` of a point. */
+  dust(x: number, y: number, z: number, spread: number): void;
 }
 
 export interface GrassSystem {
@@ -167,6 +170,7 @@ export interface ScatterResult {
   colliders: Collider[];
   poiSpots: PoiSpot[];
   decoration: THREE.Object3D[];
+  layout: Layout;
   scenery: ScenerySystem;
   rocks: Rocks;
 }

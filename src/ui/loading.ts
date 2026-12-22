@@ -4,7 +4,7 @@
  * Over a picture of the real game (already in game.html, so it shows before
  * this script runs): the title in bricks, a plate with the name, two
  * choices and the contact links. While assets load, a progress bar stands where
- * "Press start" will be; everything else works from the first moment.
+ * "Start" will be; everything else works from the first moment.
  *
  * The pixel tank is the menu cursor (ui/menuCursor.ts). Enter and Space press what
  * it points at; no other key starts the game, so shortcuts such as Cmd+R stay
@@ -29,7 +29,7 @@ import { createMenuCursor } from './menuCursor';
 import { brickWord } from './pixels';
 
 const TITLE = 'PLAYER 2';
-const START_LABEL = 'Press start';
+const START_LABEL = 'Start';
 const FACTS_LABEL = 'Just the facts';
 const FACTS_HREF = './';
 const STAGE_TEXT = 'STAGE 1';
@@ -56,7 +56,7 @@ export function createLoading(): LoadingUI {
   wrap.className = 'loading';
   wrap.innerHTML = `
     <h1></h1>
-    <p class="who-plate plate green"></p>
+    <p class="who"></p>
     <div class="choices">
       <div class="progress plate stone" role="progressbar" aria-label="Loading">
         <div class="bar"><span></span></div>
@@ -79,7 +79,7 @@ export function createLoading(): LoadingUI {
   };
   title.append(lines('title-wide', [TITLE]), lines('title-tall', TITLE.split(' ')));
 
-  (wrap.querySelector('.who-plate') as HTMLElement).textContent = NAME;
+  (wrap.querySelector('.who') as HTMLElement).textContent = NAME;
 
   const linksEl = wrap.querySelector('.load-links') as HTMLElement;
   for (const l of LINKS) {

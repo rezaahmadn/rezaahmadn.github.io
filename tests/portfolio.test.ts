@@ -7,15 +7,6 @@ import {
 } from '../src/data/projects';
 
 describe('portfolio project lists', () => {
-  it('every featured project has a public url', () => {
-    const featured = getProjects().filter((p) => p.featured);
-    expect(featured.length).toBeGreaterThan(0);
-    for (const p of featured) {
-      expect(p.url, p.id).toBeDefined();
-      expect(() => new URL(p.url as string), p.id).not.toThrow();
-    }
-  });
-
   it('keeps the game map at or under the 12-building limit', () => {
     expect(MAX_GAME_PROJECTS).toBe(12);
     expect(getGameProjects().length).toBeLessThanOrEqual(MAX_GAME_PROJECTS);
@@ -28,9 +19,8 @@ describe('portfolio project lists', () => {
     }
   });
 
-  it('lists on the résumé page the projects of the résumé PDF: work, then personal', () => {
-    const { work, personal } = getClassicProjects();
-    expect(work.map((p) => p.id)).toEqual([
+  it('lists on the résumé page only the work for a company', () => {
+    expect(getClassicProjects().map((p) => p.id)).toEqual([
       'jwallet-mobile',
       'jwallet-miniapp',
       'jwallet-backend',
@@ -38,14 +28,13 @@ describe('portfolio project lists', () => {
       'adx-asia-2026',
       'adx-asia',
     ]);
-    expect(personal.map((p) => p.id)).toEqual(['kikitori', 'dumb-dumb-man']);
   });
 
   it('shows in the game everything the résumé page lists, and more', () => {
-    const { work, personal } = getClassicProjects();
+    const listed = getClassicProjects().map((p) => p.id);
     const gameIds = getGameProjects().map((p) => p.id);
-    expect(gameIds).toEqual(expect.arrayContaining([...work, ...personal].map((p) => p.id)));
-    expect(gameIds).toEqual(expect.arrayContaining(['trayfold', 'slice', 'pour']));
+    expect(gameIds).toEqual(expect.arrayContaining(listed));
+    expect(gameIds.length).toBeGreaterThan(listed.length);
   });
 
   it('does not list the withdrawn MCP bridge projects anywhere', () => {

@@ -6,9 +6,10 @@ import * as THREE from 'three';
 import { makeRng } from '../../src/util/rng';
 import { generateWorld } from '../../src/world/scatter';
 import type { RoadLayout } from '../../src/world/roads';
+import type { Layout } from '../../src/world/scenery/layout';
 import type { Rocks } from '../../src/world/rocks';
 import { createTerrain, type Ground } from '../../src/world/terrain';
-import type { AssetKey, AssetLibrary, Collider, GameContext, GroundSample, PoiSpot } from '../../src/types';
+import type { AssetKey, AssetLibrary, Collider, GameContext, GroundSample, PoiSpot, ScenerySystem } from '../../src/types';
 import { loadGlb } from './glb';
 
 const unitBoxAsset = (_key: AssetKey): THREE.Object3D => {
@@ -59,6 +60,8 @@ export interface PreparedWorld {
   terrain: Ground;
   spots: PoiSpot[];
   roads: RoadLayout;
+  layout: Layout;
+  scenery: ScenerySystem;
   rocks: Rocks;
 }
 
@@ -70,7 +73,7 @@ export async function preparedWorldFactory(): Promise<(seed: number) => Prepared
     const terrain = createTerrain(scene, seed);
     const ctx = { ...baseContext(seed, (x, z) => terrain.sampleGround(x, z)), scene, assets };
     let roads!: RoadLayout;
-    const { poiSpots: spots, rocks } = generateWorld(ctx, (s) => (roads = terrain.prepare(s)), terrain.landform.isField);
-    return { seed, ctx, terrain, spots, roads, rocks };
+    const { poiSpots: spots, layout, scenery, rocks } = generateWorld(ctx, { prepare: (s) => (roads = terrain.prepare(s)), finish: terrain.finish }, terrain.landform.isField);
+    return { seed, ctx, terrain, spots, roads, layout, scenery, rocks };
   };
 }

@@ -6,8 +6,11 @@
  * The source GLBs are 100-280 KB each, with every bolt a separate mesh and a hidden
  * broken state. RECIPES lists what the game uses. Each recipe becomes one node named
  * after it: visible parts only, merged, decimated to `tris`, scaled to world units
- * and vertex coloured. Trees with a `cut` become two nodes, `<name>-stump` below it
- * and `<name>` above it, so a shell can snap them.
+ * and vertex coloured. What can break gets a second node:
+ *   cut     trees: `<name>-stump` below the cut and `<name>` above it
+ *   stump   poles: `<name>-stump` is the source's broken state, what is left standing
+ *   wreck   vehicles and stalls: `<name>-wreck` is the source's broken state, flattened by the game
+ * The tanks on display come from parked-tanks.mjs and go into the same file.
  *
  * Colours are linear RGBA. Alpha is not opacity but the tint mask: 1 where the
  * instance colour applies (foliage, car paint), 0 where it does not.
@@ -19,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { parkedTanks } from './parked-tanks.mjs';
 
 const MODELS = `${process.argv[2] ?? fileURLToPath(new URL('../../assets', import.meta.url))}/models/`;
 const OUT = fileURLToPath(new URL('../public/assets/scenery.glb', import.meta.url));
@@ -39,6 +43,8 @@ const PLANT = /leaves|blossom|flower/;
  * gain    brightness of the tinted materials
  * flowers how many cream blossoms to scatter over the crown
  * coarse  parts that may lose detail first, as [name pattern, error factor]
+ * wreck   triangle budget of the broken state; dropWreck leaves out parts of it
+ * stump   the same, for something that leaves its foot behind
  */
 const RECIPES = {
   'shade-tree': { src: 'trees/oak', tris: 520, cut: 0.75, tint: PLANT, gain: 1.9 },
@@ -52,21 +58,20 @@ const RECIPES = {
   boxwood: { src: 'bushes/boxwood', tris: 150, tint: PLANT, gain: 2, scale: 0.95, drop: /trunk/ },
   croton: { src: 'bushes/croton', tris: 420, tint: PLANT, gain: 1.6, scale: 0.9 },
   fern: { src: 'bushes/fern', tris: 360, tint: PLANT, gain: 2, scale: 1 },
-  rocks: { file: '../3dassets/low-poly-rocks.glb', tris: 240, tint: /./, scale: 1.25 },
 
-  bajaj: { src: 'city/vehicles/bajaj', tris: 1100, repaint: /^paint$/, scale: VEHICLE, drop: /door_lines|number_text|louvres|headlamp_ring/ },
-  angkot: { src: 'city/vehicles/angkot', tris: 1400, repaint: /^paint$/, scale: VEHICLE, drop: /seams|under/ },
-  becak: { src: 'city/vehicles/becak', tris: 1300, repaint: /^paint$/, scale: VEHICLE, drop: /picture_name|side_marks|pedals|fringe/ },
-  gerobak: { src: 'city/vehicles/gerobak-bakso', tris: 1300, repaint: /^(paint|accent)$/, scale: VEHICLE, drop: /bowls|meatballs|noodles|knob|greens/ },
-  motorbike: { src: 'city/vehicles/motorbike', tris: 800, repaint: /^paint$/, scale: VEHICLE, drop: /mirrors|signals|pedals/ },
-  bicycle: { src: 'city/vehicles/bicycle', tris: 640, repaint: /^paint$/, scale: VEHICLE, drop: /pedals|brake_rods/ },
-  warung: { src: 'city/vehicles/warung-tenda', tris: 1450, repaint: /^paint$/, scale: 0.8, drop: /text_small|bottles|bulb|flame|water_pot/ },
+  bajaj: { src: 'city/vehicles/bajaj', tris: 1100, wreck: 560, repaint: /^paint$/, scale: VEHICLE, drop: /door_lines|number_text|louvres|headlamp_ring/ },
+  angkot: { src: 'city/vehicles/angkot', tris: 1400, wreck: 700, dropWreck: /extras_4/, repaint: /^paint$/, scale: VEHICLE, drop: /seams|under/ },
+  becak: { src: 'city/vehicles/becak', tris: 1300, wreck: 560, dropWreck: /spokes/, repaint: /^paint$/, scale: VEHICLE, drop: /picture_name|side_marks|pedals|fringe/ },
+  gerobak: { src: 'city/vehicles/gerobak-bakso', tris: 1300, wreck: 560, dropWreck: /bowls/, repaint: /^(paint|accent)$/, scale: VEHICLE, drop: /bowls|meatballs|noodles|knob|greens/ },
+  motorbike: { src: 'city/vehicles/motorbike', tris: 800, wreck: 420, repaint: /^paint$/, scale: VEHICLE, drop: /mirrors|signals|pedals/ },
+  bicycle: { src: 'city/vehicles/bicycle', tris: 640, wreck: 380, repaint: /^paint$/, scale: VEHICLE, drop: /pedals|brake_rods/ },
+  warung: { src: 'city/vehicles/warung-tenda', tris: 1450, wreck: 640, repaint: /^paint$/, scale: 0.8, drop: /text_small|bottles|bulb|flame|water_pot/ },
 
-  'guard-post': { src: 'city/street/guard-post', tris: 920, scale: 0.8 },
+  'guard-post': { src: 'city/street/guard-post', tris: 920, wreck: 620, dropWreck: /sign_text/, scale: 0.8 },
   gapura: { src: 'city/street/gapura', tris: 1084, scale: 0.8 },
-  'cigarette-stall': { src: 'city/street/cigarette-stall', tris: 760, repaint: /^accent$/, scale: 0.8, drop: /sachets|jars|lids/ },
-  'power-pole': { src: 'city/street/power-pole', tris: 420, scale: 0.72, drop: /cable|poster/ },
-  'street-lamp': { src: 'city/street/street-lamp', tris: 300, scale: 0.55 },
+  'cigarette-stall': { src: 'city/street/cigarette-stall', tris: 760, wreck: 480, dropWreck: /jar|packs/, repaint: /^accent$/, scale: 0.8, drop: /sachets|jars|lids/ },
+  'power-pole': { src: 'city/street/power-pole', tris: 420, stump: 130, scale: 0.72, drop: /cable|poster/ },
+  'street-lamp': { src: 'city/street/street-lamp', tris: 300, stump: 90, scale: 0.55 },
 };
 
 // --- Reading -------------------------------------------------------------------
@@ -79,14 +84,19 @@ async function readModel({ src, file }) {
   return scene;
 }
 
-/** Visible parts as welded { name, positions, colors, indices } in world units. */
-function readParts(scene, recipe) {
+const INTACT = (n) => !/^broken_/.test(n);
+const BROKEN = (n) => /^(broken|fixed)_/.test(n);
+
+/** The parts of one state as welded { name, positions, colors, indices } in world units. */
+function readParts(scene, recipe, shown = INTACT, drop = recipe.drop) {
   const scale = recipe.scale ?? SCALE;
   const parts = [];
   scene.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const names = [mesh.name, mesh.parent?.name ?? ''];
-    if (names.some((n) => /^broken_/.test(n) || recipe.drop?.test(n))) return;
+    // A part of several materials is a group whose meshes have numbered names.
+    const part = /^(broken|fixed|loose)_/.test(names[1]) ? names[1] : names[0];
+    if (!shown(part) || names.some((n) => drop?.test(n))) return;
 
     const material = mesh.material.name;
     const repainted = recipe.repaint?.test(material) ?? false;
@@ -123,7 +133,7 @@ function readParts(scene, recipe) {
 // --- Decimation ------------------------------------------------------------------
 
 /** One error for the whole model, as small as the triangle budget allows. */
-function decimate(parts, recipe) {
+function decimate(parts, recipe, tris = recipe.tris) {
   const [coarse, factor] = recipe.coarse ?? [/$^/, 1];
   const at = (error) =>
     parts.map((p) => {
@@ -136,7 +146,7 @@ function decimate(parts, recipe) {
   let hi = 2;
   for (let i = 0; i < 18; i++) {
     const mid = (lo + hi) / 2;
-    if (count(at(mid)) > recipe.tris) lo = mid;
+    if (count(at(mid)) > tris) lo = mid;
     else hi = mid;
   }
   return at(hi);
@@ -314,7 +324,13 @@ await MeshoptSimplifier.ready;
 MeshoptSimplifier.useExperimentalFeatures = true; // for the Prune flag
 const models = [];
 for (const [name, recipe] of Object.entries(RECIPES)) {
-  const tris = toTriangles(decimate(readParts(await readModel(recipe), recipe), recipe));
+  const source = await readModel(recipe);
+  const tris = toTriangles(decimate(readParts(source, recipe), recipe));
+  const broken = recipe.wreck ?? recipe.stump;
+  if (broken) {
+    const parts = decimate(readParts(source, recipe, BROKEN, recipe.dropWreck), recipe, broken);
+    models.push({ name: `${name}-${recipe.wreck ? 'wreck' : 'stump'}`, tris: toTriangles(parts) });
+  }
   if (recipe.flowers) tris.push(...flowers(tris, recipe.flowers));
   if (recipe.cut) {
     const { below, above } = cut(tris, recipe.cut);
@@ -323,6 +339,7 @@ for (const [name, recipe] of Object.entries(RECIPES)) {
     models.push({ name, tris });
   }
 }
+models.push(...(await parkedTanks(MODELS)));
 const glb = writeGlb(models);
 writeFileSync(OUT, glb);
 for (const { name, tris } of models) {

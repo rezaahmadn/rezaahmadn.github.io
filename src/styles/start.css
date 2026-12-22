@@ -60,12 +60,16 @@
   height: clamp(72px, 16vh, 150px);
 }
 
-.who-plate {
-  --pad-y: 9px;
+/* Lettering with the outline of the bricks, no plate: a plate looks like a button. */
+.who {
   margin: 0;
+  color: var(--white);
   font-weight: 900;
-  font-size: 22px;
+  font-size: clamp(24px, 7vw, 28px);
   line-height: 1.25;
+  -webkit-text-stroke: 8px var(--navy);
+  paint-order: stroke fill;
+  text-shadow: 0 6px 6px rgba(20, 28, 20, 0.35);
 }
 
 .choices {
@@ -201,9 +205,9 @@
     --lip: 9px;
     --rim: 4px;
   }
-  .who-plate {
-    border-radius: 22px;
-    font-size: 28px;
+  .who {
+    font-size: 40px;
+    -webkit-text-stroke-width: 10px;
   }
   .choices {
     justify-self: center;

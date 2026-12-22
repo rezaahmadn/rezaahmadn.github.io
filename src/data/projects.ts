@@ -8,10 +8,9 @@
  *
  * To add a project: append one Project object with at least id/title/blurb/tech/url.
  * `building` is optional — omit it to auto-alternate wrecked-building / low-poly-house.
- * An entry is in the game and on the résumé page. That page lists only what is in
- * Reza's résumé PDF, so mark the rest `classicHidden`. The map fits at most
- * MAX_GAME_PROJECTS buildings; mark extra entries `gameHidden` (tests enforce
- * the limit).
+ * Every entry is in the game. The résumé page lists only the work for a company
+ * (entries with `company`). The map fits at most MAX_GAME_PROJECTS buildings; mark
+ * extra entries `gameHidden` (tests enforce the limit).
  */
 
 import type { SiteBuilding } from './places';
@@ -34,16 +33,11 @@ export interface Project {
   building?: PoiBuilding; // omit → auto-alternate wrecked/house by index
   /** Commander Reza's radio quip when the tank first drives near this POI. */
   radioLine?: string;
-  /** The real company this was built for: aiming at its building shows a warning. */
+  /** The real company this was built for. It puts the project on the résumé page
+   *  too, and aiming at its building in the game shows a warning. */
   company?: string;
-  /** In the game only: not in the résumé PDF, so not on the résumé page either
-   *  (nor the About-me HQ, which repeats that page's About section). */
-  classicHidden?: boolean;
-  /** Hide from the game map (still listed on the résumé page) — keeps the
-   *  number of buildings within MAX_GAME_PROJECTS. */
+  /** Hide from the game map: keeps the buildings within MAX_GAME_PROJECTS. */
   gameHidden?: boolean;
-  /** Stands on a plate of its own on the résumé page. Needs a `url`. */
-  featured?: boolean;
 }
 
 /** Buildings the map fits comfortably (§7.4). */
@@ -59,7 +53,6 @@ const PROJECTS: Project[] = [
     url: 'https://play.google.com/store/apps/details?id=to.jagad.wallet',
     building: 'wallet-bank',
     company: 'Jagad',
-    featured: true,
     radioLine:
       "Bank, main branch, the one with a wallet on the roof. That's J-Wallet, a wallet and payment app for Indonesia, released on Google Play. Friendly ground, so aim gently. Over.",
   },
@@ -133,7 +126,6 @@ const PROJECTS: Project[] = [
     building: 'command-post',
     radioLine:
       "That's my command post, soldier. Four stripes for four-plus years across web and mobile, shipped end to end. Knock first, with the cannon. Over.",
-    classicHidden: true,
   },
   {
     id: 'kikitori',
@@ -145,7 +137,6 @@ const PROJECTS: Project[] = [
     building: 'listening-booth',
     radioLine:
       'Listening booth ahead, TV on the counter. kikitori looks up Japanese words while you watch anime, and nothing leaves your own device. Take the shot. Over.',
-    featured: true,
   },
   {
     id: 'trayfold',
@@ -157,7 +148,6 @@ const PROJECTS: Project[] = [
     building: 'fold-hangar',
     radioLine:
       'Folding hangar, black notch over the door. TrayFold gives notched MacBooks a Windows-style tray in the menu bar, no network needed. Knock with the cannon. Over.',
-    classicHidden: true,
   },
   {
     id: 'dumb-dumb-man',
@@ -168,7 +158,6 @@ const PROJECTS: Project[] = [
     building: 'arcade-hall',
     radioLine:
       'Arcade hall, soldier, and mind the trapdoor. dumb-dumb-man is a two-player online board game full of traps, made for phones first. Fire from range. Over.',
-    featured: true,
   },
   {
     id: 'slice',
@@ -179,7 +168,6 @@ const PROJECTS: Project[] = [
     building: 'clock-tower',
     radioLine:
       'Clock tower, tomato on the roof. Slice is a minimal Pomodoro timer that lives in the macOS menu bar. Time on target: now. Over.',
-    classicHidden: true,
   },
   {
     id: 'pour',
@@ -191,7 +179,6 @@ const PROJECTS: Project[] = [
     building: 'water-tower',
     radioLine:
       'Water tower ahead, with a chain around it. pour is one shared, anonymous timeline: posts go in and stay in. Fire away. Over.',
-    classicHidden: true,
   },
 ];
 
@@ -284,14 +271,7 @@ export function getGameProjects(): Project[] {
   return getProjects().filter((p) => !p.gameHidden);
 }
 
-/**
- * Projects for the résumé page (everything not classicHidden): what was built
- * for a company, and Reza's own. Both keep PROJECTS order.
- */
-export function getClassicProjects(): { work: Project[]; personal: Project[] } {
-  const listed = getProjects().filter((p) => !p.classicHidden);
-  return {
-    work: listed.filter((p) => p.company),
-    personal: listed.filter((p) => !p.company),
-  };
+/** Projects for the résumé page: what was built for a company. The rest is in the game only. */
+export function getClassicProjects(): Project[] {
+  return getProjects().filter((p) => p.company);
 }

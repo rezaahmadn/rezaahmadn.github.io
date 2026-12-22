@@ -9,15 +9,16 @@
  * use it.
  *
  * prepare(spots) then turns the natural land into the built world: it lays the
- * roads, levels the lots and grades the roads (earthworks.ts), paints the result
- * and adds the hills beyond the map. The ground is drawn in square pieces, so only
- * those in view cost anything.
+ * roads, levels the lots and grades the roads (earthworks.ts). finish(pads), once the
+ * scenery has its places, levels the ground under its buildings, paints the result and
+ * adds the hills beyond the map. The ground is drawn in square pieces, so only those in
+ * view cost anything.
  */
 
 import * as THREE from 'three';
 import type { GroundSample, PoiSpot, TerrainSystem } from '../types';
 import { WATER_LEVEL, WORLD_CELLS } from '../config';
-import { levelGround } from './earthworks';
+import { levelGround, levelPads, type Pad } from './earthworks';
 import { createHills } from './edge';
 import { createGroundMaterial, paintFacets, paintMask } from './groundPaint';
 import { createHeightGrid, type HeightGrid } from './heightGrid';
@@ -28,6 +29,8 @@ import { layRoads, type RoadLayout } from './roads';
 
 export interface Ground extends TerrainSystem {
   prepare(spots: readonly PoiSpot[]): RoadLayout;
+  /** After prepare(). Until then nothing is drawn. */
+  finish(pads: readonly Pad[]): void;
   /** True on the beach and under the lake. */
   isSand(x: number, z: number): boolean;
   landform: Landform;
@@ -51,6 +54,7 @@ export function createTerrain(scene: THREE.Scene, seed = 1): Ground {
 
   let grid = createHeightGrid(triangles(natural).positions);
   let shore: Float32Array = new Float32Array(SIDE * SIDE).fill(Infinity);
+  let built: { roads: RoadLayout; spots: readonly PoiSpot[]; heights: Float32Array; positions: Float32Array; corners: Uint16Array } | undefined;
   let beyond: { hills: THREE.Object3D; heights: HeightGrid } | undefined;
 
   // Reused for every sample: callers read it before they ask for the next one.
@@ -69,6 +73,16 @@ export function createTerrain(scene: THREE.Scene, seed = 1): Ground {
     const heights = levelGround(natural, roads, spots.map((s) => s.position));
     const { positions, corners } = triangles(heights);
     grid = createHeightGrid(positions);
+    built = { roads, spots, heights, positions, corners };
+    return roads;
+  }
+
+  function finish(pads: readonly Pad[]): void {
+    if (!built) throw new Error('terrain: finish() before prepare()');
+    const { roads, spots, heights, positions, corners } = built;
+    levelPads(heights, pads, roads, spots.map((s) => s.position));
+    // The grid reads these positions, and only their heights change.
+    corners.forEach((v, i) => (positions[i * 3 + 1] = heights[v]));
     shore = shoreline(heights, seed);
 
     const colors = paintFacets(positions, seed, { paddy: landform.paddy });
@@ -92,13 +106,13 @@ export function createTerrain(scene: THREE.Scene, seed = 1): Ground {
     if (beyond) scene.remove(beyond.hills);
     beyond = createHills((x, z) => heights[vertexAt(x, z)], material, seed);
     scene.add(beyond.hills);
-    return roads;
   }
 
   return {
     sampleGround,
     mesh,
     prepare,
+    finish,
     isSand: (x, z) => shore[vertexAt(x, z)] < CELL / 2,
     landform,
   };
