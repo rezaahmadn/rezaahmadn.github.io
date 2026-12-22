@@ -80,7 +80,7 @@ function siteGroundOk(ctx: GameContext, x: number, z: number, slopeMax: number):
   return groundHeight;
 }
 
-function placeSites(ctx: GameContext): PoiSpot[] {
+export function placeSites(ctx: GameContext): PoiSpot[] {
   const sites = getGameSites();
   if (sites.length > MAX_GAME_SITES) {
     console.warn(

@@ -306,7 +306,15 @@ body {
   pointer-events: auto;
   opacity: 1;
 }
+.popup:not([open]) {
+  display: none;
+}
 .popup::backdrop {
+  background: rgba(6, 9, 15, 0.66);
+}
+/* Without <dialog> in the browser (ui/modal.ts) there is no top layer or backdrop. */
+.popup[role='dialog'] {
+  z-index: 60;
   background: rgba(6, 9, 15, 0.66);
 }
 .popup-card {

@@ -61,7 +61,13 @@ interface Room {
 const ROOMY: Room = { lot: LOT_CLEAR + 0.2, shore: ROAD_HALF_WIDTH + 0.8, bound: HALF * STEP + 0.5 };
 /** Along the water's edge, for where a lot leaves no other way past the lake. */
 const TIGHT: Room = { lot: LOT_CLEAR + 0.05, shore: ROAD_HALF_WIDTH + 0.15, bound: HALF * STEP + 1.5 };
-const TIGHT_COST = 6;
+/** Lets a lot cut into the side of the road; at 0 it takes half of it. */
+const squeezed = (beyondLot: number): Room => ({ ...TIGHT, lot: SITE_LOT_RADIUS + beyondLot });
+/** From the most room to the least, and what running through each costs. */
+const ROOMS = [ROOMY, TIGHT, squeezed(1.2), squeezed(0.6), squeezed(0)];
+const ROOM_COST = [1, 6, 20, 40, 80, Infinity];
+/** A map uses this many of ROOMS, and more only while a site is left without a road. */
+const USUAL_ROOMS = 2;
 
 const TREE_ON_ROAD_COST = 0.3;
 /** A loop is only worth building where it is new road. */
@@ -115,13 +121,23 @@ export function layRoads(
     return !lakeClose[row * SIDE + col] || dry(x, z, room.shore);
   }
 
+  let rooms = USUAL_ROOMS;
+
+  /** Index of the first of ROOMS that fits, or ROOMS.length where no road does. */
+  function roomAt(x: number, z: number): number {
+    for (let i = 0; i < rooms; i++) if (fits(x, z, ROOMS[i])) return i;
+    return ROOMS.length;
+  }
+
   /** Cost of running over each node; Infinity where no road fits. */
   const ground = new Float64Array(SIDE * SIDE);
-  for (let n = 0; n < ground.length; n++) {
-    const x = nodeX(n);
-    const z = nodeZ(n);
-    const terrain = fits(x, z, ROOMY) ? 1 : fits(x, z, TIGHT) ? TIGHT_COST : Infinity;
-    ground[n] = terrain * (1 + WANDER * noise(x, z, 9, seed));
+
+  function survey(): void {
+    for (let n = 0; n < ground.length; n++) {
+      const x = nodeX(n);
+      const z = nodeZ(n);
+      ground[n] = ROOM_COST[roomAt(x, z)] * (1 + WANDER * noise(x, z, 9, seed));
+    }
   }
 
   // --- Routing ---------------------------------------------------------------
@@ -194,14 +210,18 @@ export function layRoads(
   }
 
   // --- Gates: where each lot meets the network -------------------------------
-  explore(SPAWN_NODE, (_a, _b, length) => length);
-  const reachable = Uint8Array.from(cost, (c) => (c < Infinity ? 1 : 0));
+  function findGates(): number[] {
+    survey();
+    explore(SPAWN_NODE, (_a, _b, length) => length);
+    return lots.map(gateOf);
+  }
 
+  /** The best node for a lot among those the last `explore` reached, or -1. */
   function gateOf({ position: p, yaw }: Lot): number {
     let best = -1;
     let bestScore = Infinity;
-    for (let n = 0; n < reachable.length; n++) {
-      if (!reachable[n]) continue;
+    for (let n = 0; n < cost.length; n++) {
+      if (cost[n] === Infinity) continue;
       const dx = nodeX(n) - p.x;
       const dz = nodeZ(n) - p.z;
       const d = Math.hypot(dx, dz);
@@ -216,7 +236,11 @@ export function layRoads(
     return best;
   }
 
-  const gates = lots.map(gateOf);
+  let gates = findGates();
+  while (gates.includes(-1) && rooms < ROOMS.length) {
+    rooms++;
+    gates = findGates();
+  }
   const stops = [...new Set([SPAWN_NODE, ...gates.filter((n) => n >= 0)])];
   const at = (n: number): Point => ({ x: nodeX(n), z: nodeZ(n) });
 
@@ -316,8 +340,8 @@ export function layRoads(
         const x = (points[i - 1].x + points[i + 1].x) / 2;
         const z = (points[i - 1].z + points[i + 1].z) / 2;
         if (i === spawn && Math.hypot(x, z) > SPAWN_DRIFT) continue;
-        const stillTight = !fits(points[i].x, points[i].z, ROOMY);
-        if (fits(x, z, ROOMY) || (stillTight && fits(x, z, TIGHT))) points[i] = { x, z };
+        const room = roomAt(x, z);
+        if (room < rooms && room <= roomAt(points[i].x, points[i].z)) points[i] = { x, z };
       }
     }
     return simplify(points);

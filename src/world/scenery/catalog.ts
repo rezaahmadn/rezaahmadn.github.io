@@ -21,6 +21,8 @@ export interface Kind {
   solid: ReadonlyArray<readonly [number, number, number]>;
   /** Radius of the upright cylinder a shell has to enter. */
   hit: number;
+  /** Cylinders to enter instead of that one, as [local x, local z, radius, underside]. */
+  parts?: ReadonlyArray<readonly [number, number, number, number]>;
   swing: Swing;
   /** Open enough to stand between the camera and a project. */
   airy?: boolean;
@@ -42,6 +44,13 @@ const CAR: Swing = { stiffness: 70, damping: 3.4, kick: 1.5 };
 const POST: Swing = { stiffness: 60, damping: 2.4, kick: 1.3, lean: 0.09 };
 const BIKE: Swing = { stiffness: 34, damping: 6, kick: 3, lean: 1.35 };
 
+/** Two posts and the beam across them. */
+const GATE: Kind['parts'] = [
+  [-1.87, 0, 0.35, 0],
+  [1.87, 0, 0.35, 0],
+  ...[-1.2, -0.4, 0.4, 1.2].map((x) => [x, 0, 0.45, 2.5] as const),
+];
+
 export const KINDS = {
   'shade-tree': { height: 4.9, room: 1.5, solid: [[0, 0, 0.45]], hit: 1.1, swing: TREE, sway: 0.7, snap: { cut: 0.75, rest: 1.2 }, puff: 'leaf' },
   coconut: { height: 5.7, room: 1.2, solid: [[0, 0, 0.32]], hit: 0.8, swing: TREE, sway: 1, snap: { cut: 0.8, rest: 1.4 }, puff: 'leaf' },
@@ -59,7 +68,7 @@ export const KINDS = {
   warung: { height: 2, room: 2.1, solid: [[-0.8, 0, 1.1], [0.8, 0, 1.1]], hit: 1.6, swing: STALL, puff: 'dust' },
   'cigarette-stall': { height: 1.9, room: 1.2, solid: [[0, 0, 0.75]], hit: 0.9, swing: STALL, puff: 'dust' },
   'guard-post': { height: 2.8, room: 1.8, solid: [[0, 0, 1.2]], hit: 1.3, swing: STALL, puff: 'dust' },
-  gapura: { height: 3.7, room: 2.4, solid: [[-1.95, 0, 0.35], [1.95, 0, 0.35]], hit: 2.1, airy: true, swing: { ...STALL, kick: 0.6 }, puff: 'dust' },
+  gapura: { height: 3.7, room: 2.4, solid: [[-1.95, 0, 0.35], [1.95, 0, 0.35]], hit: 2.1, parts: GATE, airy: true, swing: { ...STALL, kick: 0.6 }, puff: 'dust' },
 
   angkot: { height: 1.8, room: 1.7, solid: [[-0.7, 0, 0.8], [0.7, 0, 0.8]], hit: 1.2, swing: CAR, puff: 'dust' },
   bajaj: { height: 1.5, room: 1.4, solid: [[-0.45, 0, 0.6], [0.45, 0, 0.6]], hit: 0.95, swing: { ...CAR, kick: 2 }, puff: 'dust' },

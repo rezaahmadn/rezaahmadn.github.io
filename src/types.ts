@@ -135,8 +135,11 @@ export interface RoadNet {
 /** Trees, bushes, houses and vehicles that react to the tank and its shells. */
 export interface ScenerySystem {
   update(dt: number, tankPos: THREE.Vector3): void;
-  /** True if a shell at `p` moving along `dir` hit something, which then reacts. */
-  hitTest(p: THREE.Vector3, dir: THREE.Vector3): boolean;
+  /**
+   * The first thing a shell flies into between `from` and `to`, which then reacts:
+   * how far along that is (0..1), or null. What `from` is already inside does not count.
+   */
+  hitTest(from: THREE.Vector3, to: THREE.Vector3): number | null;
 }
 
 export interface GrassSystem {

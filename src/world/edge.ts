@@ -12,7 +12,7 @@ import { BAKED_MATERIAL } from '../util/bake';
 import { makeRng } from '../util/rng';
 import { P } from './buildings/palette';
 import { paintFacets } from './groundPaint';
-import { createHeightGrid } from './heightGrid';
+import { createHeightGrid, type HeightGrid } from './heightGrid';
 import { noise, smoothstep } from './noise';
 
 const RIM = WORLD_SIZE / 2;
@@ -33,7 +33,7 @@ export function createHills(
   rimHeight: (x: number, z: number) => number,
   ground: THREE.Material,
   seed: number,
-): THREE.Object3D {
+): { hills: THREE.Object3D; heights: HeightGrid } {
   const positions = hillPositions(rimHeight, seed);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -43,8 +43,9 @@ export function createHills(
   const hills = new THREE.Mesh(geometry, ground);
   hills.name = 'hills';
   hills.receiveShadow = true;
-  hills.add(...createWoods(hills, seed));
-  return hills;
+  const heights = createHeightGrid([hills]);
+  hills.add(...createWoods(heights, seed));
+  return { hills, heights };
 }
 
 /** A trunk under a broad, flat crown like the map's own rain trees, 4 units tall. */
@@ -72,9 +73,8 @@ function treeGeometry(): THREE.BufferGeometry {
 }
 
 /** One instanced mesh per side of the map, so the sides out of view cost nothing. */
-function createWoods(hills: THREE.Mesh, seed: number): THREE.InstancedMesh[] {
+function createWoods(heights: HeightGrid, seed: number): THREE.InstancedMesh[] {
   const rng = makeRng(seed + 31);
-  const heights = createHeightGrid([hills]);
   const tree = treeGeometry();
   const place = new THREE.Matrix4();
   const turn = new THREE.Quaternion();

@@ -4,7 +4,8 @@
  * createTerrain(scene, assets, seed) reads the 'terrain' heightfield from the
  * terrain GLB (its 'water' mesh belongs to water.ts) and answers
  * sampleGround(x, z): the ground surface under (x, z) as { height, normal },
- * flat 0 off the map. heightGrid.ts keeps a sample to a few triangle tests, and
+ * on the hills too once prepare() has added them, and flat 0 where there is no
+ * ground at all. heightGrid.ts keeps a sample to a few triangle tests, and
  * nothing is allocated per call. Tank, scatter, buildings and shells all use it.
  *
  * prepare(spots) then turns the bare field into the built world: it lays the
@@ -17,7 +18,7 @@ import type { AssetLibrary, GroundSample, PoiSpot, TerrainSystem } from '../type
 import { SITE_LOT_RADIUS, WATER_LEVEL, WORLD_SIZE } from '../config';
 import { createHills } from './edge';
 import { createGroundMaterial, paintFacets, paintMask } from './groundPaint';
-import { createHeightGrid } from './heightGrid';
+import { createHeightGrid, type HeightGrid } from './heightGrid';
 import { noise, smoothstep } from './noise';
 import { layRoads, type RoadLayout } from './roads';
 
@@ -70,13 +71,13 @@ export function createTerrain(scene: THREE.Scene, assets: AssetLibrary, seed = 1
 
   let grid = createHeightGrid([mesh]);
   let shore: Float32Array = new Float32Array(SIDE * SIDE).fill(Infinity);
-  let hills: THREE.Object3D | undefined;
+  let beyond: { hills: THREE.Object3D; heights: HeightGrid } | undefined;
 
   // Reused for every sample: callers read it before they ask for the next one.
   const out: GroundSample = { height: 0, normal: new THREE.Vector3(0, 1, 0) };
 
   function sampleGround(x: number, z: number): GroundSample {
-    const hit = grid.sample(x, z);
+    const hit = grid.sample(x, z) ?? beyond?.heights.sample(x, z);
     out.height = hit ? hit.height : 0;
     if (hit) out.normal.set(hit.nx, hit.ny, hit.nz);
     else out.normal.set(0, 1, 0);
@@ -97,9 +98,9 @@ export function createTerrain(scene: THREE.Scene, assets: AssetLibrary, seed = 1
     geometry.setAttribute('color', new THREE.BufferAttribute(paintFacets(positions, seed), 3));
     mesh.material = createGroundMaterial(paintMask(roads, spots, seed));
 
-    if (hills) scene.remove(hills);
-    hills = createHills((x, z) => heights[vertexAt(x, z)], mesh.material, seed);
-    scene.add(hills);
+    if (beyond) scene.remove(beyond.hills);
+    beyond = createHills((x, z) => heights[vertexAt(x, z)], mesh.material, seed);
+    scene.add(beyond.hills);
     return roads;
   }
 
