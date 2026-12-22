@@ -8,6 +8,7 @@
  * step 3 the bubble dismisses permanently (per-visit; done=true).
  */
 
+import { widening } from '../camera';
 import type { IntroDialog } from '../types';
 import { FIRST_NAME } from '../data/profile';
 import { sprite } from './pixels';
@@ -16,7 +17,7 @@ import { showTyped } from './typewriter';
 const WHO = `Commander ${FIRST_NAME}`;
 const TYPE_CPS = 45; // typewriter chars/second
 const TAIL = 12; // px
-/** Anchor over the turret to the tank's lower edge, as a share of the screen's height (the camera never zooms). */
+/** Anchor over the turret to the tank's lower edge, as a share of a wide screen's height. */
 const TANK_HEIGHT = 0.19;
 /** The phones of comms.css. */
 const phone = window.matchMedia(
@@ -174,7 +175,7 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
     const height = bubble.offsetHeight;
     const { marginTop, marginBottom } = getComputedStyle(bubble);
     const top = phone.matches
-      ? Math.min(p.y + TANK_HEIGHT * window.innerHeight + TAIL, window.innerHeight - parseFloat(marginBottom) - height)
+      ? Math.min(p.y + (TANK_HEIGHT / widening(window.innerWidth / window.innerHeight)) * window.innerHeight + TAIL, window.innerHeight - parseFloat(marginBottom) - height)
       : Math.max(p.y - TAIL - height, parseFloat(marginTop));
     bubble.style.left = `${p.x}px`;
     bubble.style.top = `${top - parseFloat(marginTop)}px`;

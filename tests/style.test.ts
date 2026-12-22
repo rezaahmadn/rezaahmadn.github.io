@@ -112,7 +112,6 @@ describe('start screen, wipe and radio', () => {
   it.each([
     ['.progress-text', '--yellow'],
     ['.progress-text', '--stone'],
-    ['.load-links a', '--cream'],
     ['.commander-name', '--cream'],
     ['.bubble .dots .hint', '--cream'],
   ])('%s on %s has a contrast of at least 4.5:1', (selector, face) => {

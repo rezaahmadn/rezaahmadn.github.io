@@ -25,7 +25,7 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
   - `/` (`index.html` + `src/classic.ts`): the résumé page, one page to read and to print, with web-safe content (**no phone or address**). It loads nothing of three.js or the game's assets except one lazy picture.
   - Its projects are the work for a company (entries of `data/projects.ts` with a `company`), one plain list, all in the same form. The game has all of them and Reza's own projects.
   - The door to the game: after Spoken Languages, the section `This portfolio is also a game` with a picture of the game, two sentences and the yellow button `Play the game`, all one link to the start screen. It is the only way into the game on that page, and is not printed.
-  - `/game.html` (`src/main.ts`): the start screen and the game. Three ways lead back: `Just the facts` or Esc on the start screen, the link in the HUD, and the pause menu (§8.6).
+  - `/game.html` (`src/main.ts`): the start screen and the game. Three ways lead back: `Back to résumé` or Esc on the start screen, the link in the HUD, and the pause menu (§8.6).
   - Old addresses: `/classic.html` leads to `/`, and `/` with `seed`, `showcase` or `spawn` in the query leads to `/game.html` with the same query, before anything is painted.
 - **Commander Reza radio persona:** the intro bubble is a typewriter "transmission" (copy in §8.3); driving near a POI for the first time triggers its `radioLine` as a non-blocking bottom-center transmission toast (`src/ui/radio.ts`), suppressed until the intro is done and while a popup is open.
 - **Completion:** POI hits are tracked (`sites n/N` HUD counter, transparent, above the seed chip). When all sites are hit, after the last FIELD REPORT closes, a finale card appears: tour-complete transmission + `[✉ Open a channel]` (mailto) + `[LinkedIn]` + `[Keep roaming]`. Once per visit.
@@ -230,10 +230,9 @@ Rules that make this hold:
 PLAYER 2                                   (bricks; on phones held upright PLAYER over 2)
   Reza Ahmad Nurfauzan                     (white lettering, navy outline; no plate, it is not a button)
 [ Deploying tank... 47% ]  →  (pixel tank) [ Start ]       yellow
-                                           [ Just the facts ]    blue, link → / (the résumé page)
-[ LinkedIn  GitHub  Email  Resume (PDF) ]                        cream plate
+                                           [ Back to résumé ]    blue, link → / (the résumé page)
 ```
-Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` for portrait), written in `game.html` so that it shows before the script runs, over a flat grass colour. The words come from `data/profile.ts`. The links and `Just the facts` work while assets load; the progress bar stands where `Start` will be. No scrolling at 360x640 and 844x390.
+Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` for portrait), written in `game.html` so that it shows before the script runs, over a flat grass colour. The name comes from `data/profile.ts`. `Back to résumé` works while assets load; contact links are on that page, not here; the progress bar stands where `Start` will be. No scrolling at 360x640 and 844x390.
 
 The pixel tank is the menu cursor (`ui/menuCursor.ts`, shared with the pause menu). It drives up to `Start` when loading ends and sits beside the focused or hovered choice. Up and down arrows move it. Enter and Space press the focused control, or with no focus the choice the tank points at. No other key starts the game, and nothing happens while Cmd, Ctrl or Alt is held, so browser shortcuts stay safe. Esc leads to the résumé page, also while loading.
 
@@ -292,7 +291,7 @@ src/
 ├─ ui/transmission.ts, ui/holdFire.ts → ui/radio.ts   # transmission toasts, hold-fire warning, finale card (§8.5)
 ├─ config.ts             # every tunable named in this PRD (speeds, radii, wave params…)
 ├─ input.ts              # key state Set + edge-trigger helper; "paused" flag popup/dialog can set
-├─ camera.ts             # isometric follow, fov 20, CAMERA_OFFSET, lerped; the height on a slow spring, so bumps rock the tank and not the picture
+├─ camera.ts             # isometric follow, fov 20, CAMERA_OFFSET, lerped; a tall screen gets a wider view, so that an upright phone shows more than the tank; the height on a slow spring, so bumps rock the tank and not the picture
 ├─ util/rng.ts           # mulberry32, seed from URL/random
 ├─ util/assets.ts        # GLTFLoader + LoadingManager wrapper; loads all GLBs, exposes by name
 ├─ world/terrain.ts      # the ground: mesh, sampleGround(x, z), prepare (roads, lots), finish (floors, paint)
