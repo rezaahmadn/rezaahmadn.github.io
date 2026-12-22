@@ -48,21 +48,6 @@
   --font: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
   /* Overshoots a little and settles: the bounce of a panel arriving. */
   --bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
-
-  /* Names from the old dark theme. Goes when no rule uses them. */
-  --bg: #10151f;
-  --panel: #161d2b;
-  --panel-2: #1d2637;
-  --ink: #e7ecf3;
-  --ink-dim: #9aa7bd;
-  --line: #2c3852;
-  --accent: #e8a23d;
-  --accent-2: #6fd3c6;
-  --hud-back: rgba(16, 21, 31, 0.86);
-  --danger: #f0825f;
-  --radius: 14px;
-  --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-  --mono: 'SFMono-Regular', ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
 }
 
 * {

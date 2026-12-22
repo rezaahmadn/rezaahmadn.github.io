@@ -242,7 +242,7 @@ Behaviour in §7.2. Copy:
 ### 8.5 Radio toasts + finale
 - Proximity toast (cream plate with the pixel commander, bottom-center; on touch above the stick and the FIRE button, or between them on a phone held sideways): header `Commander Reza` in red, then `<place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
 - Hold-fire warning (above the toast, a STOP octagon over a red plate, `ui/holdFire.ts`): shown while a shell fired now would reach the building of a project with a `company` (Jagad, ADX Asia) whose report has not been opened yet. Header `Hold fire, friendly building`, body `<company> is a real company I've built for. A shell only opens the report.` On phones it is the header alone while the toast is up, so the two do not hide the tank; screen readers still get the body. It never blocks the shot. The flight is predicted ten times a second (`projectiles.aimedAt`); scenery in the way is not looked at.
-- Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `✉ Open a channel` (mailto) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`, footer `End of transmission`.
+- Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `Open a channel` (mailto, the yellow one) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`. Above the title all 15 pixel houses land and the pixel tank drives in.
 
 ## 9. Architecture / file map
 
@@ -265,7 +265,10 @@ src/
 ├─ tank/tank.ts          # movement, terrain follow, water rule, collider slide, track spin
 ├─ tank/projectile.ts    # pool, ballistics, impact routing (POI / water / ground)
 ├─ fx/explosion.ts       # muzzle flash, ground explosion, splash (pooled)
-├─ ui/loading.ts  ui/dialog.ts  ui/hud.ts  ui/hudRects.ts
+├─ ui/loading.ts  ui/dialog.ts  ui/hud.ts  ui/hudRects.ts  ui/minimap.ts
+├─ ui/icons.ts  ui/pixels.ts  ui/typewriter.ts  ui/cardButton.ts   # shared parts of the interface
+├─ style.css → styles/   # base (type, colours), plate (the one material), then one sheet per screen
+├─ fonts/                # M PLUS Rounded 1c, latin, OFL
 ├─ ui/report.ts → ui/popup.ts → ui/modal.ts   # field report: words, DOM, dialog behaviour
 └─ data/projects.ts  landmarks.ts  places.ts → sites.ts   # §7.3
 ```

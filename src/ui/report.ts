@@ -52,7 +52,7 @@ function actionOf(site: Site): ReportAction {
     return {
       kind: 'link',
       // The data still marks some labels with an arrow or a letter; the icon does that here.
-      label: (site.ctaLabel ?? VISIT_LABEL).replace(/[→✉]/g, '').trim(),
+      label: site.ctaLabel ?? VISIT_LABEL,
       icon: iconOf(site.url),
       href: site.url,
       // mailto: opens the mail app; only web links get a new tab.
