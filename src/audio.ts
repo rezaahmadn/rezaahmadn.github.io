@@ -9,7 +9,9 @@
  * game runs fine without music.
  */
 
-const MUSIC_SRC = '/assets/music.mp3';
+import { ASSET_BASE } from './util/assets';
+
+const MUSIC_SRC = `${ASSET_BASE}music.mp3`;
 const VOLUME = 0.2;
 
 export interface AudioController {
