@@ -21,10 +21,11 @@ import {
   CAMERA_OFFSET,
   FIRE_COOLDOWN,
 } from './config';
-import type { GameContext, Collider, RoadNet } from './types';
+import type { GameContext, Collider } from './types';
 import { createAssetLibrary } from './util/assets';
 import { initRng } from './util/rng';
 import { createTerrain } from './world/terrain';
+import type { RoadLayout } from './world/roads';
 import { createWater } from './world/water';
 import { generateWorld } from './world/scatter';
 import { createGrass } from './world/grass';
@@ -76,7 +77,7 @@ const viewZoom = showcase?.zoom ?? 1;
 // --- Scene + fog ------------------------------------------------------------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY_COLOR);
-scene.fog = new THREE.Fog(FOG_COLOR, 60 * viewZoom, 160 * viewZoom);
+scene.fog = new THREE.Fog(FOG_COLOR, 62 * viewZoom, 190 * viewZoom);
 
 // --- Camera (isometric-ish follow, fov 20) ----------------------------------
 const camera = new THREE.PerspectiveCamera(
@@ -91,7 +92,7 @@ camera.lookAt(0, 0, 0);
 // --- Lighting: 1 directional (shadows, box follows the view) + hemisphere ---
 const sun = createSun(scene, SHADOW_MAP_SIZE, SHADOW_HALF_EXTENT * viewZoom);
 
-const hemi = new THREE.HemisphereLight(0x9fb4d8, 0x3a3324, 0.7);
+const hemi = new THREE.HemisphereLight(0xc6d8f6, 0x94825f, 1.6);
 scene.add(hemi);
 
 // --- Resize -----------------------------------------------------------------
@@ -138,7 +139,7 @@ async function boot(): Promise<void> {
 
   // 2) Seeded rng + terrain (the single height authority).
   const { seed, rng } = initRng();
-  const terrain = createTerrain(scene, assets);
+  const terrain = createTerrain(scene, assets, seed);
 
   // 3) Shared game context. colliders start empty; scatter + POIs fill it.
   const colliders: Collider[] = [];
@@ -153,11 +154,14 @@ async function boot(): Promise<void> {
     colliders,
   };
 
-  // 4) Water (single shared instance) and the procedural world layout.
-  const water = createWater(scene, assets);
-  let roads: RoadNet | undefined;
+  // 4) The procedural world layout, then the lake over the finished ground.
+  let roads: RoadLayout | undefined;
   const { poiSpots, scenery } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)));
-  const grass = createGrass(ctx, poiSpots, roads);
+  const water = createWater(scene, assets, (x, z) => terrain.sampleGround(x, z).height);
+  const grass = createGrass(ctx, poiSpots, roads, {
+    isSand: terrain.isSand,
+    density: isCoarsePointer ? 0.55 : 1,
+  });
 
   // 5) Input, radio, and POIs. The radio needs input (its finale pauses the
   //    game); POIs need the radio for proximity quips. canTalk defers reading
@@ -214,7 +218,7 @@ async function boot(): Promise<void> {
   const popup = createPopup(input, studio);
   const hud = createHUD(seed, input.isTouch);
   // Navigation radar: the whole playfield with POI dots + the tank's heading.
-  const minimap = createMinimap(ctx, poi.pois, input.isTouch);
+  const minimap = createMinimap(ctx, poi.pois, input.isTouch, roads);
   const visited = new Set<string>();
   const totalSites = poi.pois.length;
   hud.setSites(0, totalSites);

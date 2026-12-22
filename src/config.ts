@@ -57,9 +57,9 @@ export const RIPPLE_TANK_INTERVAL = 0.25;
 export const RIPPLE_TANK_AMP = 0.25;
 export const RIPPLE_SPLASH_AMP = 0.5;
 
-// --- Sky / fog (dusk-ish) ---
-export const SKY_COLOR = 0x2a3550;
-export const FOG_COLOR = 0x2a3550;
+// --- Sky / fog (warm late-afternoon haze) ---
+export const SKY_COLOR = 0xe9cfa6;
+export const FOG_COLOR = 0xe9cfa6;
 
 // --- FX timings ---
 export const MUZZLE_FLASH_MS = 90;
