@@ -44,6 +44,7 @@ import { createPopup } from './ui/popup';
 import { createHUD } from './ui/hud';
 import { createHudRects } from './ui/hudRects';
 import { createMinimap } from './ui/minimap';
+import { createPauseMenu } from './ui/pause';
 import { createSun, SHADOW_HALF_EXTENT } from './world/sun';
 import { measureFrames, readShowcase, readSpawn } from './devflags';
 import { SITE_LOT_RADIUS } from './config';
@@ -161,7 +162,7 @@ async function boot(): Promise<void> {
 
   // 4) The procedural world layout, then the lake over the finished ground.
   let roads: RoadLayout | undefined;
-  const { poiSpots, scenery } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)), terrain.landform.isField);
+  const { poiSpots, scenery, rocks } = generateWorld(ctx, (spots) => (roads = terrain.prepare(spots)), terrain.landform.isField);
   const water = createWater(scene, (x, z) => terrain.sampleGround(x, z).height);
   const grass = createGrass(ctx, poiSpots, roads, {
     isSand: terrain.isSand,
@@ -180,7 +181,7 @@ async function boot(): Promise<void> {
   // FX is built before the tank so the tank can spawn its wading wake rings
   // (§6.3) through the shared FX system.
   const fx = createFX(scene);
-  const tank = createTank(ctx, input, water, fx, { isSand: terrain.isSand, roads });
+  const tank = createTank(ctx, input, water, fx, { isSand: terrain.isSand, roads, rocks: rocks.list });
   const cameraRig = createCameraRig(camera, viewZoom);
   // What the camera follows: the tank, unless ?showcase=<site> frames a site.
   let viewTarget: THREE.Vector3 = tank.position;
@@ -239,7 +240,7 @@ async function boot(): Promise<void> {
     poi.setVisited(id);
     if (visited.size === totalSites && totalSites > 0) {
       const check = window.setInterval(() => {
-        if (!popup.isOpen) {
+        if (!input.paused) {
           window.clearInterval(check);
           radio.finale();
         }
@@ -250,7 +251,7 @@ async function boot(): Promise<void> {
   const projectiles = createProjectiles(ctx, fx, poi, water, scenery, (p) => {
     popup.open(p);
     markVisited(p.site.id);
-  });
+  }, rocks);
 
   // 7) Intro speech bubble, anchored just above the tank each frame.
   const _anchorWorld = new THREE.Vector3();
@@ -263,6 +264,8 @@ async function boot(): Promise<void> {
     _anchorWorld.y += 3.5; // float the bubble over the turret
     return projectToScreen(_anchorWorld);
   });
+
+  const pause = createPauseMenu(input, audio);
 
   // World's built — render one frame beneath the curtains, then open them.
   renderer.render(scene, camera);
@@ -288,6 +291,15 @@ async function boot(): Promise<void> {
 
   function tick(): void {
     const dt = Math.min(clock.getDelta(), 0.05); // clamp post-tab-switch spikes
+
+    if (pause.isOpen) {
+      // No time passes. Drop a shot or a turret drag that was still waiting.
+      input.consumeFire();
+      input.turret();
+      renderer.render(scene, camera);
+      requestAnimationFrame(tick);
+      return;
+    }
 
     // Fire: edge-triggered by input, gated by the shared cooldown. input.paused
     // (popup/dialog) makes consumeFire() report false, so combat stays paused
@@ -317,6 +329,7 @@ async function boot(): Promise<void> {
     water.update(dt);
     grass.update(dt, tank.position);
     scenery.update(dt, tank.position);
+    rocks.update(dt);
     projectiles.update(dt);
     poi.update(dt, tank.position);
     aimTimer += dt;
@@ -325,7 +338,7 @@ async function boot(): Promise<void> {
       radio.warn(companyInSights());
     }
     fx.update(dt);
-    dialog.update();
+    dialog.update(dt);
 
     // Minimap: tank forward = object local −Z rotated by the hull quaternion
     // (updated in tank.update above); flattened to xz inside the minimap.

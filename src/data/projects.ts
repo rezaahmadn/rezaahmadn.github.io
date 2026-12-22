@@ -8,8 +8,10 @@
  *
  * To add a project: append one Project object with at least id/title/blurb/tech/url.
  * `building` is optional — omit it to auto-alternate wrecked-building / low-poly-house.
- * The map fits at most MAX_GAME_PROJECTS buildings; mark extra, classic-page-only
- * entries `gameHidden` (tests enforce the limit).
+ * An entry is in the game and on the résumé page. That page lists only what is in
+ * Reza's résumé PDF, so mark the rest `classicHidden`. The map fits at most
+ * MAX_GAME_PROJECTS buildings; mark extra entries `gameHidden` (tests enforce
+ * the limit).
  */
 
 import type { SiteBuilding } from './places';
@@ -26,7 +28,7 @@ export interface Project {
   title: string; // hovering label + popup title
   blurb: string; // 1–2 sentences shown in the popup (SITREP)
   tech: string[]; // chips (ARMAMENT)
-  /** "Deploy to project" target. Omit → the popup/classic page show CLASSIFIED
+  /** "Deploy to project" target. Omit → the popup/résumé page show CLASSIFIED
    *  instead of a link (e.g. internal/backend work with nothing public). */
   url?: string;
   building?: PoiBuilding; // omit → auto-alternate wrecked/house by index
@@ -34,13 +36,13 @@ export interface Project {
   radioLine?: string;
   /** The real company this was built for: aiming at its building shows a warning. */
   company?: string;
-  /** Hide from the classic page's project list (still a POI in the game) —
-   *  e.g. the About-me HQ, which duplicates the classic page's About section. */
+  /** In the game only: not in the résumé PDF, so not on the résumé page either
+   *  (nor the About-me HQ, which repeats that page's About section). */
   classicHidden?: boolean;
-  /** Hide from the game map (still listed on the classic page) — keeps the
+  /** Hide from the game map (still listed on the résumé page) — keeps the
    *  number of buildings within MAX_GAME_PROJECTS. */
   gameHidden?: boolean;
-  /** Listed first, in a "Featured" group, on the classic page. Needs a `url`. */
+  /** Stands on a plate of its own on the résumé page. Needs a `url`. */
   featured?: boolean;
 }
 
@@ -131,7 +133,7 @@ const PROJECTS: Project[] = [
     building: 'command-post',
     radioLine:
       "That's my command post, soldier. Four stripes for four-plus years across web and mobile, shipped end to end. Knock first, with the cannon. Over.",
-    classicHidden: true, // the classic page's About section already covers this
+    classicHidden: true,
   },
   {
     id: 'kikitori',
@@ -155,6 +157,7 @@ const PROJECTS: Project[] = [
     building: 'fold-hangar',
     radioLine:
       'Folding hangar, black notch over the door. TrayFold gives notched MacBooks a Windows-style tray in the menu bar, no network needed. Knock with the cannon. Over.',
+    classicHidden: true,
   },
   {
     id: 'dumb-dumb-man',
@@ -176,6 +179,7 @@ const PROJECTS: Project[] = [
     building: 'clock-tower',
     radioLine:
       'Clock tower, tomato on the roof. Slice is a minimal Pomodoro timer that lives in the macOS menu bar. Time on target: now. Over.',
+    classicHidden: true,
   },
   {
     id: 'pour',
@@ -187,24 +191,7 @@ const PROJECTS: Project[] = [
     building: 'water-tower',
     radioLine:
       'Water tower ahead, with a chain around it. pour is one shared, anonymous timeline: posts go in and stay in. Fire away. Over.',
-  },
-  // --- Classic page only (gameHidden): smaller builds that don't need a building.
-  {
-    id: 'expense-budget-visualizer',
-    title: 'Expense & Budget Visualizer',
-    blurb:
-      'Track daily expenses against a budget limit and see spending by category in a chart. Runs entirely in the browser.',
-    tech: ['JavaScript', 'Chart.js', 'HTML', 'CSS'],
-    url: 'https://rezaahmadn.github.io/expense-budget-visualizer/',
-    gameHidden: true,
-  },
-  {
-    id: 'brickgame',
-    title: 'Brick Game',
-    blurb: 'A classic brick-breaker playable in the browser.',
-    tech: ['JavaScript', 'p5.js'],
-    url: 'https://rezaahmadn.github.io/brickGame/',
-    gameHidden: true,
+    classicHidden: true,
   },
 ];
 
@@ -298,13 +285,13 @@ export function getGameProjects(): Project[] {
 }
 
 /**
- * Projects for the classic page (everything not classicHidden), split into the
- * featured group and the rest. Both keep PROJECTS order.
+ * Projects for the résumé page (everything not classicHidden): what was built
+ * for a company, and Reza's own. Both keep PROJECTS order.
  */
-export function getClassicProjects(): { featured: Project[]; others: Project[] } {
+export function getClassicProjects(): { work: Project[]; personal: Project[] } {
   const listed = getProjects().filter((p) => !p.classicHidden);
   return {
-    featured: listed.filter((p) => p.featured),
-    others: listed.filter((p) => !p.featured),
+    work: listed.filter((p) => p.company),
+    personal: listed.filter((p) => !p.company),
   };
 }

@@ -1,5 +1,5 @@
 /* ============================================================
-   Classic page ("Just the facts"): the game's type, colours and plates on
+   Résumé page, the main page: the game's type, colours and plates on
    cream paper, calm because it is for reading. A line holds about 70 letters.
    ============================================================ */
 html:has(> .classic-page) {
@@ -114,11 +114,36 @@ body.classic-page {
   color: var(--green);
 }
 
-.c-game-door {
-  text-wrap: balance;
+/* Beside the plates it is only a link, but as tall as they are. */
+.c-game-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  font-weight: 900;
 }
-.c-game-door > svg {
-  flex: none;
+
+/* The whole section leads to the game, not only its button. */
+.c-door {
+  position: relative;
+}
+.c-door img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 4px solid var(--navy);
+  border-radius: 20px;
+  background: var(--grass);
+  object-fit: cover;
+}
+#classic .c-door p {
+  margin: 16px 0;
+}
+.c-door a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 #classic .c-group {
   margin: 34px 0 14px;
@@ -158,6 +183,10 @@ body.classic-page {
 .c-project.plate + .c-project.plate {
   margin-top: 16px;
 }
+.c-project.plate + .c-project:not(.plate) {
+  margin-top: 6px;
+  border-top: 0;
+}
 .c-project.plate h4 {
   font-size: 22px;
 }
@@ -191,11 +220,6 @@ body.classic-page {
   padding-top: 24px;
   border-top: 2px solid var(--cream-lip);
 }
-#classic .c-fine {
-  margin-top: 8px;
-  color: var(--navy-soft);
-  font-size: 16px;
-}
 
 @media (max-width: 599px) {
   body.classic-page {
@@ -215,6 +239,11 @@ body.classic-page {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
+  }
+  .c-game-link {
+    grid-column: 1 / -1;
+    justify-self: center;
+    min-height: 44px;
   }
   #classic .press {
     --pad-x: 6px;
@@ -239,13 +268,13 @@ body.classic-page {
   }
 }
 
-/* On paper: ink on white, no plates, no way into the game. */
+/* On paper: ink on white, no plates, no way into the game, sizes in points. */
 @media print {
   html:has(> .classic-page),
   body.classic-page {
     background: none;
-    font-size: 10.5pt;
-    line-height: 1.4;
+    font-size: 9.5pt;
+    line-height: 1.35;
   }
   #classic {
     max-width: none;
@@ -259,24 +288,68 @@ body.classic-page {
     color: var(--navy);
   }
   #classic section {
-    margin-top: 18pt;
+    margin-top: 14pt;
+  }
+  .c-links {
+    display: flex;
+    margin-top: 6pt;
+  }
+  #classic h1 {
+    font-size: 22pt;
   }
   #classic h2 {
-    margin-bottom: 5pt;
-    font-size: 15pt;
+    margin-bottom: 4pt;
+    font-size: 14pt;
+  }
+  #classic h3 {
+    font-size: 11.5pt;
+  }
+  #classic .c-project h4 {
+    font-size: 11pt;
+  }
+  .c-skills {
+    row-gap: 2pt;
+  }
+  #classic .c-group {
+    margin: 8pt 0 2pt;
+    font-size: 12pt;
+  }
+  .c-project .c-tech {
+    font-size: inherit;
+  }
+  .c-exp + .c-exp {
+    margin-top: 10pt;
+  }
+  .c-exp li + li,
+  .c-edu li + li,
+  #classic .c-exp ul,
+  #classic .c-project p {
+    margin-top: 2pt;
+  }
+  .c-exp-head,
+  .c-edu li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12pt;
+  }
+  #classic .c-project,
+  #classic .c-project.plate {
+    margin-top: 0;
+    padding: 4pt 0;
+    border: 0;
   }
   #classic .press {
     display: inline;
+    min-height: 0;
     font-size: inherit;
     text-decoration: underline;
   }
   #classic .press svg,
-  .c-game-door,
-  .c-fine {
+  .c-project-head svg,
+  .c-game-link,
+  .c-door,
+  .c-foot {
     display: none !important;
-  }
-  .c-project.plate {
-    margin-top: 10pt;
   }
   .c-exp li,
   .c-project,

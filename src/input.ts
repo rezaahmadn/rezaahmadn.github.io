@@ -64,8 +64,8 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
   // Keyboard
   // ==========================================================================
   window.addEventListener('keydown', (e) => {
-    // Edge-detect Space before recording it (keydown auto-repeats while held).
-    if (e.code === 'Space' && !keys.has('Space') && !obj.paused) {
+    // A held Space repeats: that is not another press, nor is one that closed a menu.
+    if (e.code === 'Space' && !e.repeat && !obj.paused) {
       fireQueued = true;
     }
     keys.add(e.code);

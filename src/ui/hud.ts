@@ -1,7 +1,7 @@
 /**
  * ui/hud.ts — the controls plate and the sites panel (PRD §8.2).
  *
- * Controls: a blue plate with the keys and the way to the classic page. After
+ * Controls: a blue plate with the keys and the way to the résumé page. After
  * the first shot it folds to that link and a button that shows the keys again
  * (on touch, to the link alone).
  * Sites: a cream plate with "Stage <seed>", which copies a link to this world,
@@ -59,6 +59,7 @@ const KEYBOARD: ReadonlyArray<readonly [Control[], string]> = [
   [['W', 'A', 'S', 'D'], 'Drive'],
   [[{ icon: 'left', label: 'Left arrow' }, { icon: 'right', label: 'Right arrow' }], 'Turret'],
   [['Space'], 'Fire'],
+  [['Esc'], 'Menu'],
 ];
 const TOUCH: ReadonlyArray<readonly [string, string]> = [
   ['Left stick', 'Drive'],
@@ -90,10 +91,9 @@ function keyCap(control: Control): HTMLElement {
   return cap;
 }
 
-function createControls(isTouch: boolean): { element: HTMLElement; fold(): void } {
-  const element = el('div', 'plate blue hud-panel hud');
+/** The controls as rows of key (or gesture) and action. */
+export function controlKeys(isTouch: boolean): HTMLElement {
   const keys = el('div', 'keys');
-  keys.id = 'hud-keys';
   if (isTouch) {
     for (const [gesture, action] of TOUCH) keys.append(el('span', '', gesture), el('b', '', action));
   } else {
@@ -103,15 +103,22 @@ function createControls(isTouch: boolean): { element: HTMLElement; fold(): void 
       keys.append(caps, el('b', '', action));
     }
   }
+  return keys;
+}
+
+function createControls(isTouch: boolean): { element: HTMLElement; fold(): void } {
+  const element = el('div', 'plate blue hud-panel hud');
+  const keys = controlKeys(isTouch);
+  keys.id = 'hud-keys';
 
   const more = el('div', 'hud-more');
   const toggle = hudButton('hud-toggle', '');
   toggle.setAttribute('aria-controls', keys.id);
   toggle.hidden = true;
-  const classicLink = el('a', 'classic-link');
-  classicLink.href = 'classic.html';
-  classicLink.append(icon('page', 20, 2.6), 'Classic site');
-  more.append(toggle, classicLink);
+  const resumeLink = el('a', 'resume-link');
+  resumeLink.href = './';
+  resumeLink.append(icon('page', 20, 2.6), 'Résumé page');
+  more.append(toggle, resumeLink);
   element.append(keys, more);
 
   function show(open: boolean): void {

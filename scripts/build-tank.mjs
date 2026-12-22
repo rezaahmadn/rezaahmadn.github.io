@@ -8,7 +8,7 @@
  * shells and every joint position, rebuilds the round parts with few sides, adds
  * stowage and paint, and writes one vertex-coloured mesh per moving part:
  *
- *   tank                    extras: the GearSpec that src/tank/belt.ts reads
+ *   tank                    extras: the GearSpec that src/tank/gear.ts reads
  *   ├ hull
  *   ├ turret                yaw about local Y
  *   │  └ barrel             recoil along local X
@@ -396,6 +396,13 @@ const gear = {
   belt: cfg.track.belt,
   rollerX: cfg.track.rollerX,
   sag: cfg.track.sag / 2,
+  tread: cfg.track.tread,
+  width: cfg.track.width,
+  arm: cfg.suspension.arm,
+  armY: cfg.suspension.pivotY,
+  droop: cfg.suspension.droop,
+  bump: cfg.suspension.bump,
+  body: cfg.body,
 };
 
 const muzzle = addNode('muzzle', { at: [MUZZLE, 0, 0] });

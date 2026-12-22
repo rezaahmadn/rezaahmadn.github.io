@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { Site } from './data/sites';
+import type { Rocks } from './world/rocks';
 
 // ---------------------------------------------------------------------------
 // Core value shapes
@@ -167,6 +168,7 @@ export interface ScatterResult {
   poiSpots: PoiSpot[];
   decoration: THREE.Object3D[];
   scenery: ScenerySystem;
+  rocks: Rocks;
 }
 
 export interface POISystem {
@@ -215,7 +217,8 @@ export interface LoadingUI {
 
 export interface IntroDialog {
   start(anchor: () => { x: number; y: number } | null): void;
-  update(): void;
+  /** Types on by `dt` seconds and keeps the bubble at its anchor. */
+  update(dt: number): void;
   done: boolean;
 }
 

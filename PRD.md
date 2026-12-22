@@ -12,16 +12,21 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 
 ## 2. Player experience (end-to-end flow)
 
+0. **The résumé page** (`/`) is the main page. A section near its end and a small link at the top lead to the game (`/game.html`, §2b).
 1. **Loading screen** covers everything while assets load: the title, Reza's name and a progress bar. When loaded, `Press start` takes the bar's place (§8.1).
 2. On enter, the camera is on the tank at the world center. A **speech bubble above the tank** introduces Commander Reza and teaches the controls in 3 short steps (copy in §8.3).
 3. Player drives with **WASD**, rotates the turret with **←/→ arrows**, fires with **SPACE**. Shots produce a muzzle flash; impacts produce a low-poly explosion (or a splash if they land in the lake).
 4. Buildings scattered around the world have **hovering text labels** with project names. A shell landing within the POI's radius opens a **popup card**: project title, brief description, tech chips, "Visit →" button (new tab), Close.
-5. The tank can **drive into and through the lake**: it slows down, sinks to the lakebed, and the water reacts with **simulated ripples**. Driving out the far side works.
+5. The tank can **drive into and through the lake**: it slows down while it wades, floats and paddles with its belts where the bed is deep, and the water reacts with **simulated ripples**. Driving out the far side works.
 6. World layout (trees, bushes, rocks, POI building positions) is **procedurally placed from a seed**, so every visit is a slightly different world. The seed is shareable via URL.
 
 ### 2b. Content & story layer (added post-v1)
-- **Two-door entry:** the loading screen is a briefing card — name/title/stack + LinkedIn/Email links (clickable during load) — and when ready offers **[🎮 Explore my world]** (game; any key works too) and **[📄 Just the facts]** (→ `classic.html`).
-- **Classic page** (`classic.html` + `src/classic.ts`, second Vite entry): traditional single-page portfolio rendered from the same `getProjects()` data plus web-safe resume content (**no phone/address**). Cross-linked both ways (in-game "📄 classic site" link under the HUD legend).
+- **Entry.** Someone who has a minute for a résumé gets the résumé, and the game is a choice.
+  - `/` (`index.html` + `src/classic.ts`): the résumé page, one page to read and to print, with web-safe content (**no phone or address**). It loads nothing of three.js or the game's assets except one lazy picture.
+  - Its projects are those of the résumé PDF, from `data/projects.ts`, under **Work** (entries with a `company`) and **Personal**. The game has all of them and more.
+  - The door to the game: after Spoken Languages, the section `This portfolio is also a game` with a picture of the game, two sentences and the yellow button `Play the game`, all one link to the start screen. Beside Resume, Email, LinkedIn and GitHub at the top stands the small link `Play the game`. Neither is printed.
+  - `/game.html` (`src/main.ts`): the start screen and the game. Three ways lead back: `Just the facts` or Esc on the start screen, the link in the HUD, and the pause menu (§8.6).
+  - Old addresses: `/classic.html` leads to `/`, and `/` with `seed`, `showcase` or `spawn` in the query leads to `/game.html` with the same query, before anything is painted.
 - **Commander Reza radio persona:** the intro bubble is a typewriter "transmission" (copy in §8.3); driving near a POI for the first time triggers its `radioLine` as a non-blocking bottom-center transmission toast (`src/ui/radio.ts`), suppressed until the intro is done and while a popup is open.
 - **Completion:** POI hits are tracked (`sites n/N` HUD counter, transparent, above the seed chip). When all sites are hit, after the last FIELD REPORT closes, a finale card appears: tour-complete transmission + `[✉ Open a channel]` (mailto) + `[LinkedIn]` + `[Keep roaming]`. Once per visit.
 
@@ -32,7 +37,7 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 | Language | TypeScript (strict) — Reza's core language, part of the showcase |
 | Renderer | Three.js (latest), plain — no React, no game framework |
 | Build | Vite, static output |
-| Physics | None. Hand-rolled: raycast height sampling + radial colliders + distance checks |
+| Physics | No library. The tank has its own suspension physics in fixed steps (§5.2). The rest is height sampling, radial colliders and distance checks |
 | UI layer | Plain HTML/CSS absolutely positioned over the canvas (no in-world 3D UI except POI labels) |
 | Hosting | Static (Vercel/Netlify/GitHub Pages) |
 | Performance budget | 60 fps on a mid-range laptop; total payload < 3 MB; `renderer.setPixelRatio(Math.min(devicePixelRatio, 2))` |
@@ -42,10 +47,10 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 
 | File | Contents / named nodes | Role |
 |---|---|---|
-| `low-poly-tank.glb` | Root `tank` → `hull`, `turret` (→ `turret_body`, `hatch`, `mantlet`, `barrel`, `muzzle`), `track_left`, `track_right` (each with sprockets, roadwheels, ~26 `track_*_link_N` children) | Player. Turret yaw = rotate the `turret` node. Projectile spawns at the `muzzle` node's world position/direction. Optional flourish: spin `*_sprocket_*` / `*_roadwheel_*` while driving. |
+| `low-poly-tank.glb` | Root `tank` → `hull`, `turret` (→ `turret_body`, `hatch`, `mantlet`, `barrel`, `muzzle`), `track_left`, `track_right` (each with sprockets, roadwheels, ~26 `track_*_link_N` children) | Player. Turret yaw = rotate the `turret` node. Projectile spawns at the `muzzle` node's world position/direction. The root carries `extras.gear`, the measurements the physics runs on (wheels, belt, arms, hull box), written by `scripts/build-tank.mjs`. |
 | `low-poly-terrain.glb` | `terrain` (16,200 tris, grass + sand materials), `water` (511 verts / 920 tris, flat grid trimmed to the lake shoreline) | Ground + lake surface. **Facts:** world is 100×100 units centered at origin; ground undulates ±0.8; flat spawn zone ≈ radius 6 at origin; lake center ≈ `(x −25, z −20)` in Three.js coordinates; lakebed reaches y ≈ −4; **water surface plane at y = −1.2**. |
 | `wrecked-building.glb`, `low-poly-house.glb` | Buildings | POI markers (alternate between them; wrecked building suits the tank theme for "battle-tested" projects) |
-| `low-poly-tree.glb`, `lowpoly-oak-tree.glb`, `low-poly-bush.glb`, `low-poly-rocks.glb` | Decoration | Procedural scatter |
+| `low-poly-tree.glb`, `lowpoly-oak-tree.glb`, `low-poly-bush.glb` | Decoration | Procedural scatter. Rocks have no file: `world/rocks.ts` builds them, so the tank feels the same planes it shows |
 
 Asset notes for the implementer:
 - glTF is Y-up; Blender's `(x, y)` ground plane becomes Three.js `(x, −z)`. All facts above are already in Three.js coordinates.
@@ -56,20 +61,22 @@ Asset notes for the implementer:
 
 ### 5.1 Height sampling & ground following
 - One `Raycaster` pointed straight down. `sampleGround(x, z)` raycasts from y = 50 against the `terrain` mesh → `{ height, normal }`. This is the single source of truth for "how high is the ground"; used by tank, scatter placement, projectile impact, and POI placement.
-- Tank follows terrain: sample under hull center for position; sample at 4 hull corners (or use face normal, lerped ~10%/frame) to pitch/roll the tank on slopes.
-- World bounds: clamp tank to |x|, |z| ≤ 47.
+- What the tank feels is one height (`tank/surface.ts`): the ground, the rocks on it, and `ctx.bumps`, the heaps left by wrecks. A heap that appears under the tank rises in 0.35 s.
+- World bounds: the tank slows to a stop at |x|, |z| = `WORLD_BOUND`, without a jolt and without shaking.
 
 ### 5.2 Movement & collision
-- Classic tank controls: W/S = forward/reverse along hull heading (≈ 8 units/s forward, 5 reverse), A/D = yaw hull (≈ 1.6 rad/s). All motion × `delta` from `THREE.Clock`.
-- Obstacles: every placed building and rock registers a cylinder collider `{x, z, radius}`. Before moving, test the next position; on overlap, cancel the movement component into the collider (slide along it). Trees/bushes are drive-through (they're small; keeping it forgiving feels better).
-- **Water rule:** depth = `WATER_LEVEL(−1.2) − sampleGround(x,z).height`, when positive the tank is in water. Effects: speed ×0.6, tank continues to follow the lakebed (it visibly submerges — the translucent water tints it blue), ripple sources spawn while moving (§5.4). No blocking anywhere in the lake; crossing is allowed and encouraged.
+- Classic tank controls: W/S = forward/reverse along the hull heading (5.3 units/s forward, 3.4 reverse), A/D = turn the hull (1.35 rad/s on the spot, 0.85 at top speed). The sticks set the speed of the two belts (`tank/driver.ts`), and the grip of the belts moves the tank.
+- **Physics** (`tank/physics.ts`): 120 fixed steps a second, drawn between the last two, so 30 and 144 fps drive the same. The hull is one body with pitch, roll and heave on twelve sprung wheels; the belt is a taut string round wheels and ground. The hull squats when it pulls away, nods when it brakes, leans in turns and rocks after a shot. The gun holds its aim over all of that. It holds a 25° slope and climbs 30°. A tank that has been on its side or roof for a second is put back on its belts. It allocates nothing per step.
+- **Rocks** (`world/rocks.ts`): seeded convex stones in one mesh. The belts climb anything up to 0.6 units; a stone of 0.7 or more is a boulder and also stops the hull. Shells burst on them.
+- Obstacles: buildings and solid scenery register cylinder colliders `{x, z, radius}`, and the hull meets them with its real outline, a box with round corners. It slides along what holds it and steers round what it meets off the middle. A collider with `ram` is asked first, with the speed and direction of the hit: a number means it gave way and costs that share of the speed, null means it holds. Trees and bushes are drive-through.
+- **Water rule:** water carries the hull once it stands 0.7 units deep over the ground. Wading on the bed costs speed, and afloat the belts paddle it at about 3 units/s. The fenders stay above the waves. Ripple sources spawn while it moves (§5.4). No blocking anywhere in the lake; crossing is allowed and encouraged.
 
 ### 5.3 Procedural placement (seeded)
 - `util/rng.ts`: mulberry32 PRNG. Seed = `?seed=` URL param if present, else `Math.floor(Math.random() * 1e9)`. Show the seed bottom-corner of the HUD as `world #123456789` (clicking it copies a shareable URL).
 - Placement runs once at load, entirely from the PRNG, in this order:
   1. **POIs** (all entries in `data/projects.ts`, 6 total): rejection-sample positions with constraints — within |x|,|z| ≤ 40; ≥ 12 units from spawn (origin); ≥ 22 units apart from each other; ground height > −0.9 (not in the lake or on the beach); slope < ~15° (compare 4-corner sample spread). ≤ 200 attempts each, then relax distances by 20% and retry (guarantees termination).
   2. **Decoration**: ~45 trees (mix of the two tree assets), ~30 bushes, ~18 rocks. Same constraints but: ≥ 8 from spawn, ≥ 5 from any POI (keep sightlines to buildings clear), ≥ 2.5 apart, not below y = −0.9. Random uniform yaw and ±15% uniform scale per instance.
-- Rocks register colliders; trees/bushes don't.
+- Rocks are ground to drive over; only boulders register colliders (§5.2).
 - Same seed ⇒ identical world (acceptance test).
 
 ### 5.4 Water simulation
@@ -81,7 +88,7 @@ y(v, t) = WATER_LEVEL
         + Σ ripples: A·e^(−1.8·age)·e^(−0.18·r)·sin(6·r − 8·age)     // r = dist(v, source), source dies at age > 2.5s
 ```
 
-- Ripple sources: array capped at 12 (oldest evicted). Spawned by (a) tank moving in water — one source at the hull every 0.25 s, A ≈ 0.25; (b) projectile water impact — one source, A ≈ 0.5, plus splash FX (§6.3).
+- Ripple sources: array capped at 12 (oldest evicted). Spawned by (a) tank moving in water — one source at the hull every 0.25 s, A ≈ 0.12; (b) projectile water impact — one source, A ≈ 0.5, plus splash FX (§6.3).
 - After displacement: `geometry.computeVertexNormals()`, material `flatShading: true` — faceted waves match the art style.
 - Keep the imported `MeshStandardMaterial` (transparent, opacity ~0.85 from the GLB); just enable flatShading and mark `position` attribute + normals for update.
 
@@ -102,7 +109,7 @@ y(v, t) = WATER_LEVEL
 ## 6. Effects
 
 ### 6.1 Muzzle flash — every shot
-Small bright sprite (or icosahedron) at the muzzle + `PointLight` (intensity spike, warm color), both alive ~90 ms. Tiny turret recoil: barrel kicks back 0.15 units, eases back over 150 ms.
+Small bright sprite (or icosahedron) at the muzzle + `PointLight` (intensity spike, warm color), both alive ~90 ms. The barrel kicks back and eases home, and the shot rocks the hull on its springs (§5.2).
 
 ### 6.2 Ground explosion — shell impact on land
 All from pooled objects, total lifetime ~0.7 s, no textures needed:
@@ -124,7 +131,7 @@ A site is a project or a landmark that has a building on the map (`getGameSites(
 - Each label is a canvas sprite with two lines, the title and below it the building's name (`place.name`). It is a green plate like a road sign: navy outline, white rim, lower lip, white text in the site's round type. The plate hugs its text and is painted at the device's resolution; it is painted again if the web font arrives late. It bobs gently (±0.3 units, 2 s) and nothing in the world hides it.
 - A visited site's label shows a yellow block with a check.
 - The nearest site within 15 units of the tank is the active site. There is never more than one. Its label turns opaque and grows by 30%, while the others stay small and slightly see-through, and four amber corners fade in on the ground along its kerb.
-- The active label stays inside the view and clear of the HUD (`ui/hudRects.ts`: the controls, the sites, the map, the sound button, the touch controls), the tank and the building's own large signs. If there is no room for all of that, it still keeps off the HUD. Below 520 px wide, labels are drawn at 78% size, but the active one's title is never under 13 px.
+- The active label stays inside the view and clear of the HUD (`ui/hudRects.ts`: the controls, the sites, the map, the sound and pause buttons, the touch controls), the tank and the building's own large signs. If there is no room for all of that, it still keeps off the HUD. Below 520 px wide, labels are drawn at 78% size, but the active one's title is never under 13 px.
 - The radio toast is always about the active site. When another site becomes active the old line stops at once and the new one starts. When the tank leaves all sites, the line finishes. A line plays again on a later visit only if it was cut off before it was shown in full and the site's report has not been opened. The toast is hidden while a card is open (`ui/transmission.ts`).
 
 ### 7.2 Field report (`ui/report.ts`, `ui/popup.ts`, `ui/modal.ts`, `world/portrait.ts`)
@@ -151,9 +158,9 @@ export interface Project {
   building?: PoiBuilding; // a key of PLACES, or a scenery model; omit → auto-alternate scenery by index
   radioLine?: string;   // Commander Reza's proximity quip; invalid → stripped w/ warning, never drops the entry
   company?: string;     // real company it was built for; aiming at its building shows the hold-fire warning (§8.5)
-  classicHidden?: boolean; // hide from the classic page's project list (still a game POI) — used by commander-hq
-  gameHidden?: boolean;    // classic page only, no building on the map
-  featured?: boolean;      // listed first on the classic page; needs a url
+  classicHidden?: boolean; // in the game only: not in the résumé PDF (or, commander-hq, said in About)
+  gameHidden?: boolean;    // résumé page only, no building on the map
+  featured?: boolean;      // on a plate of its own on the résumé page; needs a url
 }
 ```
 
@@ -185,7 +192,7 @@ One step is enough:
 
 1. Append one `Project` object to `src/data/projects.ts` with `id`, `title`, `blurb` and `tech`, plus `url` if there is a public link.
 
-The next load has one more labelled building that opens its card. Without a `building` it uses a scenery house or wreck, and the card has a portrait but no pins or list.
+The next load has one more labelled building that opens its card, and one more entry on the résumé page. Mark a project that is not in the résumé PDF `classicHidden`. Without a `building` it uses a scenery house or wreck, and the card has a portrait but no pins or list.
 
 To give it a building of its own:
 
@@ -207,23 +214,23 @@ Rules that make this hold:
 PLAYER 2                                   (bricks; on phones held upright PLAYER over 2)
 [ Reza Ahmad Nurfauzan ]                                         green plate
 [ Deploying tank... 47% ]  →  (pixel tank) [ Press start ]       yellow
-                                           [ Just the facts ]    blue, link → classic.html
+                                           [ Just the facts ]    blue, link → / (the résumé page)
 [ LinkedIn  GitHub  Email  Resume (PDF) ]                        cream plate
 ```
-Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` for portrait), written in `index.html` so that it shows before the script runs, over a flat grass colour. The words come from `data/profile.ts`. The links and `Just the facts` work while assets load; the progress bar stands where `Press start` will be. No scrolling at 360x640 and 844x390.
+Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` for portrait), written in `game.html` so that it shows before the script runs, over a flat grass colour. The words come from `data/profile.ts`. The links and `Just the facts` work while assets load; the progress bar stands where `Press start` will be. No scrolling at 360x640 and 844x390.
 
-The pixel tank is the menu cursor. It drives up to `Press start` when loading ends and sits beside the focused or hovered choice. Up and down arrows move it. Enter and Space press the focused control, or with no focus the choice the tank points at. No other key starts the game, and nothing happens while Cmd, Ctrl or Alt is held, so browser shortcuts stay safe.
+The pixel tank is the menu cursor (`ui/menuCursor.ts`, shared with the pause menu). It drives up to `Press start` when loading ends and sits beside the focused or hovered choice. Up and down arrows move it. Enter and Space press the focused control, or with no focus the choice the tank points at. No other key starts the game, and nothing happens while Cmd, Ctrl or Alt is held, so browser shortcuts stay safe. Esc leads to the résumé page, also while loading.
 
 On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a `STAGE 1` card shows, black on the gray (~700 ms), curtains open (~450 ms) onto the world.
 
 ### 8.2 HUD (`ui/hud.ts`, `ui/minimap.ts`, `audio.ts`)
 Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow for sound.
 
-- **Controls**, top left: key caps `W A S D` **Drive**, left and right arrows **Turret**, `Space` **Fire**, and below them the link `Classic site` with a page icon. After the first shot the plate folds to a `Controls` button, which shows the keys again (then `Hide controls`), and the link. The link is always one tap away. On touch it reads `Left stick` **Drive**, `Drag right side` **Turret**, `Red button` **Fire**; the words are hidden while the intro says the same, and after the first shot only the link stays.
+- **Controls**, top left: key caps `W A S D` **Drive**, left and right arrows **Turret**, `Space` **Fire**, `Esc` **Menu**, and below them the link `Résumé page` with a page icon. After the first shot the plate folds to a `Controls` button, which shows the keys again (then `Hide controls`), and the link. The link is always one tap away. On touch it reads `Left stick` **Drive**, `Drag right side` **Turret**, `Red button` **Fire**; the words are hidden while the intro says the same, and after the first shot only the link stays.
 - **Sites**, under the map: `Stage <seed>` (click = copy shareable URL, flash "copied!"), `n/N`, and one pixel house per site in rows of five. A house lights up and hops once when a site is visited; if a card is open, it hops when the card closes. Its accessible text is `n of N sites visited`.
 - **Map**, top right: round, heading up, the real terrain and roads in flat colours. Red marks are sites, yellow ones visited; projects are dots, landmarks are diamonds. A site beyond the edge is an arrow on the rim. The navy arrow is the tank, `N` is north.
-- **Sound**: a square button next to the map.
-- Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). On upright phones the sound button is under the map.
+- **Sound** and **pause**: two square buttons next to the map. The second opens the pause menu (§8.6).
+- Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). On upright phones the two buttons are under the map.
 
 ### 8.3 Intro transmission (bubble anchored to the tank, above it on wide screens and below it on phones; ~45 chars/s typewriter — first SPACE/click completes the line, next advances; one lamp per step)
 Cream plate with the pixel commander (`ui/pixels.ts`), a tail that points at the tank and the header `Commander Reza Transmission`, the name in red. The size of the plate is that of the whole line from the first letter (`ui/typewriter.ts`); with too little room the plate comes over the tank and never over the edge of the screen or, on phones, the HUD, the stick and the FIRE button. ◄ and ► are drawn as line icons.
@@ -243,12 +250,28 @@ Behaviour in §7.2. Copy:
 - Hold-fire warning (above the toast, a STOP octagon over a red plate, `ui/holdFire.ts`): shown while a shell fired now would reach the building of a project with a `company` (Jagad, ADX Asia) whose report has not been opened yet. Header `Hold fire, friendly building`, body `<company> is a real company I've built for. A shell only opens the report.` On phones it is the header alone while the toast is up, so the two do not hide the tank; screen readers still get the body. It never blocks the shot. The flight is predicted ten times a second (`projectiles.aimedAt`); scenery in the way is not looked at.
 - Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `Open a channel` (mailto, the yellow one) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`. Above the title all 15 pixel houses land and the pixel tank drives in.
 
+### 8.6 Pause menu (`ui/pause.ts`)
+Esc, the pause button and leaving the tab while playing open it, also during the intro. A cream plate over the dimmed game, title `Paused`, entries in a list with the pixel tank as cursor:
+
+| Entry | Does |
+|---|---|
+| `Resume game` (yellow, has the focus) | closes the menu |
+| `Controls` | shows or hides the keys, or the touch controls, below the list |
+| `Sound: on` / `Sound: off` | switches the music, like the button in the HUD |
+| `Title screen` | loads the start screen again, same address |
+| `Read my résumé` | goes to `/` |
+
+- While it is open no time passes in the world: `main.ts` draws the same frame and advances nothing, the intro's typewriter included. The music plays more quietly; it stops while the tab is hidden.
+- Esc, `Resume game` and a press outside the plate close it, and the focus returns to where it was. No key pressed in the menu fires a shot; a held Space is not a press.
+- Esc on a field report or the finale closes only that card. The finale waits until the menu is closed.
+- Up and down arrows move the tank and the focus, Tab works too. A mouse that rests where the menu opens does not move them.
+
 ## 9. Architecture / file map
 
 ```
 src/
-├─ main.ts               # bootstrap, render loop, system wiring, resize
-├─ classic.ts            # "Just the facts" page (second Vite entry, renders from data/projects)
+├─ main.ts               # the game (game.html): bootstrap, render loop, system wiring, resize
+├─ classic.ts            # the résumé page, the main page (index.html)
 ├─ ui/transmission.ts, ui/holdFire.ts → ui/radio.ts   # transmission toasts, hold-fire warning, finale card (§8.5)
 ├─ config.ts             # every tunable named in this PRD (speeds, radii, wave params…)
 ├─ input.ts              # key state Set + edge-trigger helper; "paused" flag popup/dialog can set
@@ -261,17 +284,23 @@ src/
 ├─ world/poi.ts          # buildings, hit test, the active site
 ├─ world/label.ts        # hovering labels · world/lotMarker.ts: ground brackets
 ├─ world/portrait.ts     # picture of a building for its card
-├─ tank/tank.ts          # movement, terrain follow, water rule, collider slide, track spin
+├─ world/rocks.ts        # rocks: shapes, height under the belts, shell hits
+├─ tank/tank.ts          # the tank: puts the parts below together, gun, recoil, dust, marks, wake
+├─ tank/physics.ts       # hull, wheels, grip, water, fixed steps · tank/gear.ts: measurements from the model
+├─ tank/driver.ts        # sticks → belt speeds · tank/obstacles.ts: colliders, ram, world bound
+├─ tank/surface.ts       # ground + rocks + heaps as one height
+├─ tank/belt.ts, tank/rig.ts   # shape of the belts, and posing the model
 ├─ tank/projectile.ts    # pool, ballistics, impact routing (POI / water / ground)
 ├─ fx/explosion.ts       # muzzle flash, ground explosion, splash (pooled)
 ├─ ui/loading.ts  ui/dialog.ts  ui/hud.ts  ui/hudRects.ts  ui/minimap.ts
-├─ ui/icons.ts  ui/pixels.ts  ui/typewriter.ts  ui/cardButton.ts   # shared parts of the interface
+├─ ui/pause.ts           # pause menu (§8.6)
+├─ ui/icons.ts  ui/pixels.ts  ui/menuCursor.ts  ui/typewriter.ts  ui/cardButton.ts   # shared parts of the interface
 ├─ style.css → styles/   # base (type, colours), plate (the one material), then one sheet per screen
 ├─ fonts/                # M PLUS Rounded 1c, latin, OFL
 ├─ ui/report.ts → ui/popup.ts → ui/modal.ts   # field report: words, DOM, dialog behaviour
 └─ data/projects.ts  landmarks.ts  places.ts → sites.ts   # §7.3
 ```
-`index.html` holds the canvas plus one `<div id="ui">` layer containing the four UI roots. Keep modules dependency-light: systems communicate through small interfaces passed in `main.ts`, not globals.
+`game.html` holds the canvas plus one `<div id="ui">` layer containing the UI roots; `classic.html` only forwards to `/`. Keep modules dependency-light: systems communicate through small interfaces passed in `main.ts`, not globals.
 
 ## 10. Implementation phases (each ends runnable + verifiable)
 
@@ -280,7 +309,7 @@ src/
 | **P1 Scaffold & world** | Vite+TS, load terrain/water GLB, lighting (1 directional w/ shadows + hemisphere), fog + matching background, isometric camera at spawn | `npm run dev` shows the terrain with lake; 60 fps; no console errors |
 | **P2 Tank** | Load tank, scale, WASD drive + terrain follow + pitch/roll, camera follows, bounds clamp | Drive everywhere on land; tank tilts on slopes; camera glides |
 | **P3 Combat & FX** | Turret arrows, SPACE fire from muzzle, ballistics, muzzle flash, ground explosion, recoil | Shell arcs and explodes on land with shards/fireball/smoke; cooldown works |
-| **P4 Water** | §5.4 sim + water rule + wake rings + splash | Ambient waves visible; driving in slows tank, submerges it, ripples trail it; shells splash with ring + droplets; same fps |
+| **P4 Water** | §5.4 sim + water rule + wake rings + splash | Ambient waves visible; driving in slows the tank, then floats it, ripples trail it; shells splash with ring + droplets; same fps |
 | **P5 World gen & POIs** | Seeded scatter, colliders+slide, POI buildings with labels, hit → popup with real data | Same `?seed=` ⇒ identical world; nothing spawns in lake/spawn zone; shooting near a building opens the right card; Visit opens correct URL in new tab; **appending a 7th test entry to `projects.ts` (only `id/title/blurb/tech/url`) and reloading yields a new labeled, shootable POI with no other code changes — then remove the test entry** |
 | **P6 Personal UX** | Loading screen, intro bubble (3 steps, projected anchor), HUD + seed chip, popup polish | Full cold-load flow matches §2 end to end |
 | **P7 Mobile** | §5.6 touch controls, coarse-pointer copy swaps, pixel-ratio/shadow reduction, safe-area/rotate hint | On a phone (or DevTools touch emulation): full flow of §2 playable by touch at steady frame rate; popup taps don't fire the cannon |
@@ -290,7 +319,7 @@ Suggested verification when driving this with the Chrome/browser MCP or manually
 
 ## 11. Non-goals (v1) / stretch
 - **Non-goals:** backend/analytics, sound (stretch: engine hum + shot + splash via WebAudio, muted by default), enemy AI, damage/health, save state, React.
-- **Stretch:** track-link crawl animation, day/night toggle, birds.
+- **Stretch:** day/night toggle, birds.
 
 ## 12. Open items for Reza
 1. ~~Replace the TODO URLs~~ — done (real links live; backend intentionally CLASSIFIED with no link).
