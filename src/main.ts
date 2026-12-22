@@ -42,6 +42,7 @@ import { createLoading } from './ui/loading';
 import { createIntroDialog } from './ui/dialog';
 import { createPopup } from './ui/popup';
 import { createHUD } from './ui/hud';
+import { createHudRects } from './ui/hudRects';
 import { createMinimap } from './ui/minimap';
 import { createSun, SHADOW_HALF_EXTENT } from './world/sun';
 import { measureFrames, readShowcase, readSpawn } from './devflags';
@@ -164,11 +165,12 @@ async function boot(): Promise<void> {
   });
 
   // 5) Input, radio, and POIs. The radio needs input (its finale pauses the
-  //    game); POIs need the radio for proximity quips. canTalk defers reading
-  //    `dialog`/`popup` until the loop runs — both exist by then.
+  //    game); POIs need the radio for proximity quips. The radio stays silent
+  //    during the intro and while a card pauses the game; `dialog` exists by the
+  //    time the loop asks.
   const input = createInput(canvas);
   const radio = createRadio(input);
-  const poi = createPOIs(ctx, poiSpots, radio, () => dialog.done && !popup.isOpen);
+  const poi = createPOIs(ctx, poiSpots, radio, () => dialog.done && !input.paused, createHudRects());
 
   // FX is built before the tank so the tank can spawn its wading wake rings
   // (§6.3) through the shared FX system.

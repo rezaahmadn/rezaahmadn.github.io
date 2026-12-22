@@ -239,13 +239,22 @@ export interface MinimapSystem {
   element: HTMLElement;
 }
 
+/** The site the tank is at, as the radio talks about it. */
+export interface RadioCall {
+  siteId: string;
+  /** Names the building in the toast's header. */
+  about: string;
+  /** What to say; left out when there is nothing (more) to say about the site. */
+  text?: string;
+}
+
 /**
- * Commander Reza's radio: non-blocking transmission toasts (proximity quips)
+ * Commander Reza's radio: a non-blocking toast about the site the tank is at,
  * plus the one input-pausing finale card shown when every site is visited.
  */
 export interface RadioSystem {
-  /** `about` names the building the line is about, for the toast's header. */
-  say(text: string, about: string): void;
+  /** Once per frame. The radio is silent and hidden while `open` is false. */
+  update(dt: number, call: RadioCall | null, open: boolean): void;
   finale(): void;
 }
 
