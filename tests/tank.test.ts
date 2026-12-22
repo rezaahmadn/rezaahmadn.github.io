@@ -375,7 +375,7 @@ describe('driving', () => {
       }
       expect(least, `seed ${seed}`).toBeGreaterThan(0.6);
     }
-  }, 20_000);
+  });
 
   it('gets back on its tracks after rolling over', () => {
     const s = setup((x, z) => (z < -5 ? Math.max(-9, Math.min(9, x * 2.2)) : 0));

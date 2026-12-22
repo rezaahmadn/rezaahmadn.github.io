@@ -25,7 +25,7 @@ describe('prepared ground', () => {
 
   beforeAll(async () => {
     worlds = SEEDS.map(await preparedWorldFactory());
-  }, 30000);
+  });
 
   it('is level and dry under every lot', () => {
     for (const { seed, terrain, spots } of worlds) {

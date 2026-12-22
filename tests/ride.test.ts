@@ -59,7 +59,7 @@ describe('the tank on the land', () => {
   beforeAll(async () => {
     worlds = SEEDS.map(await preparedWorldFactory());
     model = await loadGlb('low-poly-tank.glb');
-  }, 30000);
+  });
 
   it('takes every road from end to end without losing pace', () => {
     for (const world of worlds) {
@@ -81,7 +81,7 @@ describe('the tank on the land', () => {
         if (paces.length > 120) expect(paces[Math.floor(paces.length / 2)], `seed ${world.seed}`).toBeGreaterThan(0.85 * TANK_FORWARD_SPEED);
       }
     }
-  }, 30000);
+  });
 
   it('comes out of the lake on every side', () => {
     for (const world of worlds) {
@@ -101,7 +101,7 @@ describe('the tank on the land', () => {
       }
       expect(ashore, `seed ${world.seed}`).toBeGreaterThanOrEqual(6);
     }
-  }, 30000);
+  });
 
   it('is never trapped by the ground on a long ride, nor thrown on its side', () => {
     for (const world of worlds) {
@@ -133,5 +133,5 @@ describe('the tank on the land', () => {
         }
       }
     }
-  }, 60000);
+  });
 });

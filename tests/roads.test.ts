@@ -4,6 +4,7 @@ import type { PoiSpot } from '../src/types';
 import { createLandform } from '../src/world/landform';
 import { layRoads, type RoadLayout } from '../src/world/roads';
 import { placeSites } from '../src/world/scatter';
+import { breathe } from './helpers/breathe';
 import { preparedWorldFactory, terrainContextFactory, type PreparedWorld } from './helpers/fakeContext';
 
 /** Seeds that pack the lots so closely that one of them has no road of full width. */
@@ -50,8 +51,12 @@ describe('roads on the real terrain', () => {
 
   beforeAll(async () => {
     buildWorld = await preparedWorldFactory();
-    worlds = SEEDS.map(buildWorld);
-  }, 30000);
+    worlds = [];
+    for (const seed of SEEDS) {
+      worlds.push(buildWorld(seed));
+      await breathe();
+    }
+  });
 
   it('lead from the spawn point to every site', () => {
     expect(worlds.flatMap(({ seed, roads, spots }) => sitesWithoutRoad(seed, roads, spots))).toEqual([]);
@@ -65,9 +70,10 @@ describe('roads on the real terrain', () => {
       const spots = placeSites(ctx, createLandform(seed).isField);
       const roads = layRoads(spots, seed, (x, z) => ctx.sampleGround(x, z).height);
       without.push(...sitesWithoutRoad(seed, roads, spots));
+      await breathe();
     }
     expect(without).toEqual([]);
-  }, 60000);
+  });
 
   it('stay out of the lots and the lake, and on the map', () => {
     const wrong: string[] = [];
