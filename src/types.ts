@@ -17,11 +17,26 @@ export interface GroundSample {
   normal: THREE.Vector3;
 }
 
-/** A cylinder collider registered by buildings and rocks. */
+/** An upright cylinder that stands in the tank's way. */
 export interface Collider {
   x: number;
   z: number;
   radius: number;
+  /**
+   * The tank runs into it at `speed` (world units/s) along the unit direction (dx, dz).
+   * Returns the share of that speed the tank loses (0..1) if the thing gives way, or
+   * null if it holds. Without it the thing always holds. What gave way takes itself
+   * out of `GameContext.colliders`.
+   */
+  ram?(speed: number, dx: number, dz: number): number | null;
+}
+
+/** Something low the tracks climb over: a round heap on the ground, highest in the middle. */
+export interface Bump {
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
 }
 
 /** Normalized drive intent; throttle & steer each in [-1, 1]. */
@@ -79,6 +94,8 @@ export interface GameContext {
   seed: number;
   sampleGround(x: number, z: number): GroundSample;
   colliders: Collider[];
+  /** Wrecks and rubble. Added and removed while the game runs. */
+  bumps: Bump[];
 }
 
 // ---------------------------------------------------------------------------

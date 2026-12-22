@@ -28,6 +28,7 @@ function baseContext(seed: number, sampleGround: GameContext['sampleGround']): G
     seed,
     sampleGround,
     colliders,
+    bumps: [],
   };
 }
 

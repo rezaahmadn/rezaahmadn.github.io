@@ -156,6 +156,7 @@ async function boot(): Promise<void> {
     seed,
     sampleGround: (x, z) => terrain.sampleGround(x, z),
     colliders,
+    bumps: [],
   };
 
   // 4) The procedural world layout, then the lake over the finished ground.

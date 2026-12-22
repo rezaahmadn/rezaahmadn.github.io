@@ -42,6 +42,7 @@ function makeFakeContext(seed: number): GameContext {
     seed,
     sampleGround,
     colliders,
+    bumps: [],
   };
 }
 
