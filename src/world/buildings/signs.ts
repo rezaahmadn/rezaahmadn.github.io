@@ -116,7 +116,8 @@ function paint(a: Atlas, req: SignRequest): UvRect | null {
   const unit = h / 64;
 
   g.fillStyle = req.style?.board ?? '#2a2118';
-  g.fillRect(x, y, w, h);
+  // Half the gutter too, so a sign's edges blend into its own colour.
+  g.fillRect(x - GUTTER / 2, y - GUTTER / 2, w + GUTTER, h + GUTTER);
   if (!req.style?.frameless) {
     g.strokeStyle = 'rgba(255, 240, 210, 0.35)';
     g.lineWidth = 3 * unit;
