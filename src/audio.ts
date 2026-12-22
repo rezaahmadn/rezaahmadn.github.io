@@ -65,7 +65,7 @@ export function createAudio(): AudioController {
   // Prefer the dedicated root, then fall back to the overlay, then the body —
   // never throw on a missing node.
   const btn = document.createElement('button');
-  btn.className = 'plate press hud-btn';
+  btn.className = 'plate press hud-btn sound';
   btn.type = 'button';
   // The next SPACE belongs to the gun, so a click does not take the focus.
   btn.addEventListener('mousedown', (e) => e.preventDefault());

@@ -3,8 +3,8 @@
  *
  * A cream plate with the pixel commander and a tail, anchored to the tank by
  * projecting its world position to screen space every frame: above it, or on
- * phones, where the HUD fills the top, below it. Three steps of copy (step 2 has
- * a touch variant); advance on SPACE / click / tap; one lamp per step. After
+ * phones, where the HUD fills the top, below it. Three steps of copy (shorter
+ * on touch); advance on SPACE / click / tap; one lamp per step. After
  * step 3 the bubble dismisses permanently (per-visit; done=true).
  */
 
@@ -31,14 +31,15 @@ interface Step {
 const STEPS: Step[] = [
   {
     text: `*bzzt* Commander ${FIRST_NAME} here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.`,
+    touch: `*bzzt* Commander ${FIRST_NAME} here. By day I ship web and mobile apps. Out here, I drive the tank. Over.`,
   },
   {
     text: 'Controls, listen up: WASD drives. ◄ ► swings the turret. SPACE fires. Go on — squeeze one off. Over.',
-    touch:
-      'Controls, listen up: left stick drives. Drag the right side to swing the turret. Tap FIRE. Go on — squeeze one off. Over.',
+    touch: 'Left stick drives. Drag the right side to swing the turret. Then tap FIRE. Over.',
   },
   {
     text: "No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.",
+    touch: "Every building with a floating sign is one of my projects, or a landmark about how I work. Put a shell near one and I'll send you the field report. Out.",
   },
 ];
 

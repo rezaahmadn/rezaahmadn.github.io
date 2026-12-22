@@ -98,3 +98,16 @@
     grid-column: 1 / -1;
   }
 }
+/* Safari's bars leave a sideways iPhone about 280px. */
+@media (max-height: 320px) and (min-width: 560px) {
+  .popup-card.pause h2 {
+    margin-bottom: 4px;
+    font-size: 20px;
+  }
+  .pause .entry {
+    min-height: 44px;
+  }
+  .entries {
+    gap: 6px 10px;
+  }
+}

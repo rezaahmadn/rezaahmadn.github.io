@@ -105,7 +105,7 @@ One flat, still sheet; everything that moves is in its shader. No second render 
 - **Right half:** horizontal drag anywhere = turret yaw (relative, ~0.5°/px), plus a fixed round red **FIRE** button bottom-right (100 px, presses down, same 0.6 s cooldown, visual cooldown sweep).
 - The joystick is a cream ring with a blue nub. It rests in the bottom-left corner until a thumb lands. Joystick and FIRE are DOM overlays; `touch-action: none` on the canvas and controls; ignore touches that start on the popup card.
 - Intro bubble and HUD swap their control copy on touch devices (§8.2–8.3). Bubble advances on tap.
-- Portrait works but landscape is better: in portrait, show a small dismissible cream plate, `Rotate for the best view` with a turning-arrow icon, once.
+- Portrait and landscape both work; nothing asks the player to turn the phone.
 - Camera and UI must respect `visualViewport`/safe-area insets (notches).
 
 ### 5.7 Destruction
@@ -246,13 +246,14 @@ Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow 
 - **Sites**, under the map: `Stage <seed>` (click = copy shareable URL, flash "copied!"), `n/N`, and one pixel house per site in rows of five. A house lights up and hops once when a site is visited; if a card is open, it hops when the card closes. Its accessible text is `n of N sites visited`.
 - **Map**, top right: round, the whole world at once, standing still and turned like the camera, so up on the screen is up on the map. The real terrain and roads in flat colours, the higher the lighter, with the lake and the dashed border. Red marks are sites, yellow ones visited; projects are dots, landmarks are diamonds. Only the navy arrow moves: it is the tank and points the way it faces.
 - **Sound** and **pause**: two square buttons next to the map. The second opens the pause menu (§8.6).
-- Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). On upright phones the two buttons are under the map.
+- Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). In a narrow window the two buttons are under the map.
+- **Touch phones** show only what is used while driving, in one row at the top: one house with `n/N`, the pause button and a 96 px map, and below them the stick and FIRE. No controls plate, seed, sound button or résumé link: the pause menu has the controls, the sound and the résumé.
 
 ### 8.3 Intro transmission (bubble anchored to the tank, above it on wide screens and below it on phones; ~45 chars/s typewriter — first SPACE/click completes the line, next advances; one lamp per step)
 Cream plate with the pixel commander (`ui/pixels.ts`), a tail that points at the tank and the header `Commander Reza Transmission`, the name in red. The size of the plate is that of the whole line from the first letter (`ui/typewriter.ts`); with too little room the plate comes over the tank and never over the edge of the screen or, on phones, the HUD, the stick and the FIRE button. ◄ and ► are drawn as line icons.
-1. `*bzzt* Commander Reza here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.`
-2. `Controls, listen up: WASD drives. ◄ ► swings the turret. SPACE fires. Go on — squeeze one off. Over.` — touch: `Controls, listen up: left stick drives. Drag the right side to swing the turret. Tap FIRE. Go on — squeeze one off. Over.`
-3. `No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.`
+1. `*bzzt* Commander Reza here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.` — touch: the same without `glad you pressed start, soldier`.
+2. `Controls, listen up: WASD drives. ◄ ► swings the turret. SPACE fires. Go on — squeeze one off. Over.` — touch: `Left stick drives. Drag the right side to swing the turret. Then tap FIRE. Over.`
+3. `No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.` — touch: `Every building with a floating sign is one of my projects, or a landmark about how I work. Put a shell near one and I'll send you the field report. Out.`
 After step 3 the bubble dismisses permanently (per-visit; no persistence needed).
 
 ### 8.4 Field report card
@@ -262,8 +263,8 @@ Behaviour in §7.2. Copy:
 - Buttons: `Deploy to project` or the landmark's `ctaLabel`, each with an icon (arrow, page for a PDF, letter for `mailto:`), or the tag `Classified, no public link`; and `Keep exploring`.
 
 ### 8.5 Radio toasts + finale
-- Proximity toast (cream plate with the pixel commander, bottom-center; on touch above the stick and the FIRE button, or between them on a phone held sideways): header `Commander Reza` in red, then `<place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
-- Hold-fire warning (above the toast, a STOP octagon over a red plate, `ui/holdFire.ts`): shown while a shell fired now would reach the building of a project with a `company` (Jagad, ADX Asia) whose report has not been opened yet. Header `Hold fire, friendly building`, body `<company> is a real company I've built for. A shell only opens the report.` On phones it is the header alone while the toast is up, so the two do not hide the tank; screen readers still get the body. It never blocks the shot. The flight is predicted ten times a second (`projectiles.aimedAt`); scenery in the way is not looked at.
+- Proximity toast (cream plate with the pixel commander, bottom-center; on tablets above the stick and the FIRE button; not on touch phones, where the site's sign and its report say enough): header `Commander Reza` in red, then `<place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
+- Hold-fire warning (above the toast, a STOP octagon over a red plate, `ui/holdFire.ts`): shown while a shell fired now would reach the building of a project with a `company` (Jagad, ADX Asia) whose report has not been opened yet. Header `Hold fire, friendly building`, body `<company> is a real company I've built for. A shell only opens the report.` On touch phones it is the header alone, in one line; screen readers still get the body. It never blocks the shot. The flight is predicted ten times a second (`projectiles.aimedAt`); scenery in the way is not looked at.
 - Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `Open a channel` (mailto, the yellow one) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`. Above the title all 15 pixel houses land and the pixel tank drives in.
 
 ### 8.6 Pause menu (`ui/pause.ts`)

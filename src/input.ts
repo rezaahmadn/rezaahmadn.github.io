@@ -13,7 +13,6 @@
  */
 
 import type { InputSystem, DriveInput } from './types';
-import { icon } from './ui/icons';
 import { TURRET_YAW_SPEED, FIRE_COOLDOWN } from './config';
 
 const JOY_RADIUS = 56; // px the joystick nub travels for full deflection
@@ -85,11 +84,6 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse)').matches;
 
-  // Declared BEFORE activateTouch() can run below: on coarse-pointer devices
-  // activateTouch() executes immediately during setup, and maybeShowRotateHint
-  // reading this any later in the file is a TDZ ReferenceError that kills boot.
-  let rotateHintShown = false;
-
   function activateTouch(): void {
     if (obj.isTouch) return;
     obj.isTouch = true;
@@ -140,35 +134,7 @@ export function createInput(canvas: HTMLCanvasElement): InputSystem {
       fireBtn.addEventListener(end, () => fireBtn?.classList.remove('down'));
     }
 
-    maybeShowRotateHint(root);
-
     requestAnimationFrame(sweepTick);
-  }
-
-  // Portrait-only, dismissible "rotate for the best view" hint, shown once (§5.6).
-  function maybeShowRotateHint(root: HTMLElement): void {
-    if (rotateHintShown) return;
-    if (window.innerHeight <= window.innerWidth) return; // landscape already
-    rotateHintShown = true;
-
-    const hint = document.createElement('div');
-    hint.className = 'plate rotate-hint';
-    hint.append(icon('rotate', 20), 'Rotate for the best view');
-    root.appendChild(hint);
-
-    let removed = false;
-    const dismiss = (): void => {
-      if (removed) return;
-      removed = true;
-      hint.classList.add('hidden');
-      window.removeEventListener('orientationchange', dismiss);
-      // Remove after the CSS opacity transition (300 ms).
-      window.setTimeout(() => hint.remove(), 350);
-    };
-
-    hint.addEventListener('touchstart', dismiss, { passive: true });
-    hint.addEventListener('click', dismiss);
-    window.addEventListener('orientationchange', dismiss);
   }
 
   // ==========================================================================
