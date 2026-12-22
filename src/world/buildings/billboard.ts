@@ -159,8 +159,8 @@ export const buildBillboardYard: Builder = (k) => {
   return {
     collider: 3.6,
     clues: [
-      [0, BOARD_Y + 1.9, BOARD_Z + 0.3],
-      [-2.2, 1.7, 3.45],
+      [2.1, BOARD_Y + 0.6, BOARD_Z + 0.3],
+      [-2.2, 2.2, 2.9],
       [1.9, 2.0, 1.35],
     ],
     update(time: number) {

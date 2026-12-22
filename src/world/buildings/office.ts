@@ -154,7 +154,7 @@ export const buildOfficeHQ: Builder = (k) => {
   return {
     collider: 3.7,
     clues: [
-      [2.9, 2.0, 1.9],
+      [2.95, 1.7, 2.5],
       [-3.0, 1.6, 3.0],
       [TOWER.x - 0.5, TOWER_Y + 1.4, face + 0.25],
     ],
