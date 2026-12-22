@@ -19,7 +19,7 @@
  */
 
 import * as THREE from 'three';
-import type { GameContext, InputSystem, WaterSystem, TankSystem } from '../types';
+import type { GameContext, InputSystem, RoadNet, WaterSystem, TankSystem } from '../types';
 import type { FX } from '../fx/explosion';
 import {
   TANK_LENGTH,
@@ -60,18 +60,28 @@ const SPEED_FOLLOW = 7;
 const FLOAT_DRAFT = 0.85;
 const WAKE_INTERVAL = 0.3;
 /** World units of belt travel per puff of dust, on each side. */
-const DUST_EVERY = 0.5;
+const DUST_EVERY = 1.1;
+/** How thick the dust is over each kind of ground, and how wide the bare verge of a road is. */
+const DUST_ON = { sand: 0.8, grass: 0.32, asphalt: 0.1 } as const;
+const VERGE = 0.45;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const LINE_OF_FIRE = new THREE.Vector3(1, 0, 0);
 
 const approach = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
 
+/** What the tank drives on, for its dust. Without it everything counts as grass. */
+export interface Ground {
+  isSand?: (x: number, z: number) => boolean;
+  roads?: RoadNet;
+}
+
 export function createTank(
   ctx: GameContext,
   input: InputSystem,
   water: WaterSystem,
   fx: FX,
+  ground: Ground = {},
 ): TankSystem {
   const object = new THREE.Group();
   object.name = 'tank-rig';
@@ -258,11 +268,25 @@ export function createTank(
         // Thrown up where the belt leaves the ground, the way the belt is moving there.
         const forward = trackSpeed[side] > 0;
         contact(forward ? gear.rearX - 0.2 : gear.frontX + 0.2, z, point);
-        point.y += 0.15;
-        const throwBack = -trackSpeed[side] * 0.12;
-        fx.dust(point, -Math.sin(heading) * throwBack, -Math.cos(heading) * throwBack, 0.1 + 0.02 * Math.abs(trackSpeed[side]));
+        const drift = -trackSpeed[side] * 0.12;
+        const pace = Math.min(1, Math.abs(trackSpeed[side]) / TANK_FORWARD_SPEED);
+        fx.dust(
+          point.x,
+          ctx.sampleGround(point.x, point.z).height,
+          point.z,
+          -Math.sin(heading) * drift,
+          -Math.cos(heading) * drift,
+          0.7 + 0.6 * pace,
+          dustiness(point.x, point.z) * (0.4 + 0.6 * pace),
+        );
       }
     }
+  }
+
+  function dustiness(x: number, z: number): number {
+    const road = ground.roads?.distance(x, z) ?? Infinity;
+    if (road < 0) return DUST_ON.asphalt;
+    return road < VERGE || ground.isSand?.(x, z) ? DUST_ON.sand : DUST_ON.grass;
   }
 
   /** Hull on its springs, barrel in its cradle. */

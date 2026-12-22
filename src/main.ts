@@ -173,7 +173,7 @@ async function boot(): Promise<void> {
   // FX is built before the tank so the tank can spawn its wading wake rings
   // (§6.3) through the shared FX system.
   const fx = createFX(scene);
-  const tank = createTank(ctx, input, water, fx);
+  const tank = createTank(ctx, input, water, fx, { isSand: terrain.isSand, roads });
   const cameraRig = createCameraRig(camera, viewZoom);
   // What the camera follows: the tank, unless ?showcase=<site> frames a site.
   let viewTarget: THREE.Vector3 = tank.position;
