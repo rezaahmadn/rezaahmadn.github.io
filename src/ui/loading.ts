@@ -1,14 +1,14 @@
 /**
  * ui/loading.ts — start screen (PRD §8.1).
  *
- * Over a picture of the real game (already in index.html, so it shows before
+ * Over a picture of the real game (already in game.html, so it shows before
  * this script runs): the title in bricks, a plate with the name, two
  * choices and the contact links. While assets load, a progress bar stands where
  * "Press start" will be; everything else works from the first moment.
  *
- * The pixel tank is a menu cursor, as in the 8-bit game: it points at the
- * focused or hovered choice, and the up and down arrows move it. Enter and Space
- * press it; no other key starts the game, so shortcuts such as Cmd+R stay safe.
+ * The pixel tank is the menu cursor (ui/menuCursor.ts). Enter and Space press what
+ * it points at; no other key starts the game, so shortcuts such as Cmd+R stay
+ * safe. Esc is the second choice: it leads back to the résumé page.
  *
  * hide() plays a Battle City-style stage wipe: gray curtains close over the
  * start screen, a "STAGE 1" card shows, then the curtains open onto the world.
@@ -25,12 +25,13 @@ import {
   RESUME_LABEL,
   RESUME_URL,
 } from '../data/profile';
-import { brickWord, sprite } from './pixels';
+import { createMenuCursor } from './menuCursor';
+import { brickWord } from './pixels';
 
 const TITLE = 'PLAYER 2';
 const START_LABEL = 'Press start';
-const CLASSIC_LABEL = 'Just the facts';
-const CLASSIC_HREF = 'classic.html';
+const FACTS_LABEL = 'Just the facts';
+const FACTS_HREF = './';
 const STAGE_TEXT = 'STAGE 1';
 const CURTAIN_CLOSE_MS = 350;
 const STAGE_HOLD_MS = 700;
@@ -98,31 +99,17 @@ export function createLoading(): LoadingUI {
   const startBtn = wrap.querySelector('.start') as HTMLButtonElement;
   const factsLink = wrap.querySelector('.facts') as HTMLAnchorElement;
   startBtn.textContent = START_LABEL;
-  factsLink.textContent = CLASSIC_LABEL;
-  factsLink.href = CLASSIC_HREF;
+  factsLink.textContent = FACTS_LABEL;
+  factsLink.href = FACTS_HREF;
 
-  // The cursor lives inside the choice it points at.
-  const choices: readonly HTMLElement[] = [startBtn, factsLink];
-  const cursor = sprite('tank', 5);
-  cursor.classList.add('cursor');
-  let chosen: HTMLElement = startBtn;
-  function choose(el: HTMLElement): void {
-    if (el.contains(cursor)) return;
-    chosen = el;
-    cursor.classList.remove('arriving');
-    el.prepend(cursor);
-  }
-  choose(startBtn);
-  for (const el of choices) {
-    el.addEventListener('focus', () => choose(el));
-    el.addEventListener('pointerenter', () => {
-      // Focus follows, so that Enter always goes where the tank points.
-      if (choices.includes(document.activeElement as HTMLElement)) el.focus();
-      choose(el);
-    });
-  }
+  const cursor = createMenuCursor([startBtn, factsLink]);
 
   root.appendChild(wrap);
+
+  const onEsc = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && !e.metaKey && !e.ctrlKey && !e.altKey) factsLink.click();
+  };
+  window.addEventListener('keydown', onEsc);
 
   function setProgress(p: number, label?: string): void {
     const percent = Math.round(Math.max(0, Math.min(1, p)) * 100);
@@ -134,31 +121,18 @@ export function createLoading(): LoadingUI {
 
   function waitForEnter(): Promise<void> {
     wrap.classList.add('ready');
-    cursor.classList.add('arriving');
+    cursor.el.classList.add('arriving');
 
     return new Promise<void>((resolve) => {
       let done = false;
       const finish = (): void => {
         if (done) return;
         done = true;
-        window.removeEventListener('keydown', onKey);
+        window.removeEventListener('keydown', cursor.onKey);
         resolve();
       };
-      const onKey = (e: KeyboardEvent): void => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-          e.preventDefault();
-          choices[e.key === 'ArrowUp' ? 0 : 1].focus();
-          return;
-        }
-        // With a focus the browser presses that; without one, press what the tank points at.
-        if ((e.key === 'Enter' || e.key === ' ') && !wrap.contains(document.activeElement)) {
-          e.preventDefault();
-          chosen.click();
-        }
-      };
       startBtn.addEventListener('click', finish);
-      window.addEventListener('keydown', onKey);
+      window.addEventListener('keydown', cursor.onKey);
     });
   }
 
@@ -177,6 +151,7 @@ export function createLoading(): LoadingUI {
   let coveredAt = 0; // performance.now() when the curtains finished closing
 
   function hide(): Promise<void> {
+    window.removeEventListener('keydown', onEsc);
     root.appendChild(curtainTop);
     root.appendChild(curtainBottom);
     root.appendChild(stageCard);

@@ -1,6 +1,6 @@
 /**
  * profile.ts — the single source for who this portfolio belongs to: name,
- * headline and contact links. Used by the classic page, the loading screen,
+ * headline and contact links. Used by the résumé page, the loading screen,
  * Commander Reza's radio/intro copy and the project data.
  *
  * Keep it pure data (no imports), like projects.ts, so editing a link can never

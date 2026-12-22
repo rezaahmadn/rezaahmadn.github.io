@@ -2,21 +2,25 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no, maximum-scale=1.0"
-    />
-    <meta name="theme-color" content="#77903c" />
-    <title>PLAYER 2 — Reza's playable portfolio</title>
+    <script>
+      // The game was at this address: links to one of its stages go on to it.
+      if (/[?&](seed|showcase|spawn)=/.test(location.search)) {
+        document.documentElement.style.display = 'none';
+        location.replace('game.html' + location.search + location.hash);
+      }
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#fffaf0" />
+    <title>Reza Ahmad Nurfauzan — Software Engineer</title>
     <meta
       name="description"
-      content="PLAYER 2: Reza Ahmad Nurfauzan's portfolio as a 3D world — drive a tank, shoot the buildings, get the field reports. Software engineer at ADX Asia — React, React Native, TypeScript, Node.js. Prefer a normal site? Two doors at the entrance."
+      content="Software engineer at ADX Asia building internal business platforms end to end — React, React Native, TypeScript, Node.js. Previously J-Wallet at Jagad. Open to English-speaking roles in Japan."
     />
     <link rel="canonical" href="https://rezaahmadn.github.io/" />
-    <meta property="og:title" content="PLAYER 2 — Reza's playable portfolio" />
+    <meta property="og:title" content="Reza Ahmad Nurfauzan — Software Engineer" />
     <meta
       property="og:description"
-      content="A portfolio you drive a tank through. WASD to move, SPACE to fire — shoot a building to open its field report. By Reza Ahmad Nurfauzan, software engineer at ADX Asia."
+      content="Software engineer at ADX Asia — React, React Native, TypeScript, Node.js. Previously J-Wallet at Jagad. Also: you can drive a tank through my portfolio."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://rezaahmadn.github.io/" />
@@ -28,22 +32,8 @@
     />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
-    <canvas id="app"></canvas>
-    <div id="ui">
-      <div id="loading">
-        <picture class="start-ground">
-          <source media="(orientation: portrait)" srcset="/start/tall.webp" />
-          <img src="/start/wide.webp" alt="" fetchpriority="high" />
-        </picture>
-      </div>
-      <div id="hud"></div>
-      <div id="dialog"></div>
-      <div id="radio"></div>
-      <div id="popup"></div>
-      <div id="touch-controls"></div>
-      <div id="audio-ctl"></div>
-    </div>
-    <script type="module" src="/src/main.ts"></script>
+  <body class="classic-page">
+    <main id="classic"></main>
+    <script type="module" src="/src/classic.ts"></script>
   </body>
 </html>

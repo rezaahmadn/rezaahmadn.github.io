@@ -7,7 +7,8 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       input: {
-        main: new URL('./index.html', import.meta.url).pathname,
+        resume: new URL('./index.html', import.meta.url).pathname,
+        game: new URL('./game.html', import.meta.url).pathname,
         classic: new URL('./classic.html', import.meta.url).pathname,
       },
     },
