@@ -68,9 +68,10 @@ function plaza(k: Kit): void {
 
   // --- Trapdoor: glowing rim, spikes below, the lid flung back on its hinge -------
   const { x, z } = PIT;
-  k.lit.box(2, 0.02, 2, GLOW.beacon, { x, y: BASE, z });
+  k.lit.box(2, 0.05, 0.05, GLOW.beacon, { x, y: BASE + 0.2, z: z - 0.98 });
+  for (const sx of [-1, 1]) k.lit.box(0.05, 0.05, 2, GLOW.beacon, { x: x + sx * 0.98, y: BASE + 0.2, z });
   for (let i = 0; i < 4; i++) {
-    for (let j = 0; j < 3; j++) k.cyl(0, 0.2, 0.42, 4, P.steelLight, { x: x - 0.72 + i * 0.48, y: BASE, z: z - 0.6 + j * 0.6, ry: 0.4 });
+    for (let j = 0; j < 3; j++) k.cyl(0, 0.2, 0.46, 4, (i + j) % 2 ? P.white : P.signalRed, { x: x - 0.72 + i * 0.48, y: BASE, z: z - 0.6 + j * 0.6, ry: 0.4 });
   }
   for (let i = 0; i < 8; i++) {
     const c = i % 2 ? P.darkMetal : P.yellow;
@@ -80,8 +81,9 @@ function plaza(k: Kit): void {
     k.box(0.16, 0.06, 0.28, c, { x: x + 1.06, y: FLOOR, z: z + d });
   }
   const lid = k.frame({ x, y: FLOOR + 0.06, z: z - 1.02, rx: -0.42 });
-  lid.box(2.0, 1.9, 0.12, P.woodDark);
-  for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) lid.box(0.92, 0.88, 0.06, tone(i, j), { x: i - 0.5, y: 0.05 + j * 0.92, z: 0.07 });
+  for (let i = 0; i < 5; i++) lid.box(0.38, 1.9, 0.12, k.vary(P.woodPale, 0.12), { x: -0.8 + i * 0.4 });
+  for (const y of [0.25, 1.45]) lid.box(2.0, 0.2, 0.08, P.wood, { y, z: 0.09 });
+  beam(lid, [-0.85, 0.45, 0.09], [0.85, 1.45, 0.09], 0.16, P.wood);
   for (const sx of [-1, 1]) k.cyl(0.1, 0.1, 0.4, 6, P.gold, { x: x + sx * 0.6 + 0.2, y: FLOOR + 0.06, z: z - 1.0, rz: Math.PI / 2 });
 
   // Two players on the board: one safe, one about to find out.
@@ -92,17 +94,18 @@ function plaza(k: Kit): void {
 /** The door, framed as a phone. */
 function phoneDoor(k: Kit): void {
   const f = k.frame({ x: DOOR_X, y: FLOOR - 0.02, z: FRONT });
-  f.bevelBox(1.85, 2.95, 0.36, 0.14, P.darkMetal, { z: 0.08 });
-  f.bevelBox(1.95, 2.6, 0.2, 0.08, P.steelLight, { y: 0.17, z: 0.05 });
-  f.lit.box(1.5, 2.35, 0.04, GLOW.window, { y: 0.32, z: 0.27 });
-  f.lit.box(1.5, 0.36, 0.04, GLOW.neonPink, { y: 2.31, z: 0.285 });
-  f.box(0.62, 0.14, 0.06, P.darkMetal, { y: 2.5, z: 0.3 });
-  f.lit.box(0.6, 0.08, 0.04, GLOW.clockFace, { y: 0.15, z: 0.27 });
+  f.bevelBox(1.96, 2.62, 0.3, 0.14, P.steelLight, { z: 0.1 });
+  f.bevelBox(1.86, 2.56, 0.4, 0.14, P.darkMetal, { y: 0.02, z: 0.14 });
+  f.box(0.12, 0.5, 0.16, P.steelLight, { x: 1.0, y: 1.6, z: 0.12 }); // side button
+  f.lit.box(1.5, 2.06, 0.04, GLOW.window, { y: 0.3, z: 0.34 });
+  f.lit.box(1.5, 0.32, 0.04, GLOW.neonPink, { y: 2.04, z: 0.355 });
+  f.box(0.6, 0.16, 0.06, P.darkMetal, { y: 2.2, z: 0.37 });
+  f.lit.box(0.6, 0.08, 0.04, GLOW.clockFace, { y: 0.14, z: 0.34 });
   // Two door leaves with handles, drawn on the screen.
-  f.box(0.06, 1.95, 0.05, P.woodDark, { y: 0.34, z: 0.29 });
+  f.box(0.06, 1.72, 0.05, P.woodDark, { y: 0.32, z: 0.36 });
   for (const sx of [-1, 1]) {
-    f.lit.box(0.54, 0.8, 0.03, GLOW.neonCyan, { x: sx * 0.38, y: 1.32, z: 0.29 });
-    f.box(0.08, 0.36, 0.1, P.darkMetal, { x: sx * 0.14, y: 0.85, z: 0.32 });
+    f.lit.box(0.54, 0.68, 0.03, GLOW.neonCyan, { x: sx * 0.38, y: 1.2, z: 0.36 });
+    f.box(0.08, 0.36, 0.1, P.darkMetal, { x: sx * 0.14, y: 0.75, z: 0.39 });
   }
   f.box(1.7, 0.05, 0.7, P.red, { z: 0.75, y: 0.02 }); // doormat
 }
@@ -189,7 +192,7 @@ export const buildArcadeHall: Builder = (k) => {
     clues: [
       [PIT.x, 1.0, PIT.z],
       [CABINETS[0], 2.0, CABINET_Z + 0.4],
-      [DOOR_X, 2.2, FRONT + 0.4],
+      [DOOR_X, 2.0, FRONT + 0.4],
     ],
     update(time: number) {
       // A move crosses to the other player, then the answer comes back.

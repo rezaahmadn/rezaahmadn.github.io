@@ -85,7 +85,8 @@ function gate(k: Kit): Kit {
 
   // Barrier: motor post, catch post, and the arm on its own pivot.
   k.bevelBox(0.5, 1.1, 0.5, 0.06, P.gunmetal, { x: -3.0, y: PAD, z: 3.45 });
-  k.lit.box(0.52, 0.12, 0.52, GLOW.beacon, { x: -3.0, y: PAD + 1.1, z: 3.45 });
+  k.box(0.56, 0.1, 0.56, ADX.accent, { x: -3.0, y: PAD + 1.1, z: 3.45 });
+  k.lit.ball(0.13, GLOW.beacon, { x: -3.0, y: PAD + 1.3, z: 3.45 });
   k.box(0.2, 0.85, 0.2, P.gunmetal, { x: 0.55, y: PAD, z: 3.45 });
   const arm = k.part({ x: -3.0, y: PAD + 0.92, z: 3.76 });
   const step = 0.52;

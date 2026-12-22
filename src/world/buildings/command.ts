@@ -10,11 +10,12 @@ import { PLACES } from '../../data/places';
 import type { Builder } from './types';
 import type { Kit, Shapes } from './kit';
 import { GLOW, P } from './palette';
-import { beam, crate, octPad, sandbags } from './props';
+import { beam, crate, octPad } from './props';
 
 const PAD = 0.18;
-const CANVAS = new THREE.Color(0xb59a62);
-const CANVAS_DARK = new THREE.Color(0x8d7443);
+const CANVAS = new THREE.Color(0xcdb27a);
+const CANVAS_DARK = new THREE.Color(0xa08650);
+const CAP = new THREE.Color(0xc9b078);
 const OLIVE = new THREE.Color(0x6c7a3a);
 const OLIVE_DARK = new THREE.Color(0x4a5628);
 const SCREEN = new THREE.Color(0x17263a);
@@ -23,19 +24,20 @@ const HUT = { x: -0.4, z: -1.9, w: 4.4, h: 2.3, d: 2.7 };
 const MAST = { x: 3.35, z: -2.3, h: 7.6 };
 
 function officerCap(f: Shapes): void {
-  f.cyl(0.92, 0.88, 0.42, 12, P.darkMetal);
-  f.cyl(0.94, 0.94, 0.1, 12, P.gold, { y: 0.34 });
-  f.cyl(1.42, 0.92, 0.42, 12, OLIVE, { y: 0.42, rx: -0.06 });
-  f.cyl(1.2, 1.44, 0.22, 12, OLIVE, { y: 0.83, z: -0.03, rx: -0.06 });
+  f.cyl(0.92, 0.88, 0.46, 14, P.redDark);
+  f.cyl(0.95, 0.95, 0.1, 14, P.gold, { y: 0.02 });
+  f.cyl(1.42, 0.92, 0.42, 14, CAP, { y: 0.46 });
+  f.cyl(1.16, 1.44, 0.2, 14, CAP, { y: 0.88 });
+  f.cyl(1.46, 1.46, 0.06, 14, CANVAS_DARK, { y: 0.86 });
   // Visor: a flat crescent dipping over the front.
   const arc: Array<[number, number]> = [];
   for (let i = 0; i <= 8; i++) {
     const a = Math.PI + (i / 8) * Math.PI;
     arc.push([Math.cos(a) * 0.98, Math.sin(a) * 0.85]);
   }
-  f.prism(arc, 0.1, P.darkMetal, { y: 0.02, z: 0.52, rx: -Math.PI / 2 + 0.3 });
+  f.prism(arc, 0.1, P.darkMetal, { y: -0.02, z: 0.6, rx: -Math.PI / 2 + 0.4 });
   // A plain gold diamond, not any army's badge.
-  f.box(0.34, 0.34, 0.12, P.gold, { y: 0.42, z: 1.12, rz: Math.PI / 4, rx: 0.35 });
+  f.box(0.34, 0.34, 0.12, P.gold, { y: 0.42, z: 1.12, rz: Math.PI / 4, rx: 0.5 });
 }
 
 function hut(k: Kit): void {
@@ -63,9 +65,11 @@ function hut(k: Kit): void {
   // Name board on the front roof edge.
   for (const sx of [-1, 0, 1]) f.box(0.12, 0.5, 0.12, P.woodDark, { x: sx * 2.2, y: HUT.h + 0.1, z: front });
   f.bevelBox(5.7, 1.1, 0.2, 0.05, P.woodDark, { y: HUT.h + 0.3, z: front + 0.12 });
-  k.sign(PLACES['command-post'].sign, 5.5, 0.94, { x: HUT.x, y: PAD + HUT.h + 0.38, z: HUT.z + front + 0.23 }, { board: '#3b4620', ink: '#ffd873' });
+  k.sign(PLACES['command-post'].sign, 5.5, 0.94, { x: HUT.x, y: PAD + HUT.h + 0.38, z: HUT.z + front + 0.23 }, { board: '#3b4620', ink: '#ffd873', lit: true, frameless: true });
 
-  officerCap(k.frame({ x: HUT.x + 0.2, y: PAD + HUT.h + 0.24, z: HUT.z - 0.35, ry: 0.22 }));
+  // The cap leans back on a hidden block so its visor and band show over the board.
+  f.box(1.0, 0.9, 0.8, P.woodDark, { x: 0.2, y: HUT.h + 0.2, z: -0.5 });
+  officerCap(k.frame({ x: HUT.x + 0.2, y: PAD + HUT.h + 1.15, z: HUT.z - 0.3, ry: 0.2, rx: -0.38 }));
   f.cyl(0.13, 0.13, 0.9, 6, P.gunmetal, { x: -1.8, y: HUT.h + 0.1, z: -0.9 });
   f.cyl(0.24, 0.24, 0.1, 6, P.gunmetal, { x: -1.8, y: HUT.h + 1.0, z: -0.9 });
 }
@@ -129,6 +133,24 @@ function desk(k: Kit): void {
   }
 }
 
+/** A curved wall of plump sandbags, three courses high and stepped at its ends. */
+function bagWall(k: Kit, a0: number, a1: number): void {
+  const r = 4.75;
+  const pitch = 0.62 / r;
+  const n = Math.floor((a1 - a0) / pitch);
+  for (let row = 0; row < 3; row++) {
+    for (let i = 0; i < n - row; i++) {
+      const a = a0 + (i + (row + 1) / 2) * pitch;
+      k.bevelBox(0.58, 0.27, 0.42, 0.1, k.vary(CANVAS, 0.22), {
+        x: Math.cos(a) * r,
+        y: PAD + row * 0.23,
+        z: -Math.sin(a) * r,
+        ry: a + Math.PI / 2 + ((i + row) % 3 - 1) * 0.08,
+      });
+    }
+  }
+}
+
 /** Tapering lattice mast; returns its blinking lamp and turning dish. */
 function radioMast(k: Kit): { lamp: Kit; dish: Kit } {
   const { x, z, h } = MAST;
@@ -172,8 +194,8 @@ export const buildCommandPost: Builder = (k) => {
   desk(k);
   const { lamp, dish } = radioMast(k);
 
-  sandbags(k, { y: PAD }, 5.05, -2.75, -1.86, 2);
-  sandbags(k, { y: PAD }, 5.05, -1.42, -0.45, 2);
+  bagWall(k, -2.72, -1.9);
+  bagWall(k, -1.4, -0.42);
   crate(k, { x: -1.55, y: PAD, z: 0.15, ry: 0.2 }, 0.65, OLIVE);
   crate(k, { x: 1.35, y: PAD, z: -0.15, ry: -0.25 }, 0.75, OLIVE);
 
@@ -195,7 +217,7 @@ export const buildCommandPost: Builder = (k) => {
       // Two quick blinks, then a pause: the mast is transmitting.
       const t = time % 2.4;
       lamp.node.scale.setScalar(t < 0.25 || (t > 0.45 && t < 0.7) ? 1.15 : 0.6);
-      dish.node.rotation.y = 0.5 + Math.sin(time * 0.5) * 0.8;
+      dish.node.rotation.y = 0.1 + Math.sin(time * 0.5) * 0.8;
       flag.node.rotation.y = Math.sin(time * 1.4) * 0.22;
     },
   };

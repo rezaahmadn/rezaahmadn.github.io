@@ -24,7 +24,7 @@ export const ADX = {
 };
 
 const SKYLINE = new THREE.Color(0x7c2c14);
-const SUN = new THREE.Color(0xffc861);
+const DUSK = new THREE.Color(0xf6a93c);
 const PAPER = new THREE.Color(0xf7ecd2);
 
 const BOARD_W = 7.2;
@@ -46,12 +46,12 @@ function billboard(k: Kit): void {
   const face = BOARD_Z + 0.2;
   const w = BOARD_W - 0.3;
   const y0 = BOARD_Y + 0.15;
-  k.lit.box(w, BOARD_H - 0.3, 0.04, ADX.glow, { y: y0, z: face });
-  k.sign(PLACES['billboard-yard'].sign, 6.4, 1.6, { y: y0 + 0.92, z: face + 0.03 }, ADX.sign);
-  // City skyline along the bottom of the ad, with the sun behind it.
-  k.lit.cyl(0.62, 0.62, 0.02, 16, SUN, { x: 2.2, y: y0 + 0.3, z: face + 0.02, rx: Math.PI / 2 });
+  k.sign(PLACES['billboard-yard'].sign, w, 1.75, { y: y0 + 0.85, z: face + 0.03 }, ADX.sign);
+  // City skyline at dusk along the bottom of the ad.
+  k.lit.box(w, 0.86, 0.04, DUSK, { y: y0, z: face });
+  k.lit.prism([[-0.75, 0], [-0.65, 0.38], [-0.38, 0.65], [0, 0.75], [0.38, 0.65], [0.65, 0.38], [0.75, 0]], 0.02, PAPER, { x: 2.1, y: y0, z: face + 0.03 });
   k.lit.box(w, 0.22, 0.03, SKYLINE, { y: y0, z: face + 0.04 });
-  const blocks = [0.5, 0.8, 0.42, 0.95, 0.62, 0.36, 0.7, 0.46, 0.85, 0.55, 0.4, 0.66];
+  const blocks = [0.45, 0.68, 0.38, 0.78, 0.56, 0.34, 0.64, 0.42, 0.74, 0.3, 0.36, 0.6];
   blocks.forEach((h, i) => k.lit.box(0.42, h, 0.03, SKYLINE, { x: -3.15 + i * 0.57, y: y0, z: face + 0.04 }));
   k.lit.box(w, 0.07, 0.03, PAPER, { y: y0, z: face + 0.07 });
 
@@ -92,8 +92,8 @@ function posterPanel(k: Kit): Kit {
   f.lit.box(0.9, 0.34, 0.02, ADX.glow, { x: -0.97, y: 1.06, z: z + 0.015 });
 
   // Paste-up kit: ladder against the panel, bucket and brush, the rest of the roll.
-  for (const dx of [-0.26, 0.26]) beam(f, [1.0 + dx, 0, 1.15], [1.0 + dx, 2.95, 0.2], 0.09, P.woodPale);
-  for (let i = 1; i < 8; i++) f.box(0.54, 0.07, 0.07, P.woodPale, { x: 1.0, y: i * 0.37, z: 1.15 - i * 0.119 });
+  for (const dx of [-0.26, 0.26]) beam(f, [1.2 + dx, 0, 1.15], [1.2 + dx, 2.95, 0.2], 0.09, P.woodPale);
+  for (let i = 1; i < 8; i++) f.box(0.54, 0.07, 0.07, P.woodPale, { x: 1.2, y: i * 0.37, z: 1.15 - i * 0.119 });
   f.cyl(0.3, 0.23, 0.46, 8, P.steelLight, { x: -0.1, z: 0.95 });
   f.cyl(0.25, 0.25, 0.03, 8, P.white, { x: -0.1, y: 0.45, z: 0.95 });
   beam(f, [-0.1, 0.4, 0.95], [0.18, 0.95, 0.85], 0.07, P.wood);
@@ -114,11 +114,10 @@ function stackCrates(k: Kit): void {
     f.box(2.34, 0.1, 1.24, P.wood);
     k.sign('STACK', 1.7, 0.66, { ...place({ x, y, z, ry }, 0, 0.62), y: y + 0.2 }, { board: '#dc5f1c', ink: '#fff6e0', frameless: true });
   };
-  long(-2.35, 0.16, 2.35, 0.12);
-  long(-2.2, 1.17, 2.25, -0.06);
-  k.bevelBox(0.95, 0.85, 0.95, 0.06, P.woodPale, { x: -2.55, y: 2.18, z: 2.2, ry: 0.3 });
-  k.box(0.99, 0.14, 0.99, ADX.accent, { x: -2.55, y: 2.54, z: 2.2, ry: 0.3 });
-  k.bevelBox(0.8, 0.75, 0.8, 0.06, P.wood, { x: -0.6, y: 0.16, z: 2.75, ry: -0.35 });
+  long(-2.35, 0.16, 2.95, 0.12);
+  long(-2.2, 1.17, 2.85, -0.06);
+  k.bevelBox(0.8, 0.75, 0.8, 0.06, P.woodPale, { x: -0.55, y: 0.16, z: 3.15, ry: -0.35 });
+  k.box(0.84, 0.14, 0.84, ADX.accent, { x: -0.55, y: 0.46, z: 3.15, ry: -0.35 });
 }
 
 function hut(k: Kit): void {
@@ -161,12 +160,12 @@ export const buildBillboardYard: Builder = (k) => {
     collider: 3.6,
     clues: [
       [0, BOARD_Y + 1.9, BOARD_Z + 0.3],
-      [-2.2, 1.7, 2.9],
+      [-2.2, 1.7, 3.45],
       [1.9, 2.0, 1.35],
     ],
     update(time: number) {
       // The unpasted edge of the poster lifts in the wind.
-      flap.node.rotation.y = -0.15 + Math.sin(time * 2.1) * 0.12 + Math.sin(time * 5.3) * 0.04;
+      flap.node.rotation.y = -0.3 + Math.sin(time * 2.1) * 0.16 + Math.sin(time * 5.3) * 0.04;
     },
   };
 };

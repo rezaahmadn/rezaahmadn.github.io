@@ -106,6 +106,7 @@ function tile(f: Shapes, color: THREE.Color): void {
 
 function facade(k: Kit): void {
   const f = k.frame({ y: PAD, z: FRONT_Z });
+  f.bevelBox(FACADE_W + 0.24, FACADE_H + 0.12, 0.3, 0.12, P.steelLight, { z: -0.08 });
   f.bevelBox(FACADE_W, FACADE_H, 0.36, 0.14, P.darkMetal);
   // The menu bar across the top of the screen, with the notch cut into it.
   const barY = DOOR_H + 0.22;
@@ -174,11 +175,11 @@ function plugAndSocket(k: Kit): void {
   for (const sx of [-1, 1]) s.cyl(0.1, 0.1, 0.06, 8, P.darkMetal, { x: sx * 0.19, y: 0.85, z: 0.27, rx: Math.PI / 2 });
 
   // The plug, prongs towards the socket, and its cable snaking back to the hangar.
-  const p = k.frame({ x: 3.0, y: PAD + 0.38, z: 2.85, ry: -0.35 });
+  const p = k.frame({ x: 3.05, y: PAD + 0.38, z: 3.0, ry: -0.3, rx: 0.12 });
   p.cyl(0.4, 0.3, 0.6, 10, P.darkMetal, { z: 0.3, rx: -Math.PI / 2 });
   p.cyl(0.42, 0.42, 0.14, 10, P.orange, { z: -0.26, rx: -Math.PI / 2 });
-  for (const sx of [-1, 1]) p.cyl(0.075, 0.075, 0.46, 6, P.gold, { x: sx * 0.18, z: -0.38, rx: -Math.PI / 2 });
-  const path: Array<[number, number]> = [[2.86, 3.2], [2.78, 3.55], [2.5, 3.85], [2.0, 3.95], [1.0, 3.98], [0, 3.95], [-1.4, 3.98], [-2.6, 3.9], [-3.3, 3.5], [-3.55, 2.8], [-3.5, 1.8], [-3.35, 0.9], [-3.15, 0.3]];
+  for (const sx of [-1, 1]) p.cyl(0.09, 0.09, 0.7, 6, P.gold, { x: sx * 0.2, z: -0.32, rx: -Math.PI / 2 });
+  const path: Array<[number, number]> = [[2.88, 3.5], [2.78, 3.75], [2.5, 3.85], [2.0, 3.95], [1.0, 3.98], [0, 3.95], [-1.4, 3.98], [-2.6, 3.9], [-3.3, 3.5], [-3.55, 2.8], [-3.5, 1.8], [-3.35, 0.9], [-3.15, 0.3]];
   for (let i = 1; i < path.length; i++) {
     const y = PAD + 0.09;
     beam(k, [path[i - 1][0], i === 1 ? PAD + 0.32 : y, path[i - 1][1]], [path[i][0], y, path[i][1]], 0.16, P.orange);
@@ -199,7 +200,7 @@ export const buildFoldHangar: Builder = (k) => {
   for (let i = 0; i < 4; i++) k.lit.box(0.62, 0.03, 0.62, GLOW.window, { y: H + 0.21, z: ZC - 1.4 + i * 0.9 });
   for (const vz of [-1.2, 0.8]) {
     k.cyl(0.18, 0.18, 0.5, 6, P.gunmetal, { x: 1.75, y: H * 0.78, z: ZC + vz });
-    k.cyl(0.32, 0.32, 0.1, 6, P.orange, { x: 1.75, y: H * 0.78 + 0.5, z: ZC + vz });
+    k.cyl(0.3, 0.3, 0.1, 6, P.gunmetal, { x: 1.75, y: H * 0.78 + 0.5, z: ZC + vz });
   }
 
   facade(k);
