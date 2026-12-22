@@ -63,6 +63,11 @@ function billboard(k: Kit): void {
     k.bevelBox(0.46, 0.2, 0.3, 0.04, P.darkMetal, { x, y: BOARD_Y - 0.05, z: BOARD_Z + 1.4, rx: -0.5 });
     k.lit.box(0.36, 0.05, 0.2, GLOW.lamp, { x, y: BOARD_Y + 0.13, z: BOARD_Z + 1.32, rx: -0.5 });
   }
+  // Aircraft-warning lights; they also lift the floating label clear of the name.
+  for (const sx of [-1, 1]) {
+    k.box(0.09, 1.1, 0.09, P.gunmetal, { x: sx * 3.2, y: BOARD_Y + BOARD_H, z: BOARD_Z });
+    k.lit.ball(0.15, GLOW.beacon, { x: sx * 3.2, y: BOARD_Y + BOARD_H + 1.15, z: BOARD_Z });
+  }
   // Service ladder on the left leg.
   for (const dx of [-0.2, 0.2]) k.box(0.05, BOARD_Y - 0.6, 0.05, P.steelLight, { x: -2.3 + dx, y: 0.5, z: BOARD_Z - 0.02 });
   for (let i = 0; i < 8; i++) k.box(0.4, 0.05, 0.05, P.steelLight, { x: -2.3, y: 0.7 + i * 0.3, z: BOARD_Z - 0.02 });
