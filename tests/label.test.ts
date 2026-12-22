@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { pillSize, placeInView, type Obstacles, type ViewRect } from '../src/world/label';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { createLabel, pillSize, placeInView, type Obstacles, type ViewRect } from '../src/world/label';
 
 const limits = { minX: -10, maxX: 10, minY: -8, maxY: 8 };
 const label = (x: number, y: number): ViewRect => ({ x, y, halfW: 3, halfH: 0.7 });
@@ -12,6 +12,20 @@ const overlap = (a: ViewRect, b: ViewRect): boolean =>
   Math.abs(a.x - b.x) < a.halfW + b.halfW && Math.abs(a.y - b.y) < a.halfH + b.halfH;
 
 describe('label pill', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is painted without roundRect, which Safari 15 lacks', () => {
+    const painter = new Proxy(
+      {},
+      {
+        get: (_, name) => (name === 'roundRect' ? undefined : name === 'measureText' ? () => ({ width: 80 }) : () => {}),
+        set: () => true,
+      },
+    );
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => painter }) });
+    expect(createLabel('Title', 'Place', 48).width).toBeGreaterThan(1);
+  });
+
   it('hugs its text: wider only for a longer line or the visited check', () => {
     const short = pillSize(40, 70, false);
     expect(pillSize(220, 70, false).w).toBeGreaterThan(short.w);

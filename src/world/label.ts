@@ -50,6 +50,17 @@ export function pillSize(titleWidth: number, placeWidth: number, visited: boolea
   return { w: Math.ceil(Math.max(titleLine, placeWidth) + 2 * PAD_X), h: Math.ceil(lines + 2 * PAD_Y) };
 }
 
+/** The outline of the pill. Safari has no roundRect before 16. */
+function tracePill(g: CanvasRenderingContext2D, w: number, h: number): void {
+  g.beginPath();
+  g.moveTo(RADIUS, 0);
+  g.arcTo(w, 0, w, h, RADIUS);
+  g.arcTo(w, h, 0, h, RADIUS);
+  g.arcTo(0, h, 0, 0, RADIUS);
+  g.arcTo(0, 0, w, 0, RADIUS);
+  g.closePath();
+}
+
 /** `density` is device pixels per world unit where labels are shown; `size` scales the pill. */
 export function createLabel(title: string, place: string | undefined, density: number, size = 1): Label {
   const canvas = document.createElement('canvas');
@@ -87,8 +98,7 @@ export function createLabel(title: string, place: string | undefined, density: n
     g.setTransform(scale, 0, 0, scale, BLEED * scale, BLEED * scale);
     g.clearRect(-BLEED, -BLEED, w + 2 * BLEED, h + 2 * BLEED);
 
-    g.beginPath();
-    g.roundRect(0, 0, w, h, RADIUS);
+    tracePill(g, w, h);
     g.fillStyle = active ? COLOR.backActive : COLOR.back;
     g.fill();
     g.lineWidth = active ? 2 : 1;
