@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as THREE from 'three';
-import { createTank } from '../src/tank/tank';
+import { createTank, type Ground } from '../src/tank/tank';
 import { createBelt, type GearSpec } from '../src/tank/belt';
 import { TANK_FORWARD_SPEED, TANK_LENGTH, WATER_LEVEL } from '../src/config';
 import type { FX } from '../src/fx/explosion';
@@ -14,7 +14,7 @@ beforeAll(async () => {
   model = await loadGlb('low-poly-tank.glb');
 });
 
-function setup(ground = 0.5) {
+function setup(ground = 0.5, surface?: Ground) {
   const ctx = flatContext(1);
   const sample = { height: ground, normal: new THREE.Vector3(0, 1, 0) };
   ctx.sampleGround = () => sample;
@@ -22,10 +22,10 @@ function setup(ground = 0.5) {
   const controls = { throttle: 0, steer: 0, turret: 0 };
   const input = { drive: () => controls, turret: () => controls.turret, consumeFire: () => false, paused: false, isTouch: false } as InputSystem;
   const water: WaterSystem = { update: () => {}, addRipple: () => {} };
-  let dust = 0;
+  const dust: number[] = [];
   let wakes = 0;
-  const fx = { dust: () => dust++, spawnWakeRing: () => wakes++ } as unknown as FX;
-  const tank = createTank(ctx, input, water, fx);
+  const fx = { dust: (...puff: number[]) => dust.push(puff[6]), spawnWakeRing: () => wakes++ } as unknown as FX;
+  const tank = createTank(ctx, input, water, fx, surface);
   const run = (seconds: number) => {
     for (let i = 0; i < Math.round(seconds / DT); i++) tank.update(DT);
   };
@@ -113,13 +113,30 @@ describe('tracks', () => {
     const land = setup();
     land.controls.throttle = 1;
     land.run(1);
-    expect(land.dust()).toBeGreaterThan(5);
+    expect(land.dust().length).toBeGreaterThan(5);
     expect(land.wakes()).toBe(0);
     const lake = setup(WATER_LEVEL - 0.5);
     lake.controls.throttle = 1;
     lake.run(1);
-    expect(lake.dust()).toBe(0);
+    expect(lake.dust()).toEqual([]);
     expect(lake.wakes()).toBeGreaterThan(1);
+  });
+});
+
+describe('dust', () => {
+  const strength = (ground: Ground) => {
+    const s = setup(0.5, ground);
+    s.controls.throttle = 1;
+    s.run(1);
+    return Math.max(...s.dust());
+  };
+
+  it('is thick on sand, faint on grass and next to nothing on asphalt', () => {
+    const sand = strength({ isSand: () => true });
+    const grass = strength({ isSand: () => false, roads: { distance: () => 5 } });
+    const asphalt = strength({ isSand: () => false, roads: { distance: () => -1 } });
+    expect(sand).toBeGreaterThan(2 * grass);
+    expect(grass).toBeGreaterThan(2 * asphalt);
   });
 });
 
