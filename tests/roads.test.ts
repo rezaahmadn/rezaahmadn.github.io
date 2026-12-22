@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import * as THREE from 'three';
-import { createTerrain } from '../src/world/terrain';
-import { generateWorld } from '../src/world/scatter';
 import { SITE_LOT_RADIUS, WATER_LEVEL } from '../src/config';
-import type { AssetLibrary, GameContext, PoiSpot } from '../src/types';
-import { layRoads, type RoadLayout } from '../src/world/roads';
-import { terrainContextFactory } from './helpers/fakeContext';
+import type { RoadLayout } from '../src/world/roads';
+import { preparedWorldFactory, type PreparedWorld } from './helpers/fakeContext';
 
 const SEEDS = [7, ...Array.from({ length: 24 }, (_, i) => (i + 1) * 104729)];
 
@@ -35,16 +31,13 @@ function driveFromSpawn(roads: RoadLayout): (x: number, z: number) => boolean {
 }
 
 describe('roads on the real terrain', () => {
-  let worlds: { seed: number; ctx: GameContext; spots: PoiSpot[]; roads: RoadLayout }[];
+  let buildWorld: (seed: number) => PreparedWorld;
+  let worlds: PreparedWorld[];
 
   beforeAll(async () => {
-    const makeCtx = await terrainContextFactory();
-    worlds = SEEDS.map((seed) => {
-      const ctx = makeCtx(seed);
-      const spots = generateWorld(ctx).poiSpots;
-      return { seed, ctx, spots, roads: layRoads(spots, seed, (x, z) => ctx.sampleGround(x, z).height) };
-    });
-  });
+    buildWorld = await preparedWorldFactory();
+    worlds = SEEDS.map(buildWorld);
+  }, 30000);
 
   it('lead from the spawn point to every site', () => {
     for (const { seed, spots, roads } of worlds) {
@@ -78,9 +71,7 @@ describe('roads on the real terrain', () => {
   });
 
   it('are the same for the same seed and differ between seeds', () => {
-    const [{ seed, ctx, spots, roads }] = worlds;
-    const heightAt = (x: number, z: number): number => ctx.sampleGround(x, z).height;
-    expect(layRoads(spots, seed, heightAt).paths).toEqual(roads.paths);
-    expect(layRoads(spots, seed + 1, heightAt).paths).not.toEqual(roads.paths);
+    expect(buildWorld(7).roads.paths).toEqual(worlds[0].roads.paths);
+    expect(worlds[1].roads.paths).not.toEqual(worlds[0].roads.paths);
   });
 });

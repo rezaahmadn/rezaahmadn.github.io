@@ -58,7 +58,7 @@ const VERTEX_MOVE = /* glsl */ `#include <begin_vertex>
   for (int i = 0; i < ${TRACK_POINTS}; i++) {
     vec2 from = foot.xz - track[i].xy;
     float d = length(from);
-    float p = track[i].z * (1.0 - smoothstep(1.2, 2.0, d));
+    float p = track[i].z * (1.0 - smoothstep(1.6, 2.4, d));
     if (p > pressed) { pressed = p; away = from / max(d, 0.01); }
   }
   lean += away * pressed * 0.55 * position.y;
@@ -96,18 +96,41 @@ function tuftGeometry(): THREE.BufferGeometry {
   return geometry;
 }
 
+/**
+ * Where the tank has just been: (x, z, how firmly the grass is still pressed).
+ * One point rides under the tank; every TRACK_STEP it is left behind to fade.
+ */
+export function createTrack(): { points: THREE.Vector3[]; update(dt: number, tank: THREE.Vector3): void } {
+  const points = Array.from({ length: TRACK_POINTS }, () => new THREE.Vector3(1e4, 1e4, 0));
+  let under = 0;
+  let sinceLast = 0;
+  return {
+    points,
+    update(dt, tank) {
+      for (const p of points) p.z = Math.max(0, p.z - dt / TRACK_RECOVERY);
+      const p = points[under];
+      sinceLast += Math.hypot(tank.x - p.x, tank.z - p.y);
+      if (sinceLast > TRACK_STEP) {
+        under = (under + 1) % TRACK_POINTS;
+        sinceLast = 0;
+      }
+      points[under].set(tank.x, tank.z, 1);
+    },
+  };
+}
+
 export function createGrass(
   ctx: GameContext,
   spots: readonly PoiSpot[],
   roads: RoadNet | undefined,
   { isSand = () => false, density = 1 }: { isSand?: (x: number, z: number) => boolean; density?: number } = {},
 ): GrassSystem {
-  const track = Array.from({ length: TRACK_POINTS }, () => new THREE.Vector3(1e4, 1e4, 0));
+  const track = createTrack();
   const uniforms = {
     time: { value: 0 },
     density: { value: density },
     eye: { value: ctx.camera.position },
-    track: { value: track },
+    track: { value: track.points },
   };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   material.onBeforeCompile = (shader) => {
@@ -173,15 +196,10 @@ export function createGrass(
     chunks.push({ mesh, middle: new THREE.Vector3(x0 + CHUNK / 2, 0, z0 + CHUNK / 2), total: feet.length });
   }
 
-  let newest = 0;
-
   return {
     update(dt, tankPos) {
       uniforms.time.value += dt;
-      for (const p of track) p.z = Math.max(0, p.z - dt / TRACK_RECOVERY);
-      const last = track[newest];
-      if (Math.hypot(tankPos.x - last.x, tankPos.z - last.y) > TRACK_STEP) newest = (newest + 1) % TRACK_POINTS;
-      track[newest].set(tankPos.x, tankPos.z, 1);
+      track.update(dt, tankPos);
 
       for (const { mesh, middle, total } of chunks) {
         const near = ctx.camera.position.distanceTo(middle) - CHUNK;
