@@ -107,3 +107,25 @@ describe('plates', () => {
     expect(contrast(vars.get(ink) ?? '', vars.get(face) ?? '')).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe('start screen, wipe and radio', () => {
+  it.each([
+    ['.progress-text', '--yellow'],
+    ['.progress-text', '--stone'],
+    ['.load-links a', '--cream'],
+    ['.commander-name', '--cream'],
+    ['.bubble .dots .hint', '--cream'],
+  ])('%s on %s has a contrast of at least 4.5:1', (selector, face) => {
+    expect(contrast(color(selector), vars.get(face) ?? '')).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the stage card reads on the curtains', () => {
+    const curtain = rule('.curtain').get('background') ?? '';
+    expect(contrast(color('.stage-card'), curtain)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('text still to be typed keeps its place, so the box does not grow', () => {
+    const { visibility, display } = Object.fromEntries(rule('.untyped'));
+    expect([visibility, display]).toEqual(['hidden', undefined]);
+  });
+});

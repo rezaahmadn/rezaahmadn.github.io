@@ -202,15 +202,20 @@ Rules that make this hold:
 
 ## 8. UI copy & screens (exact text)
 
-### 8.1 Briefing screen (loading + two doors, §2b)
+### 8.1 Start screen (loading + two choices, §2b)
 ```
-PLAYER 2
-Reza Ahmad Nurfauzan — Software Engineer
-React · React Native · TypeScript · Node.js
-[LinkedIn] [GitHub] [Email]
-[———— progress bar ————]  Deploying tank… 47%
+PLAYER 2                                   (bricks; on phones held upright PLAYER over 2)
+[ Reza Ahmad Nurfauzan                                       ]   green plate
+[ Software Engineer. React, React Native, TypeScript, Node.js ]
+[ Deploying tank... 47% ]  →  (pixel tank) [ Press start ]       yellow
+                                           [ Just the facts ]    blue, link → classic.html
+[ LinkedIn  GitHub  Email  Resume (PDF) ]                        cream plate
 ```
-When ready the status line becomes a pulsing `— press start —` and two doors appear: `🎮 Press start` (button; any non-Tab/Shift/Enter key also enters) and `📄 Just the facts` (link → classic.html). On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a blocky `STAGE 1` card shows (~700 ms), curtains open (~450 ms) onto the world.
+Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` for portrait), written in `index.html` so that it shows before the script runs, over a flat grass colour. The words come from `data/profile.ts`. The links and `Just the facts` work while assets load; the progress bar stands where `Press start` will be. No scrolling at 360x640 and 844x390.
+
+The pixel tank is the menu cursor. It drives up to `Press start` when loading ends and sits beside the focused or hovered choice. Up and down arrows move it. Enter presses the focused control, or with no focus the choice the tank points at. Any other key except Tab and Shift starts the game.
+
+On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a `STAGE 1` card shows, black on the gray (~700 ms), curtains open (~450 ms) onto the world.
 
 ### 8.2 HUD (`ui/hud.ts`, `ui/minimap.ts`, `audio.ts`)
 Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow for sound.
@@ -221,8 +226,8 @@ Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow 
 - **Sound**: a square button next to the map.
 - Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). On upright phones the sound button is under the map.
 
-### 8.3 Intro transmission (bubble anchored above the tank; ~45 chars/s typewriter — first SPACE/click completes the line, next advances; step dots shown)
-Header: `COMMANDER REZA — TRANSMISSION`
+### 8.3 Intro transmission (bubble anchored to the tank, above it on wide screens and below it on phones; ~45 chars/s typewriter — first SPACE/click completes the line, next advances; one lamp per step)
+Cream plate with the pixel commander (`ui/pixels.ts`), a tail that points at the tank and the header `Commander Reza Transmission`, the name in red. The size of the plate is that of the whole line from the first letter (`ui/typewriter.ts`); with too little room the plate comes over the tank and never over the edge of the screen or, on phones, the HUD, the stick and the FIRE button. ◄ and ► are drawn as line icons.
 1. `*bzzt* Commander Reza here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.`
 2. `Controls, listen up: WASD drives. ◄ ► swings the turret. SPACE fires. Go on — squeeze one off. Over.` — touch: `Controls, listen up: left stick drives. Drag the right side to swing the turret. Tap FIRE. Go on — squeeze one off. Over.`
 3. `No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.`
@@ -235,8 +240,8 @@ Behaviour in §7.2. Copy:
 - Buttons: `Deploy to project` or the landmark's `ctaLabel`, each with an icon (arrow, page for a PDF, letter for `mailto:`), or the tag `Classified, no public link`; and `Keep exploring`.
 
 ### 8.5 Radio toasts + finale
-- Proximity toast (bottom-center, above the FIRE button on touch): header `Commander Reza · <place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
-- Hold-fire warning (above the toast, red, `ui/holdFire.ts`): shown while a shell fired now would reach the building of a project with a `company` (Jagad, ADX Asia) whose report has not been opened yet. Header `⚠ Hold fire · friendly building`, body `<company> is a real company I've built for. A shell only opens the report.` It never blocks the shot. The flight is predicted ten times a second (`projectiles.aimedAt`); scenery in the way is not looked at.
+- Proximity toast (cream plate with the pixel commander, bottom-center; on touch above the stick and the FIRE button, or between them on a phone held sideways): header `Commander Reza` in red, then `<place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
+- Hold-fire warning (above the toast, a STOP octagon over a red plate, `ui/holdFire.ts`): shown while a shell fired now would reach the building of a project with a `company` (Jagad, ADX Asia) whose report has not been opened yet. Header `Hold fire, friendly building`, body `<company> is a real company I've built for. A shell only opens the report.` On phones it is the header alone while the toast is up, so the two do not hide the tank; screen readers still get the body. It never blocks the shot. The flight is predicted ten times a second (`projectiles.aimedAt`); scenery in the way is not looked at.
 - Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `✉ Open a channel` (mailto) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`, footer `End of transmission`.
 
 ## 9. Architecture / file map
