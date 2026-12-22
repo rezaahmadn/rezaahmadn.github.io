@@ -1,6 +1,6 @@
 /**
  * wallet.ts — the three J-Wallet buildings, one bank family: the columned main
- * branch, its mini branch under a paper plane, and the vault dug into a bank of
+ * branch with a giant wallet on its roof, its mini branch under a paper plane, and the vault dug into a bank of
  * earth. Columns, pediment, coin emblem and sign come from the same helpers.
  */
 
@@ -23,6 +23,7 @@ const SIGN_STYLE = { board: '#4a0a7a', ink: '#ffe2a0', lit: true } as const;
 const COIN_FACE = new THREE.Color('#f2c04c');
 const COIN_INK = new THREE.Color('#7d4a0c');
 const PAPER = new THREE.Color('#fdf8ec');
+const WALLET_INSIDE = new THREE.Color('#1f0535');
 const PAPER_SHADE = new THREE.Color('#ddd2bd');
 
 const PAD_TOP = 0.18;
@@ -141,6 +142,8 @@ interface TempleSpec {
   signH: number;
   rise: number;
   coinR: number;
+  /** Set for a flat roof to stand things on, behind a pediment this deep. */
+  pedimentDepth?: number;
 }
 
 /** The columned bank. Returns its front plane and eave height. */
@@ -191,7 +194,12 @@ function temple(k: Kit, t: TempleSpec): { front: number; roofY: number } {
   bankSign(k, t.sign, t.w - 0.3, t.signH, { y: friezeY + 0.17, z: front + 0.12 });
   const roofY = friezeY + friezeH;
   k.box(t.w + 0.4, 0.16, t.d + 0.36, P.white, { y: roofY, z: t.z });
-  pedimentRoof(k, t.w + 0.3, t.rise, t.d + 0.2, { y: roofY + 0.16, z: front + 0.12 }, t.coinR);
+  if (t.pedimentDepth) {
+    k.box(t.w + 0.2, 0.06, t.d + 0.16, P.stone, { y: roofY + 0.16, z: t.z });
+    for (const s of [-1, 1]) k.box(0.26, 0.34, t.d + 0.3, JAGAD.violet, { x: s * (t.w / 2 + 0.06), y: roofY + 0.16, z: t.z });
+    k.box(t.w + 0.38, 0.34, 0.26, JAGAD.violet, { y: roofY + 0.16, z: t.z - t.d / 2 - 0.02 });
+  }
+  pedimentRoof(k, t.w + 0.3, t.rise, t.pedimentDepth ?? t.d + 0.2, { y: roofY + 0.16, z: front + 0.12 }, t.coinR);
   return { front, roofY };
 }
 
@@ -228,12 +236,6 @@ const APP = {
 const CARD_STYLE = { board: '#d9cbfa', ink: '#2b0a4a', lit: true, frameless: true } as const;
 const BUTTON_STYLE = { board: '#fbf9ff', ink: '#4a0a7a', lit: true, frameless: true } as const;
 
-/** Where the top edge of a phone of height `h` standing at `at` ends up. */
-function phoneTop(at: At, h: number): THREE.Vector3 {
-  const top = onTilt(at, 0, h, 0);
-  return new THREE.Vector3(top.x, top.y, top.z);
-}
-
 /**
  * A standing phone, leaning back so the wallet app on it faces the sky a
  * little: balance card, two buttons, recent activity and the round scan button.
@@ -252,7 +254,7 @@ function phone(k: Kit, at: At, h: number): void {
   // The number sits right of the coin, hence the leading spaces.
   const text = (label: string, dx: number, y: number, tw: number, th: number, style: typeof CARD_STYLE | typeof BUTTON_STYLE): void =>
     k.sign(label, tw, th, { ...onTilt(at, dx, y, z + 0.045), rx: at.rx }, style);
-  text('\u2003\u200a93.884', 0, h * 0.71, inner, h * 0.2, CARD_STYLE);
+  text('\u2003\u200293.884', 0, h * 0.71, inner, h * 0.2, CARD_STYLE);
   const coinAt = { x: -inner * 0.34, y: h * 0.81, z: z + 0.03, rx: Math.PI / 2 };
   f.lit.cyl(h * 0.055, h * 0.055, 0.05, 12, JAGAD.magenta, coinAt);
   f.lit.cyl(h * 0.036, h * 0.036, 0.06, 10, COIN_FACE, coinAt);
@@ -284,15 +286,61 @@ function coin(k: Shapes, r: number, h: number, at: At): void {
   k.cyl(r * 0.7, r * 0.7, h + 0.03, 12, P.yellow, at);
 }
 
-/** A stack of `n` coins, slightly out of line; returns the height of its top. */
-function coinStack(k: Kit, x: number, z: number, n: number, r: number): number {
-  const h = 0.17;
-  for (let i = 0; i < n; i++) {
-    const at = { x: x + Math.sin(i * 2.3 + x) * 0.04, y: PAD_TOP + i * h, z: z + Math.cos(i * 1.7 + z) * 0.04 };
-    if (i === n - 1) coin(k, r, h, at);
-    else k.cyl(r, r * 0.94, h, 12, i % 2 ? P.gold : k.vary(P.orange.clone().lerp(P.gold, 0.55), 0.05), at);
+/** A w×h panel standing on y = 0 with its corners cut by `c`. */
+function panel(w: number, h: number, c: number): Array<[number, number]> {
+  const x = w / 2;
+  return [[-x + c, 0], [x - c, 0], [x, c], [x, h - c], [x - c, h], [-x + c, h], [-x, h - c], [-x, c]];
+}
+
+/** Height of the front edge of the wallet's mouth, before scaling. */
+const WALLET_MOUTH = 2.2;
+
+/**
+ * A folded leather wallet standing open, 4.6 wide before scaling by `s`: the
+ * flap behind, money and a card in the mouth, a strap with a gold clasp.
+ */
+function giantWallet(k: Kit, at: At, s: number): void {
+  const f = k.frame({ ...at, sx: s, sy: s, sz: s });
+  const front = 0.62;
+  f.prism(panel(4.8, WALLET_MOUTH + 0.08, 0.34), 0.24, JAGAD.deep, { y: -0.02, z: front - 0.12 });
+  f.prism(panel(4.6, WALLET_MOUTH, 0.3), 0.3, JAGAD.violet, { y: 0.02, z: front });
+  f.prism(panel(4.8, 3.0, 0.55), 0.24, JAGAD.violet, { z: -0.66, rx: -0.1 });
+  f.prism(panel(4.4, 2.8, 0.5), 0.06, JAGAD.magenta, { z: -0.52, rx: -0.1 });
+  for (const side of [-1, 1]) f.box(0.24, WALLET_MOUTH - 0.1, 1.2, JAGAD.deep, { x: side * 2.2 });
+  f.box(4.3, 0.1, 1.15, WALLET_INSIDE, { y: 1.5 });
+
+  const stitch = (x: number, y: number, w: number, h: number): void => f.box(w, h, 0.04, P.yellow, { x, y, z: front + 0.15 });
+  for (let i = 0; i < 13; i++) for (const y of [0.17, WALLET_MOUTH - 0.22]) stitch((i - 6) * 0.32, y, 0.19, 0.055);
+  for (let i = 0; i < 5; i++) for (const side of [-1, 1]) stitch(side * 2.12, 0.42 + i * 0.32, 0.055, 0.19);
+
+  f.prism(panel(1.5, 0.86, 0.2), 0.18, JAGAD.magenta, { x: 1.8, y: 0.68, z: front + 0.2 });
+  f.cyl(0.27, 0.27, 0.16, 12, P.gold, { x: 1.45, y: 1.11, z: front + 0.26, rx: Math.PI / 2 });
+
+  for (const [x, z, rz] of [[-1.45, -0.42, 0.16], [-0.95, -0.28, 0.02]]) {
+    f.box(1.9, 1.7, 0.07, P.leafBright, { x, y: 1.45, z, rz });
+    f.cyl(0.3, 0.3, 0.09, 10, P.cream, { x: x - Math.sin(rz) * 1.2, y: 2.62, z: z - 0.01, rx: Math.PI / 2 });
   }
-  return PAD_TOP + n * h;
+  f.box(1.3, 1.5, 0.08, P.white, { x: 1.35, y: 1.6, z: -0.3, rz: -0.12 });
+  f.box(1.3, 0.22, 0.1, JAGAD.deep, { x: 1.49, y: 2.62, z: -0.3, rz: -0.12 });
+  for (const [x, z, tilt] of [[-0.5, 0.2, 0.5], [0.15, 0.05, 0.8], [0.85, 0.2, 0.4]]) {
+    coin(f, 0.42, 0.14, { x, y: 1.85, z, rx: tilt });
+  }
+}
+
+/** A decorative scan code: three corner marks and a scatter of dots, `size` square. */
+function scanCode(lit: Shapes, size: number, y0: number, z: number): void {
+  const cells = 9;
+  const c = size / cells;
+  const cell = (col: number, row: number, n: number, color: THREE.Color, lift: number): void =>
+    lit.box(c * n, c * n, 0.03, color, { x: (col + n / 2) * c - size / 2, y: y0 + row * c, z: z + lift });
+  for (const [col, row] of [[0, 6], [6, 6], [0, 0]]) {
+    cell(col, row, 3, APP.ink, 0);
+    cell(col + 0.55, row + 0.55, 1.9, APP.page, 0.01);
+    cell(col + 1, row + 1, 1, APP.scan, 0.02);
+  }
+  for (const [col, row] of [[4, 8], [4, 6], [1, 4], [3, 4], [5, 4], [7, 4], [4, 3], [8, 3], [4, 1], [6, 2], [5, 0], [7, 1], [8, 0], [2, 3.95], [3.95, 5]]) {
+    cell(col, row, 1, APP.ink, 0);
+  }
 }
 
 /** A bundle of banknotes with a paper band. */
@@ -303,37 +351,73 @@ function notes(k: Shapes, at: At, h = 0.16): void {
 
 // --- Main branch -------------------------------------------------------------
 
+/** How far above the wallet's mouth coins appear, and the seconds one fall takes. */
+const DROP = 1.5;
+const DROP_S = 1.9;
+
 export const buildWalletBank: Builder = (k) => {
   const info = PLACES['wallet-bank'];
-  forecourt(k, 9.2, 7.4, 2.0, 1.2);
+  forecourt(k, 9.2, 7.4, 2.0, 0.9);
   const bank = temple(k, {
     w: 6.4,
-    d: 4.0,
-    z: -1.45,
-    steps: 3,
-    columnH: 2.25,
+    d: 3.5,
+    z: -1.75,
+    steps: 2,
+    columnH: 1.8,
     columnR: 0.27,
     columns: [0.95, 1.9, 2.8],
     sign: info.sign,
-    signH: 1.2,
-    rise: 1.55,
-    coinR: 0.58,
+    signH: 1.1,
+    rise: 0.8,
+    coinR: 0.36,
+    pedimentDepth: 0.6,
   });
 
-  bankFlag(k, 0, bank.roofY + 1.7, bank.front - 0.5, 1.7);
+  // The wallet on the roof, with coins dropping into it.
+  const walletS = 1.12;
+  const wallet = { x: 0, y: bank.roofY + 0.2, z: -1.65, rx: -0.1 };
+  giantWallet(k, wallet, walletS);
+  const mouthY = wallet.y + WALLET_MOUTH * walletS;
+  const drops = [[-0.35, 0.75], [0.55, -0.45]].map(([x0, x1]) => {
+    const p = k.part({ x: wallet.x, y: mouthY + DROP, z: wallet.z + 0.1 });
+    coin(p, 0.55, 0.2, { x: x0, rx: 1.0, rz: 0.3 });
+    coin(p, 0.55, 0.2, { x: x1, y: 0.95, rx: 0.7, rz: -0.4 });
+    return p.node;
+  });
 
   const phoneAt = { x: 3.35, y: PAD_TOP + 0.14, z: 2.35, ry: 0.05, rx: -0.2 };
   k.bevelBox(2.2, 0.22, 1.1, 0.05, P.concreteMid, { x: phoneAt.x, y: PAD_TOP, z: phoneAt.z - 0.1 });
-  const phoneH = 3.6;
-  phone(k, phoneAt, phoneH);
+  phone(k, phoneAt, 3.6);
 
-  // Coins beside the phone; the top one keeps hopping in.
-  coinStack(k, 1.95, 2.35, 4, 0.42);
-  coinStack(k, 1.2, 3.15, 3, 0.42);
-  const from = new THREE.Vector3(1.95, coinStack(k, 1.95, 3.15, 8, 0.44), 3.15);
-  const slot = phoneTop(phoneAt, phoneH);
-  const hop = k.part({ x: from.x, y: from.y, z: from.z });
-  coin(hop, 0.42, 0.17, {});
+  // Shop counter: goods in front, striped awning behind them, and the scan sign.
+  const shop = k.frame({ x: 0.75, y: PAD_TOP, z: 2.35 });
+  shop.box(2.1, 0.85, 0.75, P.wood, { z: 0.2 });
+  for (let i = 0; i < 4; i++) shop.box(0.42, 0.6, 0.05, P.woodPale, { x: (i - 1.5) * 0.5, y: 0.12, z: 0.58 });
+  shop.box(2.25, 0.1, 0.9, P.woodPale, { y: 0.85, z: 0.2 });
+  for (const x of [-1, 1]) {
+    shop.box(0.09, 2.15, 0.09, P.woodDark, { x, z: -0.85 });
+    shop.box(0.09, 1.85, 0.09, P.woodDark, { x, z: -0.1 });
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = (i - 2.5) * 0.4;
+    const color = i % 2 ? P.white : JAGAD.violet;
+    shop.box(0.4, 0.08, 1.15, color, { x, y: 1.96, z: -0.45, rx: 0.33 });
+    shop.box(0.4, 0.24, 0.06, color, { x, y: 1.58, z: 0.1 });
+  }
+  [P.coral, P.yellow, P.teal].forEach((c, i) => {
+    shop.cyl(0.13, 0.13, 0.3, 8, c, { x: -0.85 + i * 0.32, y: 0.95, z: 0.3 });
+    shop.cyl(0.14, 0.14, 0.07, 8, P.white, { x: -0.85 + i * 0.32, y: 1.25, z: 0.3 });
+  });
+  shop.box(0.62, 0.14, 0.45, P.wood, { x: 0.65, y: 0.95, z: 0.3 });
+  for (const [x, z] of [[0.48, 0.22], [0.68, 0.38], [0.85, 0.22], [0.64, 0.18]]) shop.ball(0.14, P.orange, { x, y: 1.16, z });
+
+  const scan = k.frame({ x: -1.35, y: PAD_TOP, z: 2.75, ry: 0.05, rx: -0.15 });
+  scan.box(0.9, 0.1, 0.6, P.gunmetal);
+  scan.box(0.14, 0.7, 0.12, P.gunmetal, { z: -0.05 });
+  scan.bevelBox(1.5, 1.72, 0.16, 0.05, JAGAD.violet, { y: 0.55 });
+  scan.lit.box(1.32, 1.32, 0.04, APP.page, { y: 0.64, z: 0.08 });
+  scanCode(scan.lit, 1.14, 0.73, 0.1);
+  scan.lit.box(0.5, 0.09, 0.04, COIN_FACE, { y: 2.06, z: 0.08 });
 
   // Cash machine.
   const atm = { x: -3.3, y: PAD_TOP, z: 2.25, ry: 0.12 };
@@ -351,27 +435,21 @@ export const buildWalletBank: Builder = (k) => {
   a.box(1.0, 0.16, 0.08, P.darkMetal, { y: 0.5, z: 0.5 });
   a.bevelBox(1.6, 0.66, 1.2, 0.06, JAGAD.deep, { y: 2.12 });
   k.sign('ATM', 1.4, 0.56, place(atm, 0, 0.62, 2.17), SIGN_STYLE);
-  const cash = k.part(place(atm, 0, 0.3, 0.53));
-  notes(cash, {}, 0.08);
+  notes(k, place(atm, 0, 0.72, 0.53), 0.08);
 
-  lampPost(k, { x: -1.75, y: PAD_TOP, z: 1.75 }, 2.2);
-  lampPost(k, { x: 1.55, y: PAD_TOP, z: 1.55, ry: Math.PI }, 2.2);
-  planter(k, { x: -1.95, y: PAD_TOP, z: 3.2 }, 0.7);
+  lampPost(k, { x: -2.15, y: PAD_TOP, z: 1.35 }, 2.2);
+  planter(k, { x: 2.1, y: PAD_TOP, z: 3.2 }, 0.55);
 
   return {
     collider: 3.4,
-    clues: [[3.6, 0.8, 2.6], [1.95, 1.2, 3.15], [-3.3, 1.6, 2.9]],
+    clues: [[3.6, 0.8, 2.6], [-0.9, mouthY - 1.9, -0.8], [0.4, 0.35, 2.95], [-3.4, 0.4, 3.0]],
     update(time: number) {
-      const t = time % 3.4;
-      const u = THREE.MathUtils.clamp((t - 0.9) / 1.0, 0, 1);
-      const sink = THREE.MathUtils.clamp((t - 1.9) / 0.25, 0, 1);
-      const node = hop.node;
-      node.position.lerpVectors(from, slot, u);
-      node.position.y += Math.sin(Math.PI * u) * 1.2;
-      node.rotation.x = u * Math.PI * 2.5;
-      node.scale.setScalar(t > 3.0 ? (t - 3.0) / 0.4 + 0.001 : 1.001 - sink);
-      const out = THREE.MathUtils.smoothstep(time % 4.2, 0.4, 1.4) - THREE.MathUtils.smoothstep(time % 4.2, 3.2, 3.5);
-      cash.node.position.z = atm.z + 0.3 + out * 0.45;
+      drops.forEach((node, i) => {
+        const t = (time / DROP_S + i / drops.length) % 1;
+        node.position.y = mouthY + DROP - (DROP + 2.2) * t * t;
+        node.rotation.y = time * 1.6 + i * 2;
+        node.scale.setScalar(Math.min(1, t * 6 + 0.001));
+      });
     },
   };
 };
@@ -410,7 +488,7 @@ export const buildWalletBranch: Builder = (k) => {
     coinR: 0.44,
   });
 
-  const planeAt = { x: 0.75, y: 5.5, z: 0.15, ry: 1.0, rx: -0.12 };
+  const planeAt = { x: 0.75, y: 5.3, z: 0.3, ry: 1.0, rx: -0.12 };
   const plane = k.part(planeAt);
   paperPlane(plane, 3.5);
 
