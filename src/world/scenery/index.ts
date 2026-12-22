@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import type { Collider, GameContext, ScenerySystem } from '../../types';
 import { kindOf, type Kind, type KindName } from './catalog';
 import type { Layout, Prop } from './layout';
-import { SCENERY_DEPTH, SCENERY_MATERIAL, sceneryModels, WIND } from './models';
+import { SCENERY_DEPTH, SCENERY_MATERIAL, sceneryModels, TANK_SPOT, WIND } from './models';
 import { createPuffs } from './puffs';
 import { createWires } from './wires';
 
@@ -21,6 +21,8 @@ import { createWires } from './wires';
 const SHELL_SWEEP = 1;
 /** Half the tank, for what it drives over. */
 const TANK_REACH = 1.7;
+/** Height of its middle above the ground. */
+const TANK_MIDDLE = 0.9;
 /** Lean of a plant right under the tank. */
 const FLAT = 1.25;
 const MAX_GIVES = 3;
@@ -33,11 +35,6 @@ const FALL_GRAVITY = 6;
 const BOUNCE = 0.3;
 const LIE_SECONDS = 0.8;
 const SINK_SECONDS = 1.3;
-
-/** A tree hides the tank when it stands this close to the line toward the camera. */
-const VEIL_WIDTH = 1.6;
-const VEIL_OPACITY = 0.38;
-const VEIL_SPEED = 5;
 
 type Phase = 'stands' | 'falls' | 'lies' | 'gone';
 
@@ -285,28 +282,9 @@ export function createScenery(
     puffs.leaves(p.x + p.fallX * reach, p.y + 0.8, p.z + p.fallZ * reach, 1.4 * p.scale, p.tint);
   }
 
-  /** Trees between the camera and the tank turn half transparent. */
-  function veil(p: LiveProp, tank: THREE.Vector3, dt: number): void {
-    const dx = p.x - tank.x;
-    const dz = p.z - tank.z;
-    const along = (dx * camX + dz * camZ) / camFlat;
-    const across = Math.abs(dx * camZ - dz * camX) / camFlat;
-    const top = p.y + p.spec.height * p.scale - tank.y;
-    const hides = along > 0.3 && across < VEIL_WIDTH + p.spec.hit * p.scale && top > (along * camY) / camFlat;
-    const goal = hides ? VEIL_OPACITY : 1;
-    if (p.opacity === goal) return;
-    const step = VEIL_SPEED * dt;
-    p.opacity = goal > p.opacity ? Math.min(goal, p.opacity + step) : Math.max(goal, p.opacity - step);
-    p.dirty = true;
-  }
-
   // --- Drawing -----------------------------------------------------------------------
 
   const camera = ctx.camera;
-  let camX = 1;
-  let camY = 1;
-  let camZ = 1;
-  let camFlat = 1;
 
   /** In view, or close enough outside it to cast a shadow into it. */
   function inView(p: LiveProp): boolean {
@@ -348,17 +326,13 @@ export function createScenery(
     WIND.time.value += dt;
     camera.updateMatrixWorld();
     _frustum.setFromProjectionMatrix(_view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    camX = camera.position.x - tank.x;
-    camY = camera.position.y - tank.y;
-    camZ = camera.position.z - tank.z;
-    camFlat = Math.hypot(camX, camZ) || 1;
+    TANK_SPOT.value.set(tank.x, tank.y + TANK_MIDDLE, tank.z);
 
     for (const p of props) {
       if (p.phase === 'gone') continue;
       if (p.phase === 'stands') {
         if (p.spec.soft) press(p, tank, dt);
         swing(p, dt);
-        if (p.spec.sway) veil(p, tank, dt);
       } else {
         topple(p, dt);
       }

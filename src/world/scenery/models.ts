@@ -5,8 +5,8 @@
  * vertex colour is linear RGBA, where alpha is the tint mask: the instance colour
  * multiplies a vertex by that much, so a car's paint changes and its tyres do not.
  *
- * Each instance also carries `aFx`: x = opacity, dithered so nothing needs sorting,
- * and y = how far it sways in the wind (0 for anything that is not a plant).
+ * Each instance also carries `aFx`: x = opacity (a felled tree
+ * dissolves) and y = how far it sways in the wind (0 for anything that is not a plant).
  */
 
 import * as THREE from 'three';
@@ -57,16 +57,36 @@ export function sceneryModels(assets: AssetLibrary): Map<string, THREE.BufferGeo
   return models;
 }
 
+/**
+ * Middle of the tank in the world. Whatever scenery stands between it and the camera
+ * turns to a faint film in a soft round window over it.
+ */
+export const TANK_SPOT = { value: new THREE.Vector3(0, -1e3, 0) };
+/** Window radius in world units: clear up to the first, solid from the second. */
+const WINDOW = [2.8, 4.1] as const;
+/**
+ * How far in front of the tank's middle a surface has to be: untouched, then fully in
+ * the window. Plants start sooner, because the tank drives right through them.
+ */
+const IN_FRONT = { solid: [0.9, 2.2], plant: [0.2, 1] } as const;
+/** What is left of a surface inside the window: one multisample of four. */
+const FILM = 0.25;
+
 const VERTEX_HEAD = /* glsl */ `
 attribute vec2 aFx;
 uniform float uWind;
+uniform vec3 uTank;
 varying float vOpacity;
+varying float vPlant;
+varying vec3 vFrom;
+varying vec3 vTank;
 `;
 
 /** Bends with the square of the height, so trunks stay rooted and crowns travel. */
 const SWAY = /* glsl */ `
 #include <begin_vertex>
 vOpacity = aFx.x;
+vPlant = step(0.001, aFx.y);
 #ifdef USE_INSTANCING
 if (aFx.y > 0.0) {
   vec2 root = instanceMatrix[3].xz;
@@ -80,18 +100,56 @@ if (aFx.y > 0.0) {
 #endif
 `;
 
-const DITHER = /* glsl */ `
-#include <clipping_planes_fragment>
-if (vOpacity < 0.99 && vOpacity <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+const NOISE = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))';
+
+const FRAGMENT_HEAD = /* glsl */ `
+varying float vOpacity;
+varying float vPlant;
+varying vec3 vFrom;
+varying vec3 vTank;
+// 1 for a surface in the window; across = its distance from the tank as seen on screen.
+float inWindow(float across) {
+  return (1.0 - smoothstep(${WINDOW[0].toFixed(1)}, ${WINDOW[1].toFixed(1)}, across))
+    * smoothstep(
+      mix(${IN_FRONT.solid[0].toFixed(1)}, ${IN_FRONT.plant[0].toFixed(1)}, vPlant),
+      mix(${IN_FRONT.solid[1].toFixed(1)}, ${IN_FRONT.plant[1].toFixed(1)}, vPlant),
+      vFrom.z - vTank.z);
+}
 `;
 
-function patch(material: THREE.Material): void {
-  material.onBeforeCompile = (shader) => {
+/**
+ * Opacity becomes the share of multisamples a pixel gets (alpha to coverage), so the
+ * film is even and not a pattern of dots. There are only four steps; noise blends one
+ * into the next where the opacity changes and is off inside the window.
+ */
+const coverage = (multisampled: boolean): string => /* glsl */ `
+#include <color_fragment>
+float noise = ${NOISE};
+float opacity = vOpacity * mix(1.0, ${FILM.toFixed(2)}, inWindow(length(vFrom.xy * (vTank.z / vFrom.z) - vTank.xy)));
+if (opacity < 0.02 ${multisampled ? '' : '|| (opacity < 0.99 && opacity <= noise)'}) discard;
+float blend = smoothstep(0.0, 0.1, abs(opacity - ${FILM.toFixed(2)})) * step(opacity, 0.99);
+diffuseColor.a = clamp(opacity + (noise - 0.5) * 0.25 * blend, 0.0, 1.0);
+`;
+
+/** The sun stands behind the camera, so what hides the tank also shades it: leaves let the light through too. */
+const SHADOW = /* glsl */ `
+#include <clipping_planes_fragment>
+if (vOpacity * (1.0 - vPlant * inWindow(length(vFrom.xy - vTank.xy))) <= ${NOISE} * 0.99) discard;
+`;
+
+function patch(material: THREE.Material, chunk: string, code: (multisampled: boolean) => string): void {
+  material.onBeforeCompile = (shader, renderer) => {
+    const gl = renderer.getContext();
     shader.uniforms.uWind = WIND.time;
+    shader.uniforms.uTank = TANK_SPOT;
     shader.vertexShader =
       VERTEX_HEAD +
       shader.vertexShader
         .replace('#include <begin_vertex>', SWAY)
+        .replace(
+          '#include <project_vertex>',
+          '#include <project_vertex>\nvFrom = mvPosition.xyz;\nvTank = (viewMatrix * vec4(uTank, 1.0)).xyz;',
+        )
         .replace(
           '#include <color_vertex>',
           `vColor = vec4(color.rgb, 1.0);
@@ -100,14 +158,14 @@ function patch(material: THREE.Material): void {
           #endif`,
         );
     shader.fragmentShader =
-      'varying float vOpacity;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', DITHER);
+      FRAGMENT_HEAD + shader.fragmentShader.replace(chunk, code(gl.getParameter(gl.SAMPLES) > 1));
   };
 }
 
-export const SCENERY_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+export const SCENERY_MATERIAL = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, alphaToCoverage: true });
 SCENERY_MATERIAL.name = 'scenery';
-patch(SCENERY_MATERIAL);
+patch(SCENERY_MATERIAL, '#include <color_fragment>', coverage);
 
-/** Same sway and dither for the shadow pass, so shadows match what casts them. */
+/** Same sway for the shadow pass, so shadows match what casts them. */
 export const SCENERY_DEPTH = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-patch(SCENERY_DEPTH);
+patch(SCENERY_DEPTH, '#include <clipping_planes_fragment>', () => SHADOW);

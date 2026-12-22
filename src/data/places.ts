@@ -6,7 +6,8 @@
  * popup numbers the clues on a photo of the building, and tests fail if the two
  * drift apart. Pure data: no imports from the game.
  *
- * Every `meaning` must restate a fact from the site's own blurb or tech list.
+ * Every `meaning` must restate a fact from the site's own blurb or tech list, or
+ * say what the company does, as its own website puts it.
  */
 
 /** One thing you can see on the building, and the project fact it stands for. */
@@ -29,7 +30,8 @@ export const PLACES = {
     sign: 'J-WALLET',
     clues: [
       { thing: 'Giant phone', meaning: 'The app itself, released on Google Play' },
-      { thing: 'Coin stacks', meaning: 'Crypto top-ups and an IDR-backed stablecoin' },
+      { thing: 'Coins dropping into a wallet', meaning: 'Crypto top-ups and an IDR-backed stablecoin' },
+      { thing: 'Shop counter with a scan code', meaning: 'Everyday payments' },
       { thing: 'Cash machine', meaning: 'Withdrawals to local banks and e-wallets' },
     ],
   },
@@ -46,7 +48,7 @@ export const PLACES = {
     name: 'Bank vault',
     sign: 'J-WALLET BACKEND',
     clues: [
-      { thing: 'Vault door', meaning: 'Escrow workers that keep funds locked until release' },
+      { thing: 'Vault door', meaning: 'The escrow workers' },
       { thing: 'Conveyor: coins in, cash out', meaning: 'Crypto-to-fiat settlement' },
       { thing: 'Server racks', meaning: 'The Node.js and TypeScript services behind the wallet' },
     ],
@@ -64,16 +66,17 @@ export const PLACES = {
     name: 'ADX head office',
     sign: 'ADX ASIA',
     clues: [
+      { thing: 'Billboard on the roof', meaning: "ADX's trade: out-of-home advertising" },
       { thing: 'Giant approval stamp', meaning: 'Multi-step approval workflows' },
       { thing: 'Gate and guard booth', meaning: 'Role-based permissions' },
-      { thing: 'Chart screen', meaning: 'Reports and dashboards' },
+      { thing: 'Videotron with charts', meaning: 'Reports and dashboards' },
     ],
   },
   'billboard-yard': {
     name: 'Billboard yard',
     sign: 'ADX ASIA',
     clues: [
-      { thing: 'The billboard', meaning: 'ADX runs an out-of-home advertising platform' },
+      { thing: 'Billboard, videotron, baliho', meaning: "ADX's trade: out-of-home advertising" },
       { thing: 'Crates marked STACK', meaning: '"Stack", its operations-management app' },
       { thing: 'Fresh poster going up', meaning: 'The landing page rework' },
     ],
@@ -92,7 +95,7 @@ export const PLACES = {
     sign: 'kikitori',
     clues: [
       { thing: 'TV on the counter', meaning: 'Look up words while you watch anime' },
-      { thing: 'Listening horn', meaning: 'whisper.cpp picks the Japanese out of the audio' },
+      { thing: 'Listening horn', meaning: 'A local whisper.cpp companion' },
       { thing: 'Locked box, no cable out', meaning: 'Everything runs on your own device' },
     ],
   },
@@ -154,7 +157,7 @@ export const PLACES = {
     sign: 'JAPAN 日本',
     clues: [
       { thing: 'Arrows all over Japan', meaning: 'Open to roles anywhere in Japan' },
-      { thing: 'Packed suitcase', meaning: 'Ready to relocate' },
+      { thing: 'Packed suitcase', meaning: 'Open to relocating there' },
     ],
   },
 } as const satisfies Record<string, Place>;

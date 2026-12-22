@@ -19,6 +19,7 @@
   --line: #2c3852;
   --accent: #e8a23d; /* warm muzzle-flash amber */
   --accent-2: #6fd3c6; /* cool teal */
+  --hud-back: rgba(16, 21, 31, 0.86);
   --danger: #f0825f;
 
   --radius: 14px;
@@ -136,65 +137,78 @@ body {
 }
 
 /* ============================================================
-   HUD
+   HUD: small dark panels, readable over any ground
    ============================================================ */
-.hud {
-  /* Without an explicit position, top/left below were inert (the element stayed
-     `static`, inheriting its absolute-positioned parent's 0,0 origin flush in the
-     corner) — that's why the margin never visibly applied. */
+.hud-panel {
   position: fixed;
-  top: calc(24px + var(--safe-top));
-  left: calc(24px + var(--safe-left));
-  pointer-events: none;
-  font-size: 13px;
-  letter-spacing: 0.03em;
+  left: calc(14px + var(--safe-left));
+  z-index: 12;
+  padding: 8px 12px;
+  border: 1px solid rgba(231, 236, 243, 0.12);
+  border-radius: 10px;
+  background: var(--hud-back);
   color: var(--ink);
-  background: transparent;
-  border: none;
-  padding: 10px 16px;
-  /* Keep it legible over the 3D world without a background plate. */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
-  transition: opacity 600ms ease;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  pointer-events: none;
   user-select: none;
 }
-.hud.dim {
-  opacity: 0.3;
+.hud {
+  top: calc(14px + var(--safe-top));
 }
 .hud .keys {
   display: flex;
-  gap: 14px;
+  gap: 2px 14px;
   flex-wrap: wrap;
-  align-items: center;
 }
 .hud b {
   font-family: var(--mono);
   color: var(--accent);
   font-weight: 600;
 }
-.seed {
-  position: fixed;
-  bottom: calc(14px + var(--safe-bottom));
-  left: calc(14px + var(--safe-left));
-  right: auto;
-  top: auto;
+.hud .keys,
+.hud b,
+.classic-link {
+  transition: color 600ms ease;
+}
+.hud.dim .keys,
+.hud.dim b,
+.hud.dim .classic-link {
+  color: var(--ink-dim);
+}
+.classic-link {
+  color: var(--ink);
+  text-decoration: none;
   pointer-events: auto;
-  cursor: pointer;
+}
+.hud .classic-link:hover {
+  color: var(--accent);
+}
+.status {
+  bottom: calc(14px + var(--safe-bottom));
   font-family: var(--mono);
   font-size: 12px;
-  color: var(--ink);
-  background: transparent;
-  border: none;
-  padding: 5px 4px;
-  /* Keep it legible over the 3D world without a background plate. */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  z-index: 12;
+}
+.seed {
+  pointer-events: auto;
+  cursor: pointer;
 }
 .seed:hover {
   color: var(--accent);
 }
 .seed.copied {
   color: var(--accent-2);
-  border-color: var(--accent-2);
+}
+/* The radar and the sound button share the top edge. */
+@media (max-width: 520px) {
+  .hud {
+    max-width: calc(100vw - 174px - var(--safe-left) - var(--safe-right));
+    font-size: 12px;
+  }
+  body.is-touch .hud {
+    max-width: calc(100vw - 134px - var(--safe-left) - var(--safe-right));
+  }
 }
 
 /* ============================================================
@@ -912,36 +926,6 @@ button.clue {
 }
 
 /* ============================================================
-   Sites counter + classic-site escape hatch (transparent HUD bits)
-   ============================================================ */
-.sites {
-  position: fixed;
-  bottom: calc(36px + var(--safe-bottom));
-  left: calc(14px + var(--safe-left));
-  pointer-events: none;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--ink);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  z-index: 12;
-}
-.classic-link {
-  position: fixed;
-  top: calc(58px + var(--safe-top));
-  left: calc(24px + var(--safe-left));
-  pointer-events: auto;
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--ink);
-  text-decoration: none;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
-  z-index: 12;
-}
-.classic-link:hover {
-  color: var(--accent);
-}
-
-/* ============================================================
    Classic page ("Just the facts")
    ============================================================ */
 body.classic-page {
@@ -1139,14 +1123,6 @@ body.classic-page {
 }
 .stage-card.show {
   opacity: 1;
-}
-
-/* On narrow (portrait phone) screens the touch legend wraps to two lines —
-   drop the classic-site link below it so they don't overlap. */
-@media (max-width: 520px) {
-  .classic-link {
-    top: calc(96px + var(--safe-top));
-  }
 }
 
 /* CLASSIFIED marker — projects with no public link (popup + classic page) */

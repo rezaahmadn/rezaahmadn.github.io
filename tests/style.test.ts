@@ -65,3 +65,14 @@ describe('field report styles', () => {
     expect(rule('.popup-card').get('overflow-y')).toBe('auto');
   });
 });
+
+describe('HUD styles', () => {
+  it('stays readable over the brightest ground, dimmed or not', () => {
+    const [r, g, b, a] = (vars.get('--hud-back') ?? '').match(/[\d.]+/g)?.map(Number) ?? [];
+    const overWhite = [r, g, b].map((c) => Math.round(c * a + 255 * (1 - a)).toString(16).padStart(2, '0')).join('');
+    expect(rule('.hud-panel').get('background')).toBe('var(--hud-back)');
+    for (const text of ['--ink', '--ink-dim', '--accent', '--accent-2']) {
+      expect(contrast(vars.get(text) ?? '', overWhite), text).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
