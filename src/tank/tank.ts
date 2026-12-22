@@ -154,7 +154,7 @@ export function createTank(
     else {
       driver.drive(throttle, steer);
       body.accelerate();
-      obstacles.resolve();
+      obstacles.resolve(throttle);
       body.move();
       fallen = axes[4] < FALLEN ? fallen + STEP_S : 0;
       if (fallen > FALLEN_S) {

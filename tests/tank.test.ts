@@ -548,6 +548,71 @@ describe('collision', () => {
     expect(calls).toHaveLength(1);
     expect(s.tank.position.z).toBeGreaterThan(-7.5);
   });
+
+  /** The tank stands with its nose against something and has been there for a second. */
+  const lean = (answer: number | null) => {
+    const s = setup();
+    const hits: Array<{ speed: number; at: number }> = [];
+    let time = 0;
+    const thing: Collider = {
+      x: 0,
+      z: -TANK_LENGTH / 2 - 0.85,
+      radius: 0.8,
+      ram: (speed) => {
+        hits.push({ speed, at: time });
+        if (answer !== null) s.ctx.colliders.splice(s.ctx.colliders.indexOf(thing), 1);
+        return answer;
+      },
+    };
+    s.ctx.colliders.push(thing);
+    s.run(1);
+    const push = (throttle: number, seconds: number) => {
+      s.controls.throttle = throttle;
+      s.run(seconds, () => (time += DT));
+    };
+    return { s, hits, push };
+  };
+
+  it('a push from standstill builds up and then breaks what gives way', () => {
+    const { s, hits, push } = lean(0.3);
+    push(1, 3);
+    expect(hits).toHaveLength(1);
+    expect(hits[0].at).toBeGreaterThan(0.35);
+    expect(hits[0].at).toBeLessThan(0.9);
+    expect(hits[0].speed).toBeLessThan(0.6 * TANK_FORWARD_SPEED);
+    expect(s.tank.position.z).toBeLessThan(-5);
+  });
+
+  it('takes longer at part throttle', () => {
+    const full = lean(0.3);
+    full.push(1, 3);
+    const half = lean(0.3);
+    half.push(0.5, 3);
+    expect(half.hits[0].at).toBeGreaterThan(1.5 * full.hits[0].at);
+  });
+
+  it('breaks nothing without throttle, or when the throttle pulls away', () => {
+    const { hits, push } = lean(0.3);
+    push(0, 3);
+    push(-1, 1);
+    expect(hits).toHaveLength(0);
+  });
+
+  it('starts again when the driver lets go', () => {
+    const { hits, push } = lean(0.3);
+    for (let i = 0; i < 6; i++) {
+      push(1, 0.25);
+      push(0, 0.25);
+    }
+    expect(hits).toHaveLength(0);
+  });
+
+  it('asks what holds once, however long the push goes on', () => {
+    const { s, hits, push } = lean(null);
+    push(1, 6);
+    expect(hits).toHaveLength(1);
+    expect(s.tank.position.z).toBeGreaterThan(-1);
+  });
 });
 
 describe('border', () => {

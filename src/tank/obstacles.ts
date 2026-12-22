@@ -5,7 +5,8 @@
  * Seen from above the hull is a box with round corners. Where a cylinder touches it,
  * a push at bumper height takes away the speed into the obstacle and nothing else, so
  * the tank slides along walls, turns off corners and nods when it runs into one.
- * Anything that can give way is asked first (Collider.ram).
+ * Anything that can give way is asked first (Collider.ram): when the hull hits it, and
+ * when the driver has pushed against it for a moment.
  *
  * Works on a Physics between accelerate() and move(). Metres; the world's units are
  * `scale` per metre.
@@ -33,6 +34,11 @@ const PUSH_OUT_MAX = 1.5;
 const AHEAD = 0.1;
 /** Slowest ram that can break something (world units/s). */
 const RAM_MIN = 1;
+/** Seconds of full throttle against something until the push counts as a ram at PUSH (world units/s). */
+const PUSH_S = 0.5;
+const PUSH = 2.5;
+/** Less of the throttle than this toward an obstacle only slides along it. */
+const GRAZES = 0.35;
 
 /**
  * Turn away from what blocks the way (rad/s). A side is clear when the obstacle is this
@@ -48,8 +54,8 @@ const SAY = 0.05;
 const BORDER_EASE = 2;
 
 export interface Obstacles {
-  /** Take the speed out of the body wherever it runs into something. */
-  resolve(): void;
+  /** Take the speed out of the body wherever it runs into something. `throttle` in [-1, 1] pushes against it. */
+  resolve(throttle: number): void;
   /** Fastest the tank may drive along the horizontal unit direction (fx, fz) this near the border (m/s). */
   room(fx: number, fz: number): number;
   /**
@@ -59,6 +65,15 @@ export interface Obstacles {
   around(way: number): number;
   /** How squarely the way is blocked: 0 free, 1 a wall across it. */
   blocked(way: number): number;
+}
+
+/** Something breakable that the hull touches, or did less than REMEMBER_S ago. */
+interface Touch {
+  since: number;
+  /** Full-throttle seconds the driver has pushed against it. */
+  pushed: number;
+  /** Hardest ram it has held against (world units/s). Leaning on it, or pushing less hard, is no new ram. */
+  withstood: number;
 }
 
 export function createObstacles(body: Physics, gear: Gear, colliders: Collider[], scale: number): Obstacles {
@@ -86,12 +101,35 @@ export function createObstacles(body: Physics, gear: Gear, colliders: Collider[]
   const held = [0, 0];
   const side = [0, 0];
   const round = [0, 0];
-  /** The last thing rammed, and how long ago the hull touched it: leaning on it is no new ram. */
-  let asked: Collider | null = null;
-  let sinceAsked = 0;
+  const touches = new Map<Collider, Touch>();
   const end = (way: number): number => (way > 0 ? 0 : 1);
 
-  function meet(c: Collider): void {
+  function forget(touch: Touch, c: Collider): void {
+    touch.since += STEP_S;
+    if (touch.since > REMEMBER_S) touches.delete(c);
+  }
+
+  function touching(c: Collider): Touch {
+    let touch = touches.get(c);
+    if (!touch) touches.set(c, (touch = { since: 0, pushed: 0, withstood: 0 }));
+    touch.since = 0;
+    return touch;
+  }
+
+  /** Ram `c` at `hit` world units/s. The share of the speed that costs, or null if it holds. */
+  function ram(c: Collider, touch: Touch, hit: number, nx: number, nz: number): number | null {
+    const lost = c.ram!(hit, nx, nz);
+    if (lost === null) {
+      touch.withstood = hit;
+      return null;
+    }
+    touches.delete(c);
+    belts[0] *= 1 - lost;
+    belts[1] *= 1 - lost;
+    return lost;
+  }
+
+  function meet(c: Collider, throttle: number): void {
     const dx = c.x / scale - pose[0];
     const dz = c.z / scale - pose[2];
     const radius = c.radius / scale;
@@ -133,20 +171,21 @@ export function createObstacles(body: Physics, gear: Gear, colliders: Collider[]
     let rx = px * fx - pz * fz;
     let rz = px * fz + pz * fx;
 
+    const touch = c.ram ? touching(c) : null;
+    if (touch) {
+      const toward = throttle * ox;
+      touch.pushed = toward > GRAZES ? touch.pushed + toward * STEP_S : 0;
+      if (touch.pushed >= PUSH_S && touch.withstood < PUSH && ram(c, touch, PUSH, nx, nz) !== null) return;
+    }
+
     const closing = speedAt(rx, rz, nx, nz);
     const allowed = gap > 0 ? gap / STEP_S : -Math.min(PUSH_OUT_MAX, -gap * PUSH_OUT);
     if (closing <= allowed) return;
 
-    const leaning = c === asked && sinceAsked < REMEMBER_S;
-    if (c === asked) sinceAsked = 0;
-    if (c.ram && !leaning && closing * scale > RAM_MIN) {
-      asked = c;
-      sinceAsked = 0;
-      const lost = c.ram(closing * scale, nx, nz);
+    if (touch && touch.withstood === 0 && closing * scale > RAM_MIN) {
+      const lost = ram(c, touch, closing * scale, nx, nz);
       if (lost !== null) {
         push(rx, rz, nx, nz, (-lost * closing) / body.give(rx, armY, rz, nx, 0, nz));
-        belts[0] *= 1 - lost;
-        belts[1] *= 1 - lost;
         return;
       }
     }
@@ -173,16 +212,16 @@ export function createObstacles(body: Physics, gear: Gear, colliders: Collider[]
   const closest = (at: number, way: number): number => Math.max(0, bound - way * at) * BORDER_EASE;
 
   return {
-    resolve(): void {
+    resolve(throttle: number): void {
       // The hull trembles against a wall, so a contact is remembered for a moment.
       for (let at = 0; at < 2; at++) {
         held[at] = Math.max(0, held[at] - STEP_S / REMEMBER_S);
         if (held[at] === 0) side[at] = 0;
       }
-      sinceAsked += STEP_S;
+      touches.forEach(forget);
       // Backward, because whatever gives way leaves the list during the loop.
       for (let i = colliders.length - 1; i >= 0; i--) {
-        if (i < colliders.length) meet(colliders[i]);
+        if (i < colliders.length) meet(colliders[i], throttle);
       }
       for (let k = 0; k < 3; k += 2) {
         const way = Math.sign(speed[k]);
