@@ -11,6 +11,7 @@ const PATHS = {
   page: 'M6 3h8l4 4v14H6zM9.5 11h5M9.5 15h5',
   mail: 'M3 6h18v12H3zM3.5 7l8.5 6.5L20.5 7',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  rotate: 'M19.5 13a7.5 7.5 0 1 1-2.2-6.3L20 9.5M20 4.5v5h-5',
   check: 'M4.5 12.5l5 5L19.5 7',
 } as const;
 
