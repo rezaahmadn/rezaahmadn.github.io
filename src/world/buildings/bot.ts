@@ -149,7 +149,7 @@ export const buildBotStation: Builder = (k) => {
 
   return {
     collider: 3.0,
-    clues: [[0, 5.4, zc + 1.0], [2.45, 1.7, gz + 0.3], [mast.x, 4.6, mast.z + 0.3]],
+    clues: [[0, 5.4, zc + 1.0], [2.75, 0.7, gz + 0.3], [mast.x, 4.6, mast.z + 0.3]],
     update(time: number) {
       head.node.rotation.y = Math.sin(time * 0.55) * 0.22;
       face.node.scale.y = time % 3.6 < 0.15 ? 0.12 : 1;

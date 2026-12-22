@@ -146,7 +146,7 @@ export const PLACES = {
     sign: 'RÉSUMÉ',
     clues: [
       { thing: 'Letter on the stand', meaning: 'My résumé, one PDF' },
-      { thing: 'Red mailbox', meaning: 'Pick it up with the button below' },
+      { thing: 'Red mailbox', meaning: 'The button on this card opens it' },
     ],
   },
   'japan-signpost': {

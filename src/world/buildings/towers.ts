@@ -152,7 +152,7 @@ export const buildClockTower: Builder = (k) => {
     clues: [
       [0, roofY + 1.7, 1.2],
       [0.45, FACE_Y, STAGE_W / 2 + 0.2],
-      [0.2, bar.y + 0.33, bar.z + 0.2],
+      [-1.3, bar.y + 0.2, bar.z + 0.2],
     ],
     update(time: number) {
       const t = time % (SWEEP + BELL);
