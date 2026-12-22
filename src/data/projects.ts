@@ -50,13 +50,13 @@ const PROJECTS: Project[] = [
     id: 'jwallet-mobile',
     title: 'J-Wallet Mobile App',
     blurb:
-      'A decentralized wallet and payment app for Indonesia — crypto top-ups, an IDR-backed stablecoin, everyday payments, and withdrawals to local banks and e-wallets. Live on Google Play.',
+      'A decentralized wallet and payment app for Indonesia — crypto top-ups, an IDR-backed stablecoin, everyday payments, and withdrawals to local banks and e-wallets. Released on Google Play.',
     tech: ['React Native', 'TypeScript', 'Solana', 'Zustand', 'Fastlane'],
     url: 'https://play.google.com/store/apps/details?id=to.jagad.wallet',
     building: 'wallet-bank',
     featured: true,
     radioLine:
-      "Bank, main branch, the one with the giant phone. That's J-Wallet, a wallet and payment app for Indonesia, live on Google Play. Fire for the field report. Over.",
+      "Bank, main branch, the one with the giant phone. That's J-Wallet, a wallet and payment app for Indonesia, released on Google Play. Fire for the field report. Over.",
   },
   {
     id: 'jwallet-miniapp',
@@ -84,12 +84,12 @@ const PROJECTS: Project[] = [
     id: 'easyidrbot',
     title: 'easyIDRBot',
     blurb:
-      "A Telegram bot built for the Coinfest Asia web3 conference that became Jagad's ongoing onboarding path — simple service access straight from Telegram.",
+      "A Telegram bot built for the Coinfest Asia web3 conference that became Jagad's onboarding path — simple service access straight from Telegram.",
     tech: ['TypeScript', 'Telegram Bot API'],
     url: 'https://t.me/easyIDRBot',
     building: 'bot-station',
     radioLine:
-      "Robot radio station ahead, mast still on air. The robot is a Telegram bot made for the Coinfest Asia conference, and it stayed on as Jagad's onboarding path. Light it up. Over.",
+      "Robot radio station ahead, under the tall mast. The robot is a Telegram bot made for the Coinfest Asia conference, and it outlived the event as Jagad's onboarding path. Light it up. Over.",
   },
   {
     id: 'adx-asia-2026',

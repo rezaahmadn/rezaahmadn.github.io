@@ -28,7 +28,7 @@ export const PLACES = {
     name: 'Bank, main branch',
     sign: 'J-WALLET',
     clues: [
-      { thing: 'Giant phone', meaning: 'The app itself, live on Google Play' },
+      { thing: 'Giant phone', meaning: 'The app itself, released on Google Play' },
       { thing: 'Coin stacks', meaning: 'Crypto top-ups and an IDR-backed stablecoin' },
       { thing: 'Cash machine', meaning: 'Withdrawals to local banks and e-wallets' },
     ],
@@ -57,7 +57,7 @@ export const PLACES = {
     clues: [
       { thing: 'The robot', meaning: 'A Telegram bot, built with the Telegram Bot API' },
       { thing: 'Conference gate', meaning: 'Made for the Coinfest Asia web3 conference' },
-      { thing: 'Mast still on air', meaning: "It stayed on as Jagad's onboarding path" },
+      { thing: 'Radio mast', meaning: "It outlived the event as Jagad's onboarding path" },
     ],
   },
   'office-hq': {
