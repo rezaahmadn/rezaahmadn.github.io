@@ -1,7 +1,7 @@
 /**
  * bot.ts — easyIDRBot: a radio station that is a friendly robot. The studio is
- * its body, a mast sends beside it, and visitors come in through the
- * conference gate it was built for.
+ * its body, a radio mast stands beside it, and visitors come in through the
+ * conference gate it was built for. It flies the J-Wallet buildings' flag.
  */
 
 import * as THREE from 'three';
@@ -9,6 +9,7 @@ import { PLACES } from '../../data/places';
 import type { Builder } from './types';
 import type { Shapes } from './kit';
 import { GLOW, P } from './palette';
+import { bankFlag } from './wallet';
 import { beam, bench, lampPost, octPad, planter, stripe } from './props';
 
 const TOP = 0.18;
@@ -79,7 +80,7 @@ export const buildBotStation: Builder = (k) => {
   const smile: Array<[number, number]> = [[-0.42, 0.1], [-0.24, -0.06], [0.24, -0.06], [0.42, 0.1], [0.42, 0.24], [0.2, 0.09], [-0.2, 0.09], [-0.42, 0.24]];
   head.lit.prism(smile, 0.06, GLOW.neonCyan, { y: 0.45, z: 1.21 });
 
-  // --- Arms: one at rest, one waving ---------------------------------------
+  // --- Arms: one at rest, one waving the flag ---------------------------------------
   for (const s of [-1, 1]) k.ball(0.42, P.orange, { x: s * 2.3, y: 2.75, z: zc + 0.2 }, 1);
   beam(k, [-2.4, 2.7, zc + 0.2], [-2.75, 1.5, zc + 0.5], 0.34, P.white);
   k.ball(0.32, P.gunmetal, { x: -2.77, y: 1.4, z: zc + 0.52 }, 1);
@@ -89,6 +90,7 @@ export const buildBotStation: Builder = (k) => {
   arm.ball(0.26, P.orange, { x: 0.75, y: 0.72, z: 0.15 }, 1);
   arm.bevelBox(0.56, 0.42, 0.24, 0.06, P.gunmetal, { x: 0.86, y: 1.7, z: 0.3 });
   for (const dx of [-0.2, 0, 0.2]) arm.box(0.13, 0.32, 0.16, P.gunmetal, { x: 0.86 + dx, y: 2.08, z: 0.3 });
+  bankFlag(arm, 0.86, 1.5, 0.45, 2.0);
 
   // --- Mast ------------------------------------------------------------------
   const mast = { x: -3.75, z: -1.9 };
@@ -110,13 +112,8 @@ export const buildBotStation: Builder = (k) => {
     }
   }
   k.lit.ball(0.27, GLOW.beacon, { ...mast, y: mastH + 0.2 }, 1);
-  const tip = { ...mast, y: mastH + 0.2, rx: -0.35 };
-  waves(k.frame(tip), 0.55, GLOW.lantern);
-  const waveParts = [0.95, 1.35].map((r) => {
-    const p = k.part(tip);
-    waves(p, r, GLOW.lantern);
-    return p.node;
-  });
+  const tip = k.frame({ ...mast, y: mastH + 0.2, rx: -0.35 });
+  for (const r of [0.55, 0.95]) waves(tip, r, GLOW.lantern);
 
   // --- Conference gate -------------------------------------------------------
   const gz = 3.5;
@@ -154,8 +151,6 @@ export const buildBotStation: Builder = (k) => {
       head.node.rotation.y = Math.sin(time * 0.55) * 0.22;
       face.node.scale.y = time % 3.6 < 0.15 ? 0.12 : 1;
       arm.node.rotation.z = Math.sin(time * 2.4) * 0.16;
-      const step = Math.floor((time * 2.2) % 4);
-      for (let i = 0; i < waveParts.length; i++) waveParts[i].visible = i < step;
     },
   };
 };
