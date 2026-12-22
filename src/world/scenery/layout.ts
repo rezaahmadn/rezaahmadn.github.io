@@ -127,7 +127,7 @@ export function seat(ctx: GameContext, props: readonly Prop[]): void {
     p.y = height(p.x, p.z);
     if (WHEELED.has(p.kind)) continue;
     // On a slope the downhill side must not float.
-    const r = kindOf(p.kind).room * p.scale * (FLOORS.has(p.kind) ? 0.85 : 0.6);
+    const r = kindOf(p.kind).room * p.scale * (FLOORS.has(p.kind) ? 1 : 0.6);
     let low = p.y;
     for (let a = 0; a < 8; a++) {
       low = Math.min(low, height(p.x + Math.cos((a * Math.PI) / 4) * r, p.z + Math.sin((a * Math.PI) / 4) * r));
