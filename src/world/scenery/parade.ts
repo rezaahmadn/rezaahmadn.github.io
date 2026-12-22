@@ -83,6 +83,9 @@ export function placeParade(
         // Left of the building on the screen they point right, on the other side left.
         const yaw = dx < dz ? 0 : -Math.PI / 2;
         const [sx, sz] = [Math.sin(yaw), Math.cos(yaw)];
+        // Best beside the building as the camera sees it, not behind or in front of it.
+        const inLine = Math.abs(dx + dz) * Math.SQRT1_2;
+        if (d + 5 * inLine >= least) continue;
         for (const side of [1, -1]) {
           const pair: Parked[] = [
             { kind: 'heavy-tank', x: x + (sx * side * APART) / 2, z: z + (sz * side * APART) / 2, yaw },
@@ -90,8 +93,6 @@ export function placeParade(
           ];
           const [one, two] = pair.map(rise);
           if (one === null || two === null || Math.max(one, two) > level) continue;
-          // Best beside the building as the camera sees it, not behind or in front of it.
-          const inLine = Math.abs(dx + dz) * Math.SQRT1_2;
           // The big one stands behind the small one.
           const hidden = pair[0].x + pair[0].z > pair[1].x + pair[1].z ? 2 : 0;
           const score = d + 5 * inLine + 3 * (one + two) + hidden;

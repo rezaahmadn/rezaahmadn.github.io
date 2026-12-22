@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { WORLD_SIZE } from '../config';
+import { WORLD_CELLS, WORLD_SIZE } from '../config';
 import { BAKED_MATERIAL } from '../util/bake';
 import { makeRng } from '../util/rng';
 import { P } from './buildings/palette';
@@ -16,16 +16,15 @@ import { createHeightGrid, type HeightGrid } from './heightGrid';
 import { noise, smoothstep } from './noise';
 
 const RIM = WORLD_SIZE / 2;
-/** Terrain cells along one side of the map, and how many share one hill cell. */
-const RIM_CELLS = 90;
+/** This many of the ground's cells along the rim share one hill cell. */
 const CELLS_PER_HILL = 3;
-const HILL_CELLS = RIM_CELLS / CELLS_PER_HILL;
+const HILL_CELLS = WORLD_CELLS / CELLS_PER_HILL;
 /** Distance of each hill row from the rim. */
 const ROWS = [0, 3.2, 6.8, 11, 16, 22, 30, 41, 56, 78];
 const HILL_RISE = 26;
 
 /** Woods: trees tried per map side, and how far out they stand from the rim. */
-const TREES_PER_SIDE = 150;
+const TREES_PER_SIDE = 210;
 const TREE_NEAR = 2.5;
 const TREE_DEPTH = 27;
 
@@ -38,12 +37,12 @@ export function createHills(
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('shore', new THREE.BufferAttribute(new Float32Array(positions.length / 3).fill(9), 1));
-  geometry.setAttribute('color', new THREE.BufferAttribute(paintFacets(positions, seed), 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(paintFacets(positions, seed, { bareSlope: 0.85 }), 3));
   geometry.computeVertexNormals();
   const hills = new THREE.Mesh(geometry, ground);
   hills.name = 'hills';
   hills.receiveShadow = true;
-  const heights = createHeightGrid([hills]);
+  const heights = createHeightGrid(positions);
   hills.add(...createWoods(heights, seed));
   return { hills, heights };
 }

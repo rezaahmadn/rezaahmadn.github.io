@@ -40,7 +40,7 @@ export interface Project {
   gameHidden?: boolean;
 }
 
-/** Buildings the 100×100 terrain fits comfortably (§7.4). */
+/** Buildings the map fits comfortably (§7.4). */
 export const MAX_GAME_PROJECTS = 12;
 
 const PROJECTS: Project[] = [
@@ -203,7 +203,7 @@ function isValidUrl(v: unknown): boolean {
  * Validates an arbitrary project list (pure — no module state). Invalid entries
  * are console.error'd and skipped rather than crashing the world. Missing
  * `building` is auto-alternated by (surviving) index. Warns if the count exceeds
- * what the terrain comfortably fits (§7.4). Exported so it can be unit-tested
+ * what the map comfortably fits (§7.4). Exported so it can be unit-tested
  * against deliberately-malformed input without touching the real data.
  */
 export function validateProjects(raw: readonly Project[]): Project[] {
@@ -251,7 +251,7 @@ export function validateProjects(raw: readonly Project[]): Project[] {
   const onMap = valid.filter((p) => !p.gameHidden).length;
   if (onMap > MAX_GAME_PROJECTS) {
     console.warn(
-      `[projects] ${onMap} POIs exceeds the ~${MAX_GAME_PROJECTS} the 100×100 terrain fits comfortably; mark some gameHidden or use a larger terrain export.`,
+      `[projects] ${onMap} POIs exceeds the ~${MAX_GAME_PROJECTS} the map fits comfortably; mark some gameHidden.`,
     );
   }
 

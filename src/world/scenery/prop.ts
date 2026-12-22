@@ -83,15 +83,23 @@ export function leanTo(x: number, z: number, angle: number): THREE.Quaternion {
 /** Vehicles and the tanks on display stand on the ground as it slopes; the rest stands upright. */
 const hugsGround = (kind: Kind): boolean => !!kind.breaks?.rolls || kind.breaks?.bits === 'bike' || kind.puff === 'spark';
 
-/** Heading `yaw` on the slope at (x, z). */
-export function onSlope(ctx: GameContext, x: number, z: number, yaw: number, out: THREE.Quaternion): THREE.Quaternion {
-  return out.setFromAxisAngle(UP, yaw).premultiply(_turn.setFromUnitVectors(UP, ctx.sampleGround(x, z).normal));
+/** Share of its room over which something feels the slope it stands on. */
+export const SLOPE_REACH = 0.6;
+
+/** Heading `yaw` on the slope `reach` around (x, z). */
+export function onSlope(ctx: GameContext, x: number, z: number, yaw: number, reach: number, out: THREE.Quaternion): THREE.Quaternion {
+  const west = ctx.sampleGround(x - reach, z).height;
+  const east = ctx.sampleGround(x + reach, z).height;
+  const north = ctx.sampleGround(x, z - reach).height;
+  const south = ctx.sampleGround(x, z + reach).height;
+  _axis.set(west - east, 2 * reach, north - south).normalize();
+  return out.setFromAxisAngle(UP, yaw).premultiply(_turn.setFromUnitVectors(UP, _axis));
 }
 
 export function bringToLife(ctx: GameContext, prop: Prop): LiveProp {
   const spec = kindOf(prop.kind);
   const base = new THREE.Quaternion().setFromAxisAngle(UP, prop.yaw);
-  if (hugsGround(spec)) onSlope(ctx, prop.x, prop.z, prop.yaw, base);
+  if (hugsGround(spec)) onSlope(ctx, prop.x, prop.z, prop.yaw, spec.room * prop.scale * SLOPE_REACH, base);
   const cos = Math.cos(prop.yaw);
   const sin = Math.sin(prop.yaw);
   const circle = (x: number, z: number, radius: number): Collider => ({
@@ -159,7 +167,7 @@ export function roll(ctx: GameContext, p: LiveProp, dt: number): void {
   p.x += dx;
   p.z += dz;
   p.y = height;
-  onSlope(ctx, p.x, p.z, p.yaw, p.base);
+  onSlope(ctx, p.x, p.z, p.yaw, p.spec.room * p.scale * SLOPE_REACH, p.base);
   for (const c of p.colliders) {
     c.x += dx;
     c.z += dz;

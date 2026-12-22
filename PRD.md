@@ -48,19 +48,23 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 | File | Contents / named nodes | Role |
 |---|---|---|
 | `low-poly-tank.glb` | Root `tank` → `hull`, `turret` (→ `turret_body`, `hatch`, `mantlet`, `barrel`, `muzzle`), `track_left`, `track_right` (each with sprockets, roadwheels, ~26 `track_*_link_N` children) | Player. Turret yaw = rotate the `turret` node. Projectile spawns at the `muzzle` node's world position/direction. The root carries `extras.gear`, the measurements the physics runs on (wheels, belt, arms, hull box), written by `scripts/build-tank.mjs`. |
-| `low-poly-terrain.glb` | `terrain` (16,200 tris, grass + sand materials), `water` (511 verts / 920 tris, flat grid trimmed to the lake shoreline) | Ground + lake surface. **Facts:** world is 100×100 units centered at origin; ground undulates ±0.8; flat spawn zone ≈ radius 6 at origin; lake center ≈ `(x −25, z −20)` in Three.js coordinates; lakebed reaches y ≈ −4; **water surface plane at y = −1.2**. |
 | `wrecked-building.glb`, `low-poly-house.glb` | Buildings | POI markers (alternate between them; wrecked building suits the tank theme for "battle-tested" projects) |
 | `scenery.glb` | One vertex-coloured mesh per kind of tree, bush, vehicle, stall and post, `<kind>-wreck` and `<kind>-stump` for what is left of it, and `heavy-tank` and `tank-destroyer`. Under 500 KB. | Decoration (§5.3) and destruction (§5.7). Built by `node scripts/build-scenery.mjs <assets repo>` from the tree, city and tank kits; don't hand-edit it. The kampung houses (`world/scenery/houses.ts`) and the rocks (`world/rocks.ts`) are built in code, the rocks so that the tank feels the same planes it shows |
 
 Asset notes for the implementer:
 - glTF is Y-up; Blender's `(x, y)` ground plane becomes Three.js `(x, −z)`. All facts above are already in Three.js coordinates.
 - Measure the tank's bounding box after load and scale the root so the hull is ≈ 4.5 units long. Scale buildings/trees to read correctly against that (building ≈ 6–8 units tall).
-- The terrain/water GLB is regenerable from `blender/terrain.blend` (parameterized Python; see repo history) — don't hand-edit the exported GLB.
+- The land and the lake have no file: `src/world/` makes them from the seed (§5.1, §5.4). `blender/terrain.blend` is the old land, kept as an archive.
 
 ## 5. World systems
 
 ### 5.1 Height sampling & ground following
-- One `Raycaster` pointed straight down. `sampleGround(x, z)` raycasts from y = 50 against the `terrain` mesh → `{ height, normal }`. This is the single source of truth for "how high is the ground"; used by tank, scatter placement, projectile impact, and POI placement.
+- **The land** (`world/landform.ts`, `lattice.ts`, `earthworks.ts`, `terrain.ts`) is a lattice of 126 × 126 squares, 140 units across, centred on the spawn, made from the seed. Rolling hills up to 6 or 7 units rise toward the edges; one ridge with a steep face, a hillside of rice terraces and a lake with an islet are the landmarks. The spawn is flat, and the lake lies around `(-25, -20)` with its surface at y = −1.2.
+- **Earthworks.** Lots are level. Roads climb at most 10°. Each building of the scenery and the two parked tanks get a level floor. No bank made this way is steeper than about 40°.
+- The camera's line of sight falls more steeply than any hill, so no hill ever hides the tank or a project.
+- `sampleGround(x, z)` → `{ height, normal }` is the single source of truth for how high the ground is; the tank, placement, shells and buildings all use it. It looks up the drawn triangle under the point in a grid (`heightGrid.ts`), and the tank asks more than a thousand times a frame, so it must stay cheap and allocate nothing.
+- **Colours** (`groundPaint.ts`): one per facet, richer in the hollows, drier on the hilltops, bare earth on steep banks. Roads, lots and beach have sharp edges from a distance texture.
+- **Border.** A thick cream dashed line lies over the ground at `WORLD_BOUND`, and on the map. The country goes on beyond it, with hills and woods (`edge.ts`).
 - What the tank feels is one height (`tank/surface.ts`): the ground, the rocks on it, and `ctx.bumps`, the heaps left by wrecks. A heap that appears under the tank rises in 0.35 s.
 - World bounds: the tank slows to a stop at |x|, |z| = `WORLD_BOUND`, without a jolt and without shaking.
 
@@ -75,24 +79,20 @@ Asset notes for the implementer:
 ### 5.3 Procedural placement (seeded)
 - `util/rng.ts`: mulberry32 PRNG. Seed = `?seed=` URL param if present, else `Math.floor(Math.random() * 1e9)`. Show the seed bottom-corner of the HUD as `world #123456789` (clicking it copies a shareable URL).
 - Placement runs once at load, entirely from the PRNG, in this order:
-  1. **POIs** (all entries in `data/projects.ts`, 6 total): rejection-sample positions with constraints — within |x|,|z| ≤ 40; ≥ 12 units from spawn (origin); ≥ 22 units apart from each other; ground height > −0.9 (not in the lake or on the beach); slope < ~15° (compare 4-corner sample spread). ≤ 200 attempts each, then relax distances by 20% and retry (guarantees termination).
-  2. **Decoration** (`world/scenery/layout.ts`): a kampung along the roads with houses, stalls, vehicles, lamps and power poles with cables, then trees, bushes and rocks. Never on a road or a lot, and nothing tall between the camera and a project.
+  1. **Sites** (`getGameSites()`), spread as evenly as the land allows: within 48 of the spawn and at least `POI_MIN_FROM_SPAWN` from it, each at least `SITE_MIN_SPACING` from the next, off the lake, the beach, the terraces and steep ground. The first is about 15 units from the spawn. If none fits, the slope limit is relaxed and the search repeats.
+  2. **Roads** (`world/roads.ts`): from every site to the network by the cheapest way, where climbing costs extra, and up to three loops. Then the earthworks (§5.1).
+  3. **Decoration** (`world/scenery/layout.ts`): a kampung along the roads with houses, stalls, vehicles, lamps and power poles with cables, then trees, bushes and rocks. Never on a road or a lot, and nothing tall between the camera and a project.
 - **Tanks on display** (`world/scenery/parade.ts`): a heavy tank and a tank destroyer stand side by side on concrete slabs with rope and a sign, beside Commander HQ. Their ground is chosen before all other decoration, on every seed: the nearest level place beside the building that is off the roads and the lots and hides no project.
 - Rocks are ground to drive over; only boulders register colliders (§5.2).
 - Same seed ⇒ identical world (acceptance test).
 
-### 5.4 Water simulation
-The `water` mesh's vertices are animated on the CPU each frame (511 verts — trivial cost):
+### 5.4 Water (`world/water.ts`)
+One flat, still sheet; everything that moves is in its shader. No second render of the scene, so phones manage it.
 
-```
-y(v, t) = WATER_LEVEL
-        + Σ ambient: aᵢ · sin(kᵢ·(v.x·dᵢ.x + v.z·dᵢ.z) + t·ωᵢ)      // 3 waves, aᵢ ≈ 0.04–0.07, different directions
-        + Σ ripples: A·e^(−1.8·age)·e^(−0.18·r)·sin(6·r − 8·age)     // r = dist(v, source), source dies at age > 2.5s
-```
-
-- Ripple sources: array capped at 12 (oldest evicted). Spawned by (a) tank moving in water — one source at the hull every 0.25 s, A ≈ 0.12; (b) projectile water impact — one source, A ≈ 0.5, plus splash FX (§6.3).
-- After displacement: `geometry.computeVertexNormals()`, material `flatShading: true` — faceted waves match the art style.
-- Keep the imported `MeshStandardMaterial` (transparent, opacity ~0.85 from the GLB); just enable flatShading and mark `position` attribute + normals for update.
+- **Waves**: a tiling texture of wave slopes, scrolled in several directions, tilts the normal. The sky is reflected by angle (Fresnel) and the sun glitters along the crests.
+- **Depth**: a map of the lakebed gives the depth. The bed shows in the shallows, and the middle is deep blue.
+- **Foam** breathes along the shore and the islet, and lies around the tank's hull.
+- **Rings**: up to 12 sources (oldest evicted), each living 3 s, spread as rings in the normal and catch the light. They come from (a) the tank moving in water, every 0.25 s, A ≈ 0.12; (b) a shell's impact, A ≈ 0.5, plus splash FX (§6.3).
 
 ### 5.5 Projectiles
 - SPACE (edge-triggered, 0.6 s cooldown) spawns a shell (small stretched sphere, pooled ×6) at the `muzzle` node's world position, velocity 30 units/s along muzzle direction + slight gravity (−9 y/s²) for an arc.
@@ -244,7 +244,7 @@ Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow 
 
 - **Controls**, top left: key caps `W A S D` **Drive**, left and right arrows **Turret**, `Space` **Fire**, `Esc` **Menu**, and below them the link `Résumé page` with a page icon. After the first shot the plate folds to a `Controls` button, which shows the keys again (then `Hide controls`), and the link. The link is always one tap away. On touch it reads `Left stick` **Drive**, `Drag right side` **Turret**, `Red button` **Fire**; the words are hidden while the intro says the same, and after the first shot only the link stays.
 - **Sites**, under the map: `Stage <seed>` (click = copy shareable URL, flash "copied!"), `n/N`, and one pixel house per site in rows of five. A house lights up and hops once when a site is visited; if a card is open, it hops when the card closes. Its accessible text is `n of N sites visited`.
-- **Map**, top right: round, heading up, the real terrain and roads in flat colours. Red marks are sites, yellow ones visited; projects are dots, landmarks are diamonds. A site beyond the edge is an arrow on the rim. The navy arrow is the tank, `N` is north.
+- **Map**, top right: round, heading up, the real terrain and roads in flat colours, the higher the lighter, with the lake and the dashed border. Red marks are sites, yellow ones visited; projects are dots, landmarks are diamonds. A site beyond the edge is an arrow on the rim. The navy arrow is the tank, `N` is north.
 - **Sound** and **pause**: two square buttons next to the map. The second opens the pause menu (§8.6).
 - Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). On upright phones the two buttons are under the map.
 
@@ -291,11 +291,13 @@ src/
 ├─ ui/transmission.ts, ui/holdFire.ts → ui/radio.ts   # transmission toasts, hold-fire warning, finale card (§8.5)
 ├─ config.ts             # every tunable named in this PRD (speeds, radii, wave params…)
 ├─ input.ts              # key state Set + edge-trigger helper; "paused" flag popup/dialog can set
-├─ camera.ts             # isometric follow: PerspectiveCamera fov 20, offset ≈ (22, 28, 22), lerped
+├─ camera.ts             # isometric follow, fov 20, CAMERA_OFFSET, lerped; the height on a slow spring, so bumps rock the tank and not the picture
 ├─ util/rng.ts           # mulberry32, seed from URL/random
 ├─ util/assets.ts        # GLTFLoader + LoadingManager wrapper; loads all GLBs, exposes by name
-├─ world/terrain.ts      # terrain mesh, sampleGround(x, z), world bounds
-├─ world/water.ts        # §5.4 sim: ambient waves, ripple sources, addRipple(x, z, A)
+├─ world/terrain.ts      # the ground: mesh, sampleGround(x, z), prepare (roads, lots), finish (floors, paint)
+├─ world/landform.ts     # the natural land from the seed · world/lattice.ts: its vertices
+├─ world/earthworks.ts   # level lots and floors, graded roads, banks
+├─ world/water.ts        # the lake (§5.4), addRipple(x, z, A)
 ├─ world/scatter.ts      # §5.3 seeded placement of POIs; collider registry
 ├─ world/scenery/        # §5.3 decoration and §5.7 destruction: catalog (what each kind takes), layout,
 │                        #   parade (tanks on display), wrecks, ruins, wires, debris, puffs

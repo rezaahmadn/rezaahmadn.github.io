@@ -4,10 +4,7 @@
  *   scene(key) → the shared loaded gltf.scene (do not mutate for reuse)
  *   clone(key) → a deep copy (.clone(true)) for independent placement
  *
- * Note: the terrain file contains BOTH the 'terrain' and 'water' meshes,
- * so both live inside scene('terrain').
- *
- * Every static model (all but the animated tank, the terrain/water and the scenery) is baked
+ * Every static model (all but the animated tank and the scenery) is baked
  * on load into a single vertex-coloured mesh (util/bake.ts), so each placed
  * clone costs one draw call instead of one per exported part.
  */
@@ -18,12 +15,11 @@ import type { AssetKey, AssetLibrary } from '../types';
 import { getGameSites, type Site } from '../data/sites';
 import { bakeStatic } from './bake';
 
-/** Kept exactly as loaded: animated nodes (tank), split meshes (terrain/water), many models in one file (scenery). */
-const UNBAKED: ReadonlySet<AssetKey> = new Set<AssetKey>(['tank', 'terrain', 'scenery']);
+/** Kept exactly as loaded: animated nodes (tank), many models in one file (scenery). */
+const UNBAKED: ReadonlySet<AssetKey> = new Set<AssetKey>(['tank', 'scenery']);
 
 const FILES: Record<AssetKey, string> = {
   tank: 'low-poly-tank.glb',
-  terrain: 'low-poly-terrain.glb',
   'wrecked-building': 'wrecked-building.glb',
   'low-poly-house': 'low-poly-house.glb',
   scenery: 'scenery.glb',

@@ -19,7 +19,7 @@ export function segmentRoads(segments: readonly Segment[], width = 4): RoadNet {
 }
 
 /** A few crossing roads over the whole world. */
-export const CROSSROADS = segmentRoads([[-46, -8, 46, 20], [20, -46, -24, 46], [-10, -46, -46, 30]]);
+export const CROSSROADS = segmentRoads([[-62, -8, 62, 24], [24, -62, -30, 62], [-10, -62, -62, 40]]);
 
 /** Every site joined to the nearest one already on the network, from the spawn outward. */
 export function siteRoads(spots: readonly PoiSpot[], width = 4): RoadNet {

@@ -1,24 +1,15 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as THREE from 'three';
-import { createTerrain } from '../src/world/terrain';
+import { LAKE_CENTER, WATER_LEVEL, WORLD_SIZE } from '../src/config';
 import { makeRng } from '../src/util/rng';
-import type { AssetLibrary, TerrainSystem } from '../src/types';
-import { loadGlb } from './helpers/glb';
+import { preparedWorldFactory, type PreparedWorld } from './helpers/fakeContext';
 
-/**
- * The grid-accelerated sampleGround must agree with the straight-down raycast
- * it replaced, on the real terrain (grass + sand lakebed primitives).
- */
+/** The grid behind sampleGround must agree with a straight-down raycast on what is drawn. */
 describe('terrain sampleGround (grid) matches a downward raycast', () => {
-  let terrain: TerrainSystem;
-  let groundMeshes: THREE.Mesh[];
+  let world: PreparedWorld;
 
   beforeAll(async () => {
-    const group = await loadGlb('low-poly-terrain.glb');
-    const assets: AssetLibrary = { scene: () => group, clone: () => group.clone(true) };
-    const scene = new THREE.Scene();
-    terrain = createTerrain(scene, assets);
-    groundMeshes = scene.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
+    world = (await preparedWorldFactory())(7);
   });
 
   it('returns the same height and normal at random points across the map', () => {
@@ -26,36 +17,30 @@ describe('terrain sampleGround (grid) matches a downward raycast', () => {
     const raycaster = new THREE.Raycaster();
     const down = new THREE.Vector3(0, -1, 0);
     const origin = new THREE.Vector3();
-    let compared = 0;
 
     for (let i = 0; i < 400; i++) {
-      const x = (rng() * 2 - 1) * 49;
-      const z = (rng() * 2 - 1) * 49;
+      const x = (rng() - 0.5) * WORLD_SIZE * 0.99;
+      const z = (rng() - 0.5) * WORLD_SIZE * 0.99;
       raycaster.set(origin.set(x, 50, z), down);
-      const hits = raycaster.intersectObjects(groundMeshes, false);
-      const s = terrain.sampleGround(x, z);
-      if (hits.length === 0) {
-        expect(s.height).toBe(0);
-        continue;
-      }
-      const hit = hits[0];
+      const [hit] = raycaster.intersectObject(world.terrain.mesh, true);
+      const s = world.terrain.sampleGround(x, z);
       expect(s.height).toBeCloseTo(hit.point.y, 4);
-      const n = hit.face!.normal.clone().transformDirection(hit.object.matrixWorld);
-      expect(s.normal.x).toBeCloseTo(n.x, 4);
-      expect(s.normal.y).toBeCloseTo(n.y, 4);
-      expect(s.normal.z).toBeCloseTo(n.z, 4);
-      compared++;
+      expect(s.normal.x).toBeCloseTo(hit.face!.normal.x, 4);
+      expect(s.normal.y).toBeCloseTo(hit.face!.normal.y, 4);
+      expect(s.normal.z).toBeCloseTo(hit.face!.normal.z, 4);
     }
-    expect(compared).toBeGreaterThan(350);
   });
 
   it('sees the lakebed below the water line and dry land at spawn', () => {
-    expect(terrain.sampleGround(-25, -20).height).toBeLessThan(-1.2);
+    const { terrain } = world;
+    let bed = Infinity;
+    for (let d = -9; d <= 9; d += 3) bed = Math.min(bed, terrain.sampleGround(LAKE_CENTER.x + d, LAKE_CENTER.z).height);
+    expect(bed).toBeLessThan(WATER_LEVEL - 1);
     expect(terrain.sampleGround(0, 0).height).toBeGreaterThan(-0.9);
   });
 
   it('falls back to flat ground off the mesh', () => {
-    const s = terrain.sampleGround(500, 500);
+    const s = world.terrain.sampleGround(5 * WORLD_SIZE, 5 * WORLD_SIZE);
     expect(s.height).toBe(0);
     expect(s.normal.y).toBe(1);
   });

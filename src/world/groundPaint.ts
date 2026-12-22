@@ -1,20 +1,22 @@
 /**
  * groundPaint.ts — the colours of the ground: grass, beach, roads and lots.
  *
- * Broad areas (grass tones, the beach line) are vertex attributes, so they keep
- * the low-poly facets. Everything with a sharp edge (asphalt, road paint, lots)
+ * Broad areas (grass tones, bare earth on steep banks, the beach line) are vertex
+ * attributes, so they keep the low-poly facets. Everything with a sharp edge (asphalt, road paint, lots)
  * is stored as a signed distance to that edge in one small texture over the
  * map, a channel per shape, and the ground's shader cuts the shape out at the
  * zero line. The edges stay crisp at any zoom, which a painted picture of the
- * same size would not.
+ * same size would not. The dashed line at the map's border needs no picture: the
+ * shader works it out from the position.
  */
 
 import * as THREE from 'three';
 import type { PoiSpot } from '../types';
 import type { PoiBuilding } from '../data/projects';
-import { SITE_LOT_RADIUS, WATER_LEVEL, WORLD_SIZE } from '../config';
+import { SITE_LOT_RADIUS, WATER_LEVEL, WORLD_BOUND } from '../config';
+import { PADDY_STEP } from './landform';
 import { noise, smoothstep } from './noise';
-import type { Point, RoadLayout, RoadPath } from './roads';
+import { ROADS_REACH, type Point, type RoadLayout, type RoadPath } from './roads';
 
 // --- Colours -------------------------------------------------------------------
 
@@ -24,6 +26,11 @@ const GRASS = hex(0x7ea04a);
 const GRASS_LUSH = hex(0x6b9040);
 const GRASS_PALE = hex(0x9fae58);
 const GRASS_DRY = hex(0xc4b472);
+const GRASS_HOLLOW = hex(0x4f8238);
+const EARTH = hex(0xa67c4f);
+const EARTH_DARK = hex(0x8a6340);
+const PADDY = hex(0x70a63a);
+const PADDY_RIPE = hex(0xa3b24a);
 
 export const GROUND_COLORS = {
   sand: hex(0xe3c88f),
@@ -38,16 +45,26 @@ export const GROUND_COLORS = {
   paving: hex(0xc2b295),
   pavingJoint: hex(0xa39478),
   kerb: hex(0x4c4a4c),
+  border: hex(0xfff6df),
+  borderEdge: hex(0x5d5a3c),
 } as const;
 
-/** Grass colour at (x, z): lush, pale and dry patches over a middle green. */
-export function grassTone(x: number, z: number, seed: number, out: THREE.Color): THREE.Color {
+/** Rise over run from which grass gives way to bare earth. */
+export const BARE_SLOPE = 0.6;
+
+/**
+ * Grass colour at (x, z), `height` up: lush, pale and dry patches over a middle
+ * green, richer in the hollows and drier on the hilltops.
+ */
+export function grassTone(x: number, z: number, height: number, seed: number, out: THREE.Color): THREE.Color {
   const broad = noise(x, z, 17, seed) * 0.7 + noise(x, z, 6, seed + 1) * 0.3;
   const dry = noise(x, z, 13, seed + 2) * 0.7 + noise(x, z, 4, seed + 3) * 0.3;
   out.copy(GRASS);
   out.lerp(GRASS_LUSH, smoothstep(0.52, 0.7, broad));
   out.lerp(GRASS_PALE, smoothstep(0.46, 0.3, broad));
-  return out.lerp(GRASS_DRY, 0.85 * smoothstep(0.6, 0.76, dry));
+  out.lerp(GRASS_HOLLOW, 0.6 * smoothstep(0.5, -0.5, height));
+  const top = smoothstep(2.2, 6.5, height);
+  return out.lerp(GRASS_DRY, Math.min(0.9, 0.85 * smoothstep(0.6, 0.76, dry + 0.14 * top) + 0.42 * top));
 }
 
 // --- Lots ------------------------------------------------------------------------
@@ -185,8 +202,10 @@ function kerbBlocks({ position: p, yaw }: PoiSpot): Stripe[] {
 
 // --- The distance texture --------------------------------------------------------------
 
+/** The texture covers the part of the map that has roads and lots, this far from the middle. */
+const MASK_HALF = ROADS_REACH + 1;
 const MASK_SIZE = 1024;
-const TEXEL = WORLD_SIZE / MASK_SIZE;
+const TEXEL = (2 * MASK_HALF) / MASK_SIZE;
 /** Distances are stored from −RANGE to +RANGE units. */
 const RANGE = 2;
 const enum Channel { Road, Stripe, Dirt, Paving }
@@ -195,8 +214,8 @@ const enum Channel { Road, Stripe, Dirt, Paving }
 const FILLET = 1.3;
 const ROUGH_EDGE = 0.16;
 
-const texelAt = (v: number): number => Math.floor((v + WORLD_SIZE / 2) / TEXEL);
-const worldAt = (t: number): number => (t + 0.5) * TEXEL - WORLD_SIZE / 2;
+const texelAt = (v: number): number => Math.floor((v + MASK_HALF) / TEXEL);
+const worldAt = (t: number): number => (t + 0.5) * TEXEL - MASK_HALF;
 
 /** Visit the texels within `reach` of the box (x0, z0)–(x1, z1). */
 function forTexels(
@@ -268,7 +287,10 @@ export function paintMask(roads: RoadLayout, spots: readonly PoiSpot[], seed: nu
   for (const spot of spots) {
     const { x, z } = spot.position;
     const dirt = DIRT_LOTS.has(spot.site.building);
-    forTexels(x, z, x, z, SITE_LOT_RADIUS + 0.6 + RANGE, (t, wx, wz) => {
+    const reach = SITE_LOT_RADIUS + 0.6 + RANGE;
+    forTexels(x, z, x, z, reach, (t, wx, wz) => {
+      const out = (wx - x) ** 2 + (wz - z) ** 2;
+      if (out > reach * reach) return;
       const d = octagon(wx, wz, spot) + (dirt ? (noise(wx, wz, 1.6, seed) - 0.5) * 0.5 : 0);
       const at = t * 4 + (dirt ? Channel.Dirt : Channel.Paving);
       data[at] = Math.min(data[at], encode(d));
@@ -291,6 +313,15 @@ export function paintMask(roads: RoadLayout, spots: readonly PoiSpot[], seed: nu
   texture.needsUpdate = true;
   return texture;
 }
+
+// --- The border --------------------------------------------------------------------------
+
+/** Dashes along the line where the tank stops, with a dash round every corner. */
+const BORDER_DASHES = 28;
+const BORDER_PITCH = (2 * WORLD_BOUND) / BORDER_DASHES;
+const BORDER_HALF_DASH = BORDER_PITCH * 0.31;
+const BORDER_HALF_WIDTH = 0.36;
+const BORDER_EDGE = 0.13;
 
 // --- The material -----------------------------------------------------------------------
 
@@ -316,7 +347,7 @@ const PAINT = /* glsl */ `
   c = mix(c, sandWet, inside(-depth - 0.16, max(fwidth(depth), 1e-4)));
   c = mix(c, lakebed, smoothstep(0.0, 1.4, depth));
 
-  vec4 m = (texture2D(mask, vGround.xz / ${WORLD_SIZE.toFixed(1)} + 0.5) - 0.5) * ${(2 * RANGE).toFixed(1)};
+  vec4 m = (texture2D(mask, vGround.xz / ${(2 * MASK_HALF).toFixed(2)} + 0.5) - 0.5) * ${(2 * RANGE).toFixed(1)};
   c = mix(c, shoulder, inside(m.r - 0.45, px));
   c = mix(c, asphaltWorn, inside(m.r, px));
   c = mix(c, asphalt, inside(m.r + 0.28, px));
@@ -330,6 +361,14 @@ const PAINT = /* glsl */ `
   c = mix(c, pavingJoint, inside(max(min(slab.x, slab.y) - 0.05, m.a + 0.4), px));
 
   c = mix(c, roadPaint, 0.92 * inside(m.g, px));
+
+  vec2 fromLine = abs(vGround.xz) - ${WORLD_BOUND.toFixed(1)};
+  float across = max(fromLine.x, fromLine.y);
+  float along = fromLine.x > fromLine.y ? vGround.z : vGround.x;
+  along = abs(fract((along + ${WORLD_BOUND.toFixed(1)}) / ${BORDER_PITCH.toFixed(5)} + 0.5) - 0.5) * ${BORDER_PITCH.toFixed(5)};
+  float dash = max(abs(across) - ${BORDER_HALF_WIDTH.toFixed(2)}, along - ${BORDER_HALF_DASH.toFixed(3)});
+  c = mix(c, borderEdge, 0.75 * inside(dash - ${BORDER_EDGE.toFixed(2)}, px));
+  c = mix(c, border, inside(dash, px));
   diffuseColor.rgb = c;
 }`;
 
@@ -348,15 +387,35 @@ export function createGroundMaterial(mask: THREE.Texture): THREE.Material {
   return material;
 }
 
-/** Per-facet grass colours for a non-indexed ground geometry. */
-export function paintFacets(positions: Float32Array, seed: number): Float32Array {
+/** Per-facet colours of the open ground for non-indexed triangles that face up. */
+export function paintFacets(
+  positions: Float32Array,
+  seed: number,
+  { paddy = () => 0, bareSlope = BARE_SLOPE }: { paddy?: (x: number, z: number) => number; bareSlope?: number } = {},
+): Float32Array {
   const colors = new Float32Array(positions.length);
   const tone = new THREE.Color();
   for (let f = 0; f < positions.length; f += 9) {
-    const x = (positions[f] + positions[f + 3] + positions[f + 6]) / 3;
-    const z = (positions[f + 2] + positions[f + 5] + positions[f + 8]) / 3;
-    grassTone(x, z, seed, tone).multiplyScalar(0.95 + 0.1 * noise(x * 7, z * 7, 1, seed + 4));
-    for (let v = 0; v < 9; v += 3) colors.set([tone.r, tone.g, tone.b], f + v);
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = positions.subarray(f, f + 9);
+    const x = (ax + bx + cx) / 3;
+    const y = (ay + by + cy) / 3;
+    const z = (az + bz + cz) / 3;
+    const flat = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    const slope = Math.hypot((by - ay) * (cz - az) - (bz - az) * (cy - ay), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / flat;
+
+    grassTone(x, z, y, seed, tone);
+    if (paddy(x, z) > 0.5) {
+      // Every field is of one ripeness, up to the bank that a facet makes where it climbs.
+      const climb = Math.max(ay, by, cy) - Math.min(ay, by, cy);
+      const field = Math.round(Math.min(ay, by, cy) / PADDY_STEP);
+      if (climb > PADDY_STEP * 0.4) tone.copy(EARTH_DARK);
+      else tone.copy(PADDY).lerp(PADDY_RIPE, noise(field, 3, 1, seed + 6));
+    } else {
+      const bare = smoothstep(bareSlope * 0.85, bareSlope * 1.5, slope + 0.2 * (noise(x, z, 5, seed + 5) - 0.6));
+      tone.lerp(EARTH, 0.9 * bare);
+    }
+    tone.multiplyScalar(0.95 + 0.1 * noise(x * 7, z * 7, 1, seed + 4));
+    for (let v = 0; v < 9; v += 3) tone.toArray(colors, f + v);
   }
   return colors;
 }

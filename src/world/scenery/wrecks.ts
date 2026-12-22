@@ -13,7 +13,7 @@ import type { Bump, GameContext } from '../../types';
 import { createBatch, type Batch } from './batch';
 import type { Footprint } from './footprint';
 import { sceneryMaterials } from './models';
-import { onSlope, type LiveProp } from './prop';
+import { onSlope, SLOPE_REACH, type LiveProp } from './prop';
 
 /** Share of its height a wreck can lose under the tank. */
 const FLATTEN = 0.84;
@@ -227,7 +227,7 @@ export function createWrecks(ctx: GameContext, props: readonly LiveProp[], model
       w.spin *= ease;
     }
     p.y = ctx.sampleGround(p.x, p.z).height + w.hop;
-    onSlope(ctx, p.x, p.z, p.yaw, p.base);
+    onSlope(ctx, p.x, p.z, p.yaw, p.spec.room * p.scale * SLOPE_REACH, p.base);
     return true;
   }
 

@@ -4,8 +4,9 @@
  * Heading up, like a car's sat-nav: the tank sits at the centre pointing up and
  * the world turns around it.
  *   - the ground is a picture of the whole world, painted once in flat colours
- *     from ctx.sampleGround with the roads on top, then drawn each frame under a
- *     translate(to tank) + rotate(to heading) transform;
+ *     from ctx.sampleGround, the higher the lighter, with the roads on top, then
+ *     drawn each frame under a translate(to tank) + rotate(to heading) transform;
+ *   - a dashed line runs where the tank has to stop, darker ground beyond it;
  *   - every site is a red mark, yellow once visited: a dot for a project, a
  *     diamond for a landmark. A site beyond the map's edge shows as an arrow on
  *     the rim pointing the way there;
@@ -16,11 +17,12 @@
 
 import * as THREE from 'three';
 import type { GameContext, MinimapSystem, PlacedPOI } from '../types';
-import { WORLD_SIZE, WATER_LEVEL } from '../config';
+import { WATER_LEVEL, WORLD_BOUND, WORLD_SIZE } from '../config';
 import type { RoadLayout } from '../world/roads';
 
-/** Ground samples along each side of the world, taken once. */
-const GRID = 200;
+/** World units between ground samples, taken once. */
+const CELL = 0.7;
+const GRID = Math.round(WORLD_SIZE / CELL);
 const PPU = 5; // px per world unit in the picture of the world
 /** World units from the tank to the rim (the map's zoom). */
 const VIEW_RADIUS = 50;
@@ -28,11 +30,18 @@ const VIEW_RADIUS = 50;
 const HALF_WORLD = WORLD_SIZE / 2;
 /** Ground this close above the water is drawn as beach. */
 const BEACH_RISE = 0.45;
-/** Wider than life, so that roads read at this scale. */
+/** Wider than life, so that roads and the border read at this scale. */
 const ROAD_WIDTH = 3.4;
+const BORDER_WIDTH = 1.3;
+const BORDER_DASH = [5, 3.25];
+/** Steeper ground than this (the normal's y) is drawn dark. */
+const BANK_NORMAL = 0.93;
 
 const COLOR = {
-  grass: '#5cc04b',
+  /** Ground from each height up. */
+  land: [[-Infinity, '#4db547'], [0.6, '#5cc04b'], [2, '#78cb50'], [3.6, '#9bd45a']] as const,
+  bank: '#3f9c3f',
+  beyond: '#3d9444',
   sand: '#f2d684',
   water: '#3bb5f0',
   road: '#fffaf0',
@@ -79,16 +88,21 @@ export function createMinimap(
   function paintWorld(c: HTMLCanvasElement): void {
     const w = c.getContext('2d');
     if (!w) throw new Error('[minimap] world 2D context unavailable');
-    w.fillStyle = COLOR.grass;
+    w.fillStyle = COLOR.beyond;
     w.fillRect(0, 0, c.width, c.height);
 
-    const cell = WORLD_SIZE / GRID;
+    const px = (v: number): number => (v + HALF_WORLD) * PPU;
     for (let j = 0; j < GRID; j++) {
       for (let i = 0; i < GRID; i++) {
-        const h = ctx.sampleGround(-HALF_WORLD + (i + 0.5) * cell, -HALF_WORLD + (j + 0.5) * cell).height;
-        if (h >= WATER_LEVEL + BEACH_RISE) continue;
-        w.fillStyle = h < WATER_LEVEL ? COLOR.water : COLOR.sand;
-        w.fillRect(i * cell * PPU, j * cell * PPU, cell * PPU + 0.5, cell * PPU + 0.5);
+        const x = -HALF_WORLD + (i + 0.5) * CELL;
+        const z = -HALF_WORLD + (j + 0.5) * CELL;
+        if (Math.max(Math.abs(x), Math.abs(z)) > WORLD_BOUND) continue;
+        const { height, normal } = ctx.sampleGround(x, z);
+        if (height < WATER_LEVEL) w.fillStyle = COLOR.water;
+        else if (height < WATER_LEVEL + BEACH_RISE) w.fillStyle = COLOR.sand;
+        else if (normal.y < BANK_NORMAL) w.fillStyle = COLOR.bank;
+        else for (const [from, tone] of COLOR.land) if (height >= from) w.fillStyle = tone;
+        w.fillRect(px(x - CELL / 2), px(z - CELL / 2), CELL * PPU + 0.5, CELL * PPU + 0.5);
       }
     }
 
@@ -98,9 +112,17 @@ export function createMinimap(
     w.lineWidth = ROAD_WIDTH * PPU;
     for (const { points } of roads?.paths ?? []) {
       w.beginPath();
-      for (const p of points) w.lineTo((p.x + HALF_WORLD) * PPU, (p.z + HALF_WORLD) * PPU);
+      for (const p of points) w.lineTo(px(p.x), px(p.z));
       w.stroke();
     }
+
+    w.strokeStyle = COLOR.white;
+    w.lineWidth = BORDER_WIDTH * PPU;
+    w.lineCap = 'butt';
+    w.setLineDash(BORDER_DASH.map((d) => d * PPU));
+    // A dash turns every corner, as on the ground.
+    w.lineDashOffset = (BORDER_DASH[0] / 2) * PPU;
+    w.strokeRect(px(-WORLD_BOUND), px(-WORLD_BOUND), 2 * WORLD_BOUND * PPU, 2 * WORLD_BOUND * PPU);
   }
 
   // --- Dynamic layer -------------------------------------------------------
@@ -156,8 +178,8 @@ export function createMinimap(
     const cos = Math.cos(theta);
     const sin = Math.sin(theta);
 
-    // The corners are cut off by hud.css. Ground beyond the world is grass.
-    g!.fillStyle = COLOR.grass;
+    // The corners are cut off by hud.css.
+    g!.fillStyle = COLOR.beyond;
     g!.fillRect(0, 0, size, size);
     g!.save();
     g!.translate(R, R);

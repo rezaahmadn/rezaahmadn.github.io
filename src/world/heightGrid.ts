@@ -1,24 +1,18 @@
 /**
  * heightGrid.ts — a uniform xz grid over the terrain's triangles, so a ground
  * sample tests only the handful of triangles under (x, z) instead of raycasting
- * every one of the ~17k terrain faces.
+ * every one of the ~32k terrain faces. The tank asks over a thousand times a frame.
  *
- * Semantics match a straight-down raycast from above against front faces:
- *   - only upward-facing triangles count (a FrontSide raycast culls the rest);
- *   - when several surfaces overlap (grass over the sand lakebed), the highest
- *     one wins — it is the first thing a downward ray hits;
- *   - the normal is the hit face's world-space normal;
- *   - off the mesh there is no hit (the caller decides the fallback).
+ * The triangles face up and none lies over another, so the first one found under a
+ * point is the answer, the same as for a straight-down raycast: its height there and
+ * its world-space normal. Off the mesh there is no hit (the caller decides the
+ * fallback).
  */
 
-import * as THREE from 'three';
-
-/** Grid resolution per axis. 64² cells over the 100-unit terrain ≈ 1.6 units each. */
-const GRID_CELLS = 64;
-/** Barycentric slack so points exactly on a shared edge still register a hit. */
-const EDGE_EPS = 1e-7;
-/** Triangles flatter than this in xz (near-vertical walls) can't be stood on. */
-const MIN_XZ_AREA = 1e-9;
+/** Grid resolution per axis: about 1.5 units over the ground. */
+const GRID_CELLS = 96;
+/** Slack, in square units, so points exactly on a shared edge still register a hit. */
+const EDGE_EPS = 1e-6;
 
 export interface HeightHit {
   height: number;
@@ -28,44 +22,12 @@ export interface HeightHit {
 }
 
 export interface HeightGrid {
-  /** Topmost upward-facing surface under (x, z), or null when off the mesh. */
+  /** The surface under (x, z), or null when off the mesh. */
   sample(x: number, z: number): HeightHit | null;
 }
 
-/** Collect every upward-facing world-space triangle as [ax,ay,az,bx,by,bz,cx,cy,cz]. */
-function collectTriangles(meshes: readonly THREE.Mesh[]): Float32Array {
-  const out: number[] = [];
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  const ab = new THREE.Vector3();
-  const ac = new THREE.Vector3();
-
-  for (const mesh of meshes) {
-    mesh.updateMatrixWorld(true);
-    const pos = mesh.geometry.getAttribute('position');
-    const index = mesh.geometry.getIndex();
-    const count = index ? index.count : pos.count;
-    for (let i = 0; i + 2 < count; i += 3) {
-      const ia = index ? index.getX(i) : i;
-      const ib = index ? index.getX(i + 1) : i + 1;
-      const ic = index ? index.getX(i + 2) : i + 2;
-      a.fromBufferAttribute(pos, ia).applyMatrix4(mesh.matrixWorld);
-      b.fromBufferAttribute(pos, ib).applyMatrix4(mesh.matrixWorld);
-      c.fromBufferAttribute(pos, ic).applyMatrix4(mesh.matrixWorld);
-      // World-space face normal y > 0 ⇔ the face points up (front face hit from above).
-      ab.subVectors(b, a);
-      ac.subVectors(c, a);
-      const ny = ab.z * ac.x - ab.x * ac.z;
-      if (ny <= 0) continue;
-      out.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-    }
-  }
-  return new Float32Array(out);
-}
-
-export function createHeightGrid(meshes: readonly THREE.Mesh[]): HeightGrid {
-  const tris = collectTriangles(meshes);
+/** `tris` holds world-space triangles as [ax,ay,az,bx,by,bz,cx,cy,cz]. */
+export function createHeightGrid(tris: Float32Array): HeightGrid {
   const triCount = tris.length / 9;
 
   // --- Bounds ---------------------------------------------------------------
@@ -124,54 +86,37 @@ export function createHeightGrid(meshes: readonly THREE.Mesh[]): HeightGrid {
   function sample(x: number, z: number): HeightHit | null {
     if (x < minX || x > maxX || z < minZ || z > maxZ) return null;
     const cell = cellZ(z) * GRID_CELLS + cellX(x);
-    let best = -Infinity;
-    let bestTri = -1;
 
     for (let k = starts[cell]; k < starts[cell + 1]; k++) {
       const o = cellTris[k] * 9;
       const ax = tris[o];
       const az = tris[o + 2];
-      const e1x = tris[o + 3] - ax;
-      const e1z = tris[o + 5] - az;
-      const e2x = tris[o + 6] - ax;
-      const e2z = tris[o + 8] - az;
-      const det = e1x * e2z - e2x * e1z;
-      if (Math.abs(det) < MIN_XZ_AREA) continue;
       const px = x - ax;
       const pz = z - az;
-      const u = (px * e2z - e2x * pz) / det;
-      const v = (e1x * pz - px * e1z) / det;
-      if (u < -EDGE_EPS || v < -EDGE_EPS || u + v > 1 + EDGE_EPS) continue;
+      const e1x = tris[o + 3] - ax;
+      const e1z = tris[o + 5] - az;
+      // Facing up, the cross product of the edges is negative in xz; so are u and v times it.
+      const v = e1x * pz - px * e1z;
+      if (v > EDGE_EPS) continue;
+      const e2x = tris[o + 6] - ax;
+      const e2z = tris[o + 8] - az;
+      const u = px * e2z - e2x * pz;
+      const det = e1x * e2z - e2x * e1z;
+      if (u > EDGE_EPS || u + v < det - EDGE_EPS) continue;
+
       const ay = tris[o + 1];
-      const h = ay + u * (tris[o + 4] - ay) + v * (tris[o + 7] - ay);
-      if (h > best) {
-        best = h;
-        bestTri = o;
-      }
+      const e1y = tris[o + 4] - ay;
+      const e2y = tris[o + 7] - ay;
+      const nx = e1y * e2z - e1z * e2y;
+      const nz = e1x * e2y - e1y * e2x;
+      const len = Math.sqrt(nx * nx + det * det + nz * nz);
+      hit.height = ay + (u * e1y + v * e2y) / det;
+      hit.nx = nx / len;
+      hit.ny = -det / len;
+      hit.nz = nz / len;
+      return hit;
     }
-
-    if (bestTri < 0) return null;
-
-    const o = bestTri;
-    const e1x = tris[o + 3] - tris[o];
-    const e1y = tris[o + 4] - tris[o + 1];
-    const e1z = tris[o + 5] - tris[o + 2];
-    const e2x = tris[o + 6] - tris[o];
-    const e2y = tris[o + 7] - tris[o + 1];
-    const e2z = tris[o + 8] - tris[o + 2];
-    let nx = e1y * e2z - e1z * e2y;
-    let ny = e1z * e2x - e1x * e2z;
-    let nz = e1x * e2y - e1y * e2x;
-    const len = Math.hypot(nx, ny, nz) || 1;
-    nx /= len;
-    ny /= len;
-    nz /= len;
-
-    hit.height = best;
-    hit.nx = nx;
-    hit.ny = ny;
-    hit.nz = nz;
-    return hit;
+    return null;
   }
 
   return { sample };

@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import type { Site } from './data/sites';
+import type { Layout } from './world/scenery/layout';
 import type { Rocks } from './world/rocks';
 
 // ---------------------------------------------------------------------------
@@ -71,7 +72,6 @@ export interface PoiSpot {
 
 export type AssetKey =
   | 'tank'
-  | 'terrain'
   | 'wrecked-building'
   | 'low-poly-house'
   | 'scenery';
@@ -170,6 +170,7 @@ export interface ScatterResult {
   colliders: Collider[];
   poiSpots: PoiSpot[];
   decoration: THREE.Object3D[];
+  layout: Layout;
   scenery: ScenerySystem;
   rocks: Rocks;
 }

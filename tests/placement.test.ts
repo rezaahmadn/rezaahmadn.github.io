@@ -8,27 +8,28 @@ import {
   SITE_LOT_RADIUS,
   WATER_LEVEL,
 } from '../src/config';
+import { createLandform } from '../src/world/landform';
 import type { GameContext, ScatterResult } from '../src/types';
 import { flatContext, terrainContextFactory } from './helpers/fakeContext';
 import { CROSSROADS, siteRoads } from './helpers/fakeRoads';
 
-/** Site positions of seed 7 at commit af8911a. Shared links rely on them. */
+/** Site positions of seed 7 since the map grew to 140 units. Shared links rely on them. */
 const SEED_7: ReadonlyArray<readonly [string, number, number, number]> = [
-  ['jwallet-mobile', -39.0636, -35.0433, 1.0402],
-  ['jwallet-miniapp', 30.1044, 38.6253, 0.4335],
-  ['jwallet-backend', -34.6075, 17.6286, 1.051],
-  ['easyidrbot', 20.2099, -31.6374, 0.7999],
-  ['adx-asia-2026', 3.2181, 12.7595, 0.9415],
-  ['adx-asia', 38.1047, 0.6258, 0.8455],
-  ['commander-hq', -8.0334, -17.529, 0.9275],
-  ['kikitori', -11.6717, 38.5226, 0.4746],
-  ['trayfold', -8.8911, -39.8032, 1.0257],
-  ['dumb-dumb-man', 11.0673, -7.3918, 0.8882],
-  ['slice', -37.9215, -7.9001, 0.5018],
-  ['pour', 39.0334, -19.3613, 0.9714],
-  ['ai-workshop', -39.0769, 39.3099, 0.9419],
-  ['resume-post-office', -17.9214, 3.1307, 1.0425],
-  ['japan-signpost', 11.4891, 30.8481, 0.7383],
+  ['jwallet-mobile', 25.3526, 1.7666, 0.9113],
+  ['jwallet-miniapp', -41.2036, 1.5323, 0.9358],
+  ['jwallet-backend', -1.8620, -43.7898, 0.9942],
+  ['easyidrbot', 20.2076, 41.6020, 0.9654],
+  ['adx-asia-2026', -10.4952, 16.4303, 0.5308],
+  ['adx-asia', 27.9475, -27.5366, 0.9828],
+  ['commander-hq', 2.8534, -16.8593, 0.8198],
+  ['kikitori', -34.4305, 29.0100, 0.9132],
+  ['trayfold', 41.2014, 21.1222, 1.0089],
+  ['dumb-dumb-man', 11.7706, 21.8758, 0.6192],
+  ['slice', -7.1262, 45.2535, 0.4272],
+  ['pour', 44.7685, -5.8484, 1.1253],
+  ['ai-workshop', -20.1212, -42.1092, 1.0381],
+  ['resume-post-office', -24.2246, 4.9193, 0.9490],
+  ['japan-signpost', 17.1967, -43.9955, 0.9056],
 ];
 
 /** Every site placed, lots apart, and decoration kept out of every lot. */
@@ -39,8 +40,7 @@ function expectReadableLayout(r: ScatterResult, ctx: GameContext): void {
   const spots = r.poiSpots;
   for (let i = 0; i < spots.length; i++) {
     const a = spots[i].position;
-    expect(Math.abs(a.x)).toBeLessThanOrEqual(POI_MAX_FROM_ORIGIN);
-    expect(Math.abs(a.z)).toBeLessThanOrEqual(POI_MAX_FROM_ORIGIN);
+    expect(Math.hypot(a.x, a.z)).toBeLessThanOrEqual(POI_MAX_FROM_ORIGIN);
     // Dry land under the whole lot centre.
     expect(ctx.sampleGround(a.x, a.z).height).toBeGreaterThan(WATER_LEVEL);
     for (let j = i + 1; j < spots.length; j++) {
@@ -96,7 +96,7 @@ describe('site placement keeps every lot readable (no overlaps)', () => {
         for (const lay of [siteRoads, () => CROSSROADS]) {
           const ctx = makeCtx(seed);
           let roads = CROSSROADS;
-          const world = generateWorld(ctx, (spots) => (roads = lay(spots)));
+          const world = generateWorld(ctx, { prepare: (spots) => (roads = lay(spots)) });
           expectReadableLayout(world, ctx);
           expect(world.colliders.length).toBeGreaterThan(80);
           for (const c of world.colliders) {
@@ -110,8 +110,8 @@ describe('site placement keeps every lot readable (no overlaps)', () => {
     });
 
     it('leaves every site of seed 7 where it was, with or without roads', () => {
-      for (const prepare of [undefined, siteRoads]) {
-        const { poiSpots } = generateWorld(makeCtx(7), prepare);
+      for (const works of [undefined, { prepare: siteRoads }]) {
+        const { poiSpots } = generateWorld(makeCtx(7), works, createLandform(7).isField);
         expect(poiSpots.map((s) => s.site.id)).toEqual(SEED_7.map(([id]) => id));
         poiSpots.forEach((s, i) => {
           const [, x, z, yaw] = SEED_7[i];

@@ -1,7 +1,7 @@
 /**
  * sun.ts — the shadow-casting sun, with a shadow box that follows the view.
  *
- * Instead of one shadow map stretched over the whole 100×100 map (blurry, and
+ * Instead of one shadow map stretched over the whole map (blurry, and
  * every caster on the map drawn into it every frame), the sun's orthographic
  * shadow camera covers only the area around what the camera is looking at.
  * Buildings, trees and rocks can then all cast shadows: the shadow pass only
@@ -18,6 +18,7 @@ import * as THREE from 'three';
  * the faces that look at the camera are lit and shadows fall across the view.
  */
 const SUN_OFFSET = new THREE.Vector3(42, 38, 8);
+export const SUN_DIRECTION: Readonly<THREE.Vector3> = SUN_OFFSET.clone().normalize();
 /** Shadow box half-size around the view centre, at camera zoom 1 (world units). */
 export const SHADOW_HALF_EXTENT = 28;
 
@@ -45,7 +46,7 @@ export function createSun(scene: THREE.Scene, mapSize: number, halfExtent = SHAD
   scene.add(light.target);
 
   // Light-space axes (fixed: the sun never moves relative to the world).
-  const toSun = SUN_OFFSET.clone().normalize();
+  const toSun = SUN_DIRECTION;
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), toSun).normalize();
   const up = new THREE.Vector3().crossVectors(toSun, right).normalize();
   const texel = (2 * halfExtent) / mapSize;

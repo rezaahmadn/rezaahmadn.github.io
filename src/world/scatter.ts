@@ -25,15 +25,17 @@ import {
 } from '../config';
 import { createRocks } from './rocks';
 import { createScenery } from './scenery';
-import { planScenery } from './scenery/layout';
+import type { Pad } from './earthworks';
+import { planScenery, seat } from './scenery/layout';
 
 // --- Local tunables (not named by config) ---------------------------------
 /** Ground below this height is lake / beach — nothing is placed there (§5.3). */
-const GROUND_MIN_HEIGHT = -0.9;
-/** Corner offset (units) used to probe local slope via a 4-sample height spread. */
-const SLOPE_PROBE = 1.5;
-/** Max height spread across the 4 corners for a POI (≈ 15° over 2·SLOPE_PROBE). */
-const POI_SLOPE_MAX_SPREAD = 0.8;
+const GROUND_MIN_HEIGHT = -0.8;
+/** Most the natural ground may differ around a lot's edge: beyond it the banks get too high. */
+const LOT_MAX_SPREAD = 2.4;
+/** The lake keeps this far from a lot's centre, so there is room for a bank and a beach. */
+const LOT_SHORE = SITE_LOT_RADIUS + 3;
+const LOT_PROBES = 8;
 /**
  * Hard minimum between site centres: lots never overlap, and neither do the
  * shell hit zones (POI_RADIUS) of two neighbours.
@@ -43,10 +45,8 @@ export const SITE_MIN_SPACING = Math.max(2 * SITE_LOT_RADIUS + SITE_LOT_GAP, 2 *
 const SITE_CANDIDATES = 30;
 /** Random draws per site per round, valid or not (guarantees termination). */
 const SITE_ATTEMPTS = 3000;
-/** Rounds per site; each loosens only the slope limit (×1.4), never spacing. */
+/** Rounds per site; each loosens only LOT_MAX_SPREAD (×1.4), never spacing. */
 const SITE_ROUNDS = 4;
-/** The lot's edge, probed at this fraction of its radius, must be dry land too. */
-const LOT_EDGE_PROBE = 0.75;
 /** Sites turn their front (+Z) toward the fixed camera (from +x/+z), ± jitter. */
 const SITE_FACING = Math.PI / 4;
 const SITE_FACING_JITTER = 0.4;
@@ -56,36 +56,28 @@ function dist2(ax: number, az: number, bx: number, bz: number): number {
   return dx * dx + dz * dz;
 }
 
-/** 4-corner height spread around (x,z); large spread ⇒ steep ⇒ reject. */
-function slopeSpread(ctx: GameContext, x: number, z: number): number {
-  const d = SLOPE_PROBE;
-  const h0 = ctx.sampleGround(x - d, z - d).height;
-  const h1 = ctx.sampleGround(x + d, z - d).height;
-  const h2 = ctx.sampleGround(x - d, z + d).height;
-  const h3 = ctx.sampleGround(x + d, z + d).height;
-  const min = Math.min(h0, h1, h2, h3);
-  const max = Math.max(h0, h1, h2, h3);
-  return max - min;
-}
-
-/** True if (x, z) is dry and flat enough for a site, lot edge included. */
-function siteGroundOk(ctx: GameContext, x: number, z: number, slopeMax: number): number | null {
+/** The ground at (x, z) if a whole lot fits there: dry, and no steeper than `spread` across. */
+function siteGround(ctx: GameContext, x: number, z: number, spread: number): number | null {
   // Capture the height now: sampleGround returns a reused scratch.
-  const groundHeight = ctx.sampleGround(x, z).height;
-  if (groundHeight <= GROUND_MIN_HEIGHT) return null;
-  const r = SITE_LOT_RADIUS * LOT_EDGE_PROBE;
-  for (const [dx, dz] of [[r, 0], [-r, 0], [0, r], [0, -r]]) {
-    if (ctx.sampleGround(x + dx, z + dz).height <= GROUND_MIN_HEIGHT) return null;
+  const middle = ctx.sampleGround(x, z).height;
+  let low = middle;
+  let high = middle;
+  for (let i = 0; i < LOT_PROBES; i++) {
+    const a = (i / LOT_PROBES) * Math.PI * 2;
+    const [dx, dz] = [Math.cos(a), Math.sin(a)];
+    if (ctx.sampleGround(x + dx * LOT_SHORE, z + dz * LOT_SHORE).height < GROUND_MIN_HEIGHT) return null;
+    const { height } = ctx.sampleGround(x + dx * SITE_LOT_RADIUS, z + dz * SITE_LOT_RADIUS);
+    low = Math.min(low, height);
+    high = Math.max(high, height);
   }
-  if (slopeSpread(ctx, x, z) > slopeMax) return null;
-  return groundHeight;
+  return high - low <= spread ? middle : null;
 }
 
-export function placeSites(ctx: GameContext): PoiSpot[] {
+export function placeSites(ctx: GameContext, field: (x: number, z: number) => boolean = () => false): PoiSpot[] {
   const sites = getGameSites();
   if (sites.length > MAX_GAME_SITES) {
     console.warn(
-      `[scatter] ${sites.length} sites exceeds the ${MAX_GAME_SITES} the 100×100 terrain fits readably; consider a larger terrain export.`,
+      `[scatter] ${sites.length} sites exceeds the ${MAX_GAME_SITES} the map fits readably; consider a larger POI_MAX_FROM_ORIGIN.`,
     );
   }
 
@@ -95,21 +87,22 @@ export function placeSites(ctx: GameContext): PoiSpot[] {
 
   for (const site of sites) {
     let best: { x: number; z: number; h: number; score: number } | null = null;
-    let slopeMax = POI_SLOPE_MAX_SPREAD;
+    let spread = LOT_MAX_SPREAD;
 
-    for (let round = 0; round < SITE_ROUNDS && !best; round++, slopeMax *= 1.4) {
+    for (let round = 0; round < SITE_ROUNDS && !best; round++, spread *= 1.4) {
       let valid = 0;
       for (let attempt = 0; attempt < SITE_ATTEMPTS && valid < SITE_CANDIDATES; attempt++) {
         const x = (ctx.rng() * 2 - 1) * POI_MAX_FROM_ORIGIN;
         const z = (ctx.rng() * 2 - 1) * POI_MAX_FROM_ORIGIN;
-        if (dist2(x, z, 0, 0) < spawn2) continue;
+        const fromSpawn2 = dist2(x, z, 0, 0);
+        if (fromSpawn2 < spawn2 || fromSpawn2 > POI_MAX_FROM_ORIGIN * POI_MAX_FROM_ORIGIN) continue;
 
         // Distance to the nearest placed site: the candidate's score.
         let nearest2 = Infinity;
         for (const s of spots) nearest2 = Math.min(nearest2, dist2(x, z, s.position.x, s.position.z));
-        if (nearest2 < minSpacing2) continue;
+        if (nearest2 < minSpacing2 || field(x, z)) continue;
 
-        const h = siteGroundOk(ctx, x, z, slopeMax);
+        const h = siteGround(ctx, x, z, spread);
         if (h === null) continue;
 
         valid++;
@@ -130,19 +123,29 @@ export function placeSites(ctx: GameContext): PoiSpot[] {
 
 const NO_ROADS: RoadNet = { distance: () => Infinity };
 
-/**
- * `prepareGround` runs between the two steps: it may level the lots, so it also
- * re-reads each spot's height before the scenery is placed on the new ground.
- */
+/** Shapes the land as the world grows on it (terrain.ts). */
+export interface GroundWorks {
+  /** Levels the lots and lays the roads, once the sites have their places. */
+  prepare(spots: readonly PoiSpot[]): RoadNet;
+  /** Levels the ground under the buildings of the scenery, once those have theirs. */
+  finish?(pads: readonly Pad[]): void;
+}
+
+/** Neither sites nor scenery stand on a `field`. */
 export function generateWorld(
   ctx: GameContext,
-  prepareGround?: (spots: readonly PoiSpot[]) => RoadNet,
+  works?: GroundWorks,
+  field: (x: number, z: number) => boolean = () => false,
 ): ScatterResult {
-  const poiSpots = placeSites(ctx);
-  const roads = prepareGround?.(poiSpots) ?? NO_ROADS;
+  const poiSpots = placeSites(ctx, field);
+  const roads = works?.prepare(poiSpots) ?? NO_ROADS;
   for (const s of poiSpots) s.position.y = ctx.sampleGround(s.position.x, s.position.z).height;
-  const layout = planScenery(ctx, poiSpots, roads);
+  const layout = planScenery(ctx, poiSpots, roads, field);
+  if (works?.finish) {
+    works.finish(layout.pads);
+    seat(ctx, layout.props);
+  }
   const { objects, colliders, scenery } = createScenery(ctx, layout);
   const rocks = createRocks(ctx, layout.props.filter((p) => p.kind === 'rocks'));
-  return { colliders, poiSpots, decoration: objects, scenery, rocks };
+  return { colliders, poiSpots, decoration: objects, layout, scenery, rocks };
 }

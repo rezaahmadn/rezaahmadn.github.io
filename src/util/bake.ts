@@ -7,8 +7,7 @@
  * each material colour can move into a per-vertex `color` attribute and every
  * part can share one material: the model then costs a single draw call.
  *
- * Only for static models: animated nodes (the tank) and the terrain/water stay
- * as loaded.
+ * Only for static models: animated nodes (the tank) stay as loaded.
  */
 
 import * as THREE from 'three';
