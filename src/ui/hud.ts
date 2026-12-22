@@ -1,9 +1,10 @@
 /**
- * ui/hud.ts — control legend + seed chip (PRD §8.2).
+ * ui/hud.ts — controls legend and status (PRD §8.2).
  *
- * Top-left semi-transparent control legend (keyboard vs touch copy), fading to
- * 30% opacity after the first shot. Bottom-right "world #<seed>" chip that
- * copies a ?seed= share URL on click and flashes "copied!".
+ * Two small dark panels. Top left: the controls (keyboard or touch copy) and the
+ * way to the classic page; its colours calm down after the first shot. Bottom
+ * left: sites visited and a "stage #<seed>" chip that copies a ?seed= share URL
+ * on click and flashes "copied!".
  */
 
 import type { HUD } from '../types';
@@ -50,7 +51,7 @@ export function createHUD(seed: number, isTouch: boolean): HUD {
   const root = mustGet('hud');
 
   const hud = document.createElement('div');
-  hud.className = 'hud';
+  hud.className = 'hud-panel hud';
 
   const keys = document.createElement('div');
   keys.className = 'keys';
@@ -77,16 +78,27 @@ export function createHUD(seed: number, isTouch: boolean): HUD {
   }
   hud.appendChild(keys);
 
-  // Seed chip, pinned to the bottom of the screen. Appended to the root (not the
-  // HUD box) so its fixed positioning is relative to the viewport — the HUD box's
-  // backdrop-filter would otherwise become its containing block — and so it never
-  // fades with the HUD legend.
+  // "classic site" escape hatch under the control legend — nobody is ever
+  // trapped in the game (PRD §2 two-door entry).
+  const classicLink = document.createElement('a');
+  classicLink.className = 'classic-link';
+  classicLink.textContent = '📄 classic site';
+  classicLink.href = 'classic.html';
+  hud.appendChild(classicLink);
+  root.appendChild(hud);
+
+  // Bottom left: sites visited, and the seed, which copies a link to this world.
+  const status = document.createElement('div');
+  status.className = 'hud-panel status';
+  const sites = document.createElement('div');
+  sites.className = 'sites';
   const seedChip = document.createElement('div');
   seedChip.className = 'seed';
   const baseLabel = `stage #${seed}`;
   seedChip.textContent = baseLabel;
   seedChip.title = 'Copy a shareable link to this world';
-  root.appendChild(seedChip);
+  status.append(sites, seedChip);
+  root.appendChild(status);
 
   let flashTimer = 0;
   seedChip.addEventListener('click', () => {
@@ -99,21 +111,6 @@ export function createHUD(seed: number, isTouch: boolean): HUD {
       seedChip.classList.remove('copied');
     }, COPIED_MS);
   });
-
-  // Sites-visited counter, just above the seed chip (same transparent style).
-  const sites = document.createElement('div');
-  sites.className = 'sites';
-  root.appendChild(sites);
-
-  // "classic site" escape hatch under the control legend — nobody is ever
-  // trapped in the game (PRD §2 two-door entry).
-  const classicLink = document.createElement('a');
-  classicLink.className = 'classic-link';
-  classicLink.textContent = '📄 classic site';
-  classicLink.href = 'classic.html';
-  root.appendChild(classicLink);
-
-  root.appendChild(hud);
 
   function fadeAfterFirstShot(): void {
     hud.classList.add('dim');

@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 
-/** Label layout is in CSS-like pixels; this many make one world unit. */
+/** Label layout is in CSS-like pixels; this many make one world unit at size 1. */
 const PX_PER_UNIT = 42;
 const TITLE_PX = 18;
 const PLACE_PX = 12.5;
@@ -50,8 +50,8 @@ export function pillSize(titleWidth: number, placeWidth: number, visited: boolea
   return { w: Math.ceil(Math.max(titleLine, placeWidth) + 2 * PAD_X), h: Math.ceil(lines + 2 * PAD_Y) };
 }
 
-/** `density` is device pixels per world unit where labels are shown. */
-export function createLabel(title: string, place: string | undefined, density: number): Label {
+/** `density` is device pixels per world unit where labels are shown; `size` scales the pill. */
+export function createLabel(title: string, place: string | undefined, density: number, size = 1): Label {
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   const texture = new THREE.CanvasTexture(canvas);
@@ -63,7 +63,7 @@ export function createLabel(title: string, place: string | undefined, density: n
   const sprite = new THREE.Sprite(material);
   sprite.renderOrder = 10;
 
-  const scale = density / PX_PER_UNIT;
+  const scale = (density / PX_PER_UNIT) * size;
   let active = false;
   let visited = false;
   let width = 0;
@@ -159,7 +159,7 @@ export interface ViewRect {
   halfH: number;
 }
 
-/** Where a label may be, same plane: the view minus the room the HUD needs. */
+/** The part of that plane a label may be in. */
 export interface ViewLimits {
   minX: number;
   maxX: number;
@@ -167,27 +167,83 @@ export interface ViewLimits {
   maxY: number;
 }
 
-const SIGN_GAP = 0.2;
+/** Free space kept between a label and what it avoids. */
+const CLEARANCE = 0.2;
 
-/**
- * Moves `label` the least that brings it inside `limits`, then below any painted
- * sign it would cover. Writes to `label`.
- */
-export function placeInView(label: ViewRect, limits: ViewLimits, signs: readonly ViewRect[], signCount = signs.length): void {
-  const clamp = (v: number, lo: number, hi: number): number => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
-  label.x = clamp(label.x, limits.minX + label.halfW, limits.maxX - label.halfW);
-  const clampedY = clamp(label.y, limits.minY + label.halfH, limits.maxY - label.halfH);
-  if (clampedY === label.y) return;
-  label.y = clampedY;
+const clamp = (v: number, lo: number, hi: number): number =>
+  lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v));
 
-  // Each pass can only move the label down, past one sign at most.
-  for (let pass = 0; pass < signCount; pass++) {
-    for (let i = 0; i < signCount; i++) {
-      const s = signs[i];
-      const apart =
-        Math.abs(label.x - s.x) >= label.halfW + s.halfW || Math.abs(label.y - s.y) >= label.halfH + s.halfH;
-      if (!apart) label.y = s.y - s.halfH - label.halfH - SIGN_GAP;
+/** Would `label`, centred on (x, y), touch any of these? */
+function hits(label: ViewRect, x: number, y: number, list: readonly ViewRect[], count: number): boolean {
+  for (let i = 0; i < count; i++) {
+    const o = list[i];
+    if (
+      Math.abs(x - o.x) < label.halfW + o.halfW + CLEARANCE - 1e-6 &&
+      Math.abs(y - o.y) < label.halfH + o.halfH + CLEARANCE - 1e-6
+    ) {
+      return true;
     }
   }
-  if (label.y - label.halfH < limits.minY) label.y = clampedY;
+  return false;
+}
+
+/** Things a label must not cover. Only the first `count` of `rects` are in use. */
+export interface Obstacles {
+  rects: ViewRect[];
+  count: number;
+}
+
+/**
+ * Moves `label` as little as possible so that it is inside `limits` and covers
+ * neither the HUD nor anything in `keepClear`; if there is no such place, it still
+ * stays off the HUD. Writes to `label`.
+ */
+export function placeInView(label: ViewRect, limits: ViewLimits, hud: Obstacles, keepClear: Obstacles): void {
+  const minX = limits.minX + label.halfW;
+  const maxX = limits.maxX - label.halfW;
+  const minY = limits.minY + label.halfH;
+  const maxY = limits.maxY - label.halfH;
+  const { x: fromX, y: fromY } = label;
+  const x0 = clamp(fromX, minX, maxX);
+  const y0 = clamp(fromY, minY, maxY);
+
+  let bestX = x0;
+  let bestY = y0;
+  let best = Infinity;
+  const consider = (x: number, y: number, strict: boolean): void => {
+    if (x < minX - 1e-6 && x !== x0) return;
+    if (x > maxX + 1e-6 && x !== x0) return;
+    if (y < minY - 1e-6 || y > maxY + 1e-6) return;
+    const cost = Math.hypot(x - fromX, y - fromY);
+    if (cost >= best) return;
+    if (hits(label, x, y, hud.rects, hud.count)) return;
+    if (strict && hits(label, x, y, keepClear.rects, keepClear.count)) return;
+    best = cost;
+    bestX = x;
+    bestY = y;
+  };
+
+  // The nearest free place touches the limits or the edges of what is in the way.
+  const total = hud.count + keepClear.count;
+  const rect = (i: number): ViewRect => (i < hud.count ? hud.rects[i] : keepClear.rects[i - hud.count]);
+  const xAt = (k: number): number => {
+    if (k === 0) return x0;
+    const o = rect((k - 1) >> 1);
+    const reach = o.halfW + label.halfW + CLEARANCE;
+    return k % 2 ? o.x - reach : o.x + reach;
+  };
+  const yAt = (k: number): number => {
+    if (k === 0) return y0;
+    const o = rect((k - 1) >> 1);
+    const reach = o.halfH + label.halfH + CLEARANCE;
+    return k % 2 ? o.y - reach : o.y + reach;
+  };
+  for (const strict of [true, false]) {
+    for (let i = 0; i <= 2 * total; i++) {
+      for (let j = 0; j <= 2 * total; j++) consider(xAt(i), yAt(j), strict);
+    }
+    if (best < Infinity) break;
+  }
+  label.x = bestX;
+  label.y = bestY;
 }

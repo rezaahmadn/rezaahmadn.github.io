@@ -1,23 +1,20 @@
 /**
  * ui/radio.ts — Commander Reza's radio.
  *
- * say(text, about): queued, non-blocking transmission toast (bottom-center,
- * above the seed chip): a header that names the building the line is about, and
- * a typewriter body. One toast at a time; auto-dismisses a few seconds after the
- * text completes; never pauses input.
+ * update(dt, call, open): a non-blocking toast (bottom-center) about the site
+ * the tank is at: a header that names the building and a typewriter body. What
+ * is on the air when is decided by ui/transmission.ts.
  *
  * finale(): the one modal moment, an input-pausing radio card in the popup's
  * style, shown when every site has been visited, with contact and resume links.
  */
 
-import type { InputSystem, RadioSystem } from '../types';
+import type { InputSystem, RadioCall, RadioSystem } from '../types';
 import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
 import { createModal } from './modal';
+import { createTransmission, type OnAir } from './transmission';
 
 const SENDER = `Commander ${FIRST_NAME}`;
-const TYPE_CPS = 45; // typewriter chars/second
-const HOLD_MS = 5500; // toast lifetime after the text completes
-const FADE_MS = 250;
 
 const FINALE_TEXT =
   `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander ${FIRST_NAME}, out.`;
@@ -42,62 +39,32 @@ export function createRadio(input: InputSystem): RadioSystem {
   const body = toast.querySelector('.radio-body') as HTMLElement;
   root.appendChild(toast);
 
-  const queue: Array<{ text: string; about: string }> = [];
-  let current: string | null = null; // full text of the toast on screen
-  let typing = 0; // interval id (0 = not typing)
-  let holdTimer = 0;
-  let fadeTimer = 0;
+  const transmission = createTransmission();
+  let shown: OnAir | null = null;
+  let shownChars = 0;
 
-  function showNext(): void {
-    const next = queue.shift();
-    if (next === undefined) {
-      current = null;
-      return;
+  function render(): void {
+    const { onAir } = transmission;
+    const typed = onAir?.typed ?? 0;
+    if (onAir === shown && typed === shownChars) return;
+    if (onAir !== shown) toast.classList.toggle('hidden', !onAir);
+    // A line that ended keeps its words while the toast fades out.
+    if (onAir) {
+      if (onAir !== shown) head.textContent = `${SENDER} · ${onAir.about}`;
+      body.textContent = onAir.text.slice(0, typed);
     }
-    const { text } = next;
-    current = text;
-    head.textContent = `${SENDER} · ${next.about}`;
-
-    window.clearTimeout(fadeTimer);
-    toast.classList.remove('hidden');
-    body.textContent = '';
-
-    let i = 0;
-    typing = window.setInterval(() => {
-      i++;
-      body.textContent = text.slice(0, i);
-      if (i >= text.length) {
-        window.clearInterval(typing);
-        typing = 0;
-        holdTimer = window.setTimeout(dismiss, HOLD_MS);
-      }
-    }, 1000 / TYPE_CPS);
+    shown = onAir;
+    shownChars = typed;
   }
 
-  function dismiss(): void {
-    window.clearInterval(typing);
-    window.clearTimeout(holdTimer);
-    typing = 0;
-    toast.classList.add('hidden');
-    fadeTimer = window.setTimeout(showNext, FADE_MS);
+  function update(dt: number, call: RadioCall | null, open: boolean): void {
+    transmission.update(dt, call, open);
+    render();
   }
 
-  function say(text: string, about: string): void {
-    queue.push({ text, about });
-    if (current === null) showNext();
-  }
-
-  // Tapping the toast: skip typing to the full text, or dismiss if complete.
   toast.addEventListener('pointerdown', () => {
-    if (current === null) return;
-    if (typing !== 0) {
-      window.clearInterval(typing);
-      typing = 0;
-      body.textContent = current;
-      holdTimer = window.setTimeout(dismiss, HOLD_MS);
-    } else {
-      dismiss();
-    }
+    transmission.tap();
+    render();
   });
 
   // --- Finale card -----------------------------------------------------------
@@ -143,5 +110,5 @@ export function createRadio(input: InputSystem): RadioSystem {
     modal.open();
   }
 
-  return { say, finale };
+  return { update, finale };
 }

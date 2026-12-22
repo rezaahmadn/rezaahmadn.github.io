@@ -18,11 +18,12 @@ import type {
   PlacedPOI,
   PoiSpot,
   POISystem,
+  RadioCall,
   RadioSystem,
 } from '../types';
 import { CAMERA_FOV, CAMERA_OFFSET, POI_RADIUS } from '../config';
 import { createBuilding } from './buildings';
-import { createLabel, placeInView, type Label, type ViewLimits, type ViewRect } from './label';
+import { createLabel, placeInView, type Label, type Obstacles, type ViewLimits, type ViewRect } from './label';
 import { createLotMarker } from './lotMarker';
 
 // --- Local tunables (not named by config) ---------------------------------
@@ -42,11 +43,17 @@ const LABEL_ACTIVE_BOOST = 0.12; // extra scale fraction when active
 const LABEL_BASE_OPACITY = 0.88;
 const CUE_RATE = 9; // 1/s, how fast the cue eases in and out
 
-/** Free space at the view's edges for a clamped label, CSS px (the HUD is up there). */
-const VIEW_INSET = { side: 10, top: 26, bottom: 60 };
-/** On narrow screens a label is as wide as the view: keep it below the radar. */
+/** Free space at the view's edges for the active label, CSS px. */
+const VIEW_INSET = 10;
+/** Up to this view width labels are drawn smaller. */
 const NARROW_VIEW = 520;
-const NARROW_TOP_INSET = 160;
+const NARROW_LABEL_SIZE = 0.78;
+/** A label that has to move further than this in one frame glides there instead. */
+const LABEL_JUMP = 0.35;
+
+/** Half the tank's size on the screen, world units, however it is turned. */
+const TANK_HALF_WIDTH = 2.5;
+const TANK_HALF_HEIGHT = 1.8;
 /** Painted signs at least this fraction of the building's biggest are kept clear. */
 const SIGN_MIN_AREA = 0.4;
 
@@ -58,6 +65,7 @@ const PULSE_PEAK = 0.06;
 interface Entry {
   poi: PlacedPOI;
   label: Label;
+  call: RadioCall;
   mesh: THREE.Object3D;
   update?: (time: number) => void; // the building's idle animation
   signs: SignQuad[];
@@ -66,9 +74,11 @@ interface Entry {
   baseY: number;
   phase: number;
   boost: number; // smoothed 0..1, 1 = active
-  /** Smoothed shift along the camera's right and up that keeps the label in view. */
-  shiftX: number;
-  shiftY: number;
+  /** Shift along the camera's right and up that keeps the active label in view. */
+  shift: THREE.Vector2;
+  /** What is left of the glide after the shift jumped. */
+  glide: THREE.Vector2;
+  float: number; // smoothed 0..1, how much the label bobs
   pulseAge: number; // ≥ PULSE_S when idle (no pulse running)
 }
 
@@ -107,13 +117,13 @@ export function createPOIs(
   ctx: GameContext,
   spots: PoiSpot[],
   radio?: RadioSystem,
-  canTalk?: () => boolean,
+  canTalk: () => boolean = () => true,
+  hudRects: () => readonly DOMRect[] = () => [],
 ): POISystem {
   const pois: PlacedPOI[] = [];
   const entries: Entry[] = [];
   let time = 0;
-  // Radio quips fire once per POI per visit, the first time the tank gets close.
-  const announced = new Set<string>();
+  const labelSize = window.innerWidth <= NARROW_VIEW ? NARROW_LABEL_SIZE : 1;
   const density = labelDensity(ctx.renderer);
   const marker = createLotMarker(ctx.scene, ctx.sampleGround);
   let active: Entry | null = null; // the active site, if any
@@ -140,7 +150,7 @@ export function createPOIs(
     ctx.colliders.push(collider);
 
     // --- Hovering label ---------------------------------------------------
-    const label = createLabel(spot.site.title, spot.site.place?.name, density);
+    const label = createLabel(spot.site.title, spot.site.place?.name, density, labelSize);
     const topY = seatY + building.height;
     const baseY = topY + LABEL_GAP + label.height / 2;
     ctx.scene.add(label.sprite);
@@ -157,6 +167,11 @@ export function createPOIs(
     entries.push({
       poi,
       label,
+      call: {
+        siteId: spot.site.id,
+        about: spot.site.place?.name ?? spot.site.title,
+        text: spot.site.radioLine,
+      },
       mesh,
       update: building.update,
       signs: findSigns(mesh),
@@ -165,8 +180,9 @@ export function createPOIs(
       baseY,
       phase: index * 1.3,
       boost: 0,
-      shiftX: 0,
-      shiftY: 0,
+      shift: new THREE.Vector2(),
+      glide: new THREE.Vector2(),
+      float: 1,
       pulseAge: PULSE_S, // idle (no pulse)
     });
   });
@@ -199,7 +215,10 @@ export function createPOIs(
   }
 
   function setVisited(id: string): void {
-    entries.find((e) => e.poi.site.id === id)?.label.setVisited();
+    const e = entries.find((entry) => entry.poi.site.id === id);
+    if (!e) return;
+    e.label.setVisited();
+    e.call.text = undefined; // the report has said it all
   }
 
   function nearest(tankPos: THREE.Vector3): Entry | null {
@@ -225,13 +244,17 @@ export function createPOIs(
 
   const target: ViewRect = { x: 0, y: 0, halfW: 0, halfH: 0 };
   const limits: ViewLimits = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
-  const signRects: ViewRect[] = [];
+  /** The tank and the active building's signs. */
+  const keepClear: Obstacles = { rects: [], count: 0 };
+  const hud: Obstacles = { rects: [], count: 0 };
+  const add = (to: Obstacles): ViewRect => (to.rects[to.count++] ??= { x: 0, y: 0, halfW: 0, halfH: 0 });
   const v = new THREE.Vector3();
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
+  const before = new THREE.Vector2();
 
-  /** Where the active label goes in the camera's plane; returns the shift from `at`. */
-  function shiftIntoView(e: Entry, at: THREE.Vector3): ViewRect {
+  /** Writes to e.shift what brings the label from `at` to a free place in the view. */
+  function shiftIntoView(e: Entry, at: THREE.Vector3, tankPos: THREE.Vector3): void {
     const { camera } = ctx;
     v.copy(at).applyMatrix4(camera.matrixWorldInverse);
     const depth = -v.z;
@@ -244,13 +267,28 @@ export function createPOIs(
     const halfH = depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const halfW = halfH * camera.aspect;
     const unitsPerPx = (2 * halfH) / window.innerHeight;
-    const narrow = window.innerWidth <= NARROW_VIEW;
-    limits.minX = -halfW + VIEW_INSET.side * unitsPerPx;
-    limits.maxX = halfW - VIEW_INSET.side * unitsPerPx;
-    limits.maxY = halfH - (narrow ? NARROW_TOP_INSET : VIEW_INSET.top) * unitsPerPx;
-    limits.minY = -halfH + VIEW_INSET.bottom * unitsPerPx;
+    limits.minX = -halfW + VIEW_INSET * unitsPerPx;
+    limits.maxX = halfW - VIEW_INSET * unitsPerPx;
+    limits.minY = -halfH + VIEW_INSET * unitsPerPx;
+    limits.maxY = halfH - VIEW_INSET * unitsPerPx;
 
-    e.signs.forEach((sign, i) => {
+    hud.count = 0;
+    for (const r of hudRects()) {
+      const rect = add(hud);
+      rect.x = (r.x + r.width / 2) * unitsPerPx - halfW;
+      rect.y = halfH - (r.y + r.height / 2) * unitsPerPx;
+      rect.halfW = (r.width / 2) * unitsPerPx;
+      rect.halfH = (r.height / 2) * unitsPerPx;
+    }
+
+    keepClear.count = 0;
+    const tank = add(keepClear);
+    v.copy(tankPos).applyMatrix4(camera.matrixWorldInverse);
+    tank.x = v.x * (depth / -v.z);
+    tank.y = v.y * (depth / -v.z);
+    tank.halfW = TANK_HALF_WIDTH;
+    tank.halfH = TANK_HALF_HEIGHT;
+    for (const sign of e.signs) {
       let minX = Infinity;
       let maxX = -Infinity;
       let minY = Infinity;
@@ -263,16 +301,14 @@ export function createPOIs(
         minY = Math.min(minY, v.y * toLabelDepth);
         maxY = Math.max(maxY, v.y * toLabelDepth);
       }
-      const rect = (signRects[i] ??= { x: 0, y: 0, halfW: 0, halfH: 0 });
+      const rect = add(keepClear);
       rect.x = (minX + maxX) / 2;
       rect.y = (minY + maxY) / 2;
       rect.halfW = (maxX - minX) / 2;
       rect.halfH = (maxY - minY) / 2;
-    });
-    placeInView(target, limits, signRects, e.signs.length);
-    target.x -= x;
-    target.y -= y;
-    return target;
+    }
+    placeInView(target, limits, hud, keepClear);
+    e.shift.set(target.x - x, target.y - y);
   }
 
   function update(dt: number, tankPos: THREE.Vector3): void {
@@ -280,13 +316,8 @@ export function createPOIs(
     const ease = 1 - Math.exp(-CUE_RATE * dt);
     activate(nearest(tankPos));
 
-    // Commander Reza's line, once per site, when the intro is over and no card
-    // is open. Only ever about the active site, the one the cue points at.
-    if (active && radio && !announced.has(active.poi.site.id) && (canTalk?.() ?? true)) {
-      const { id, title, place, radioLine } = active.poi.site;
-      announced.add(id);
-      if (radioLine) radio.say(radioLine, place?.name ?? title);
-    }
+    // The radio talks about the active site, the one the cue points at.
+    radio?.update(dt, active?.call ?? null, canTalk());
 
     // The marker fades out where it is before it moves to another lot.
     if (active && marked !== active && markerStrength < 0.05) {
@@ -315,17 +346,21 @@ export function createPOIs(
       sprite.scale.set(width * scale, height * scale, 1);
       sprite.material.opacity = LABEL_BASE_OPACITY + (1 - LABEL_BASE_OPACITY) * e.boost;
 
-      const bob = Math.sin(time * LABEL_BOB_OMEGA + e.phase) * LABEL_BOB_AMP;
-      const sway = Math.sin(time * 0.6 + e.phase) * LABEL_SWAY_AMP;
       sprite.position.set(e.baseX, e.baseY, e.baseZ);
-      const shift = e === active ? shiftIntoView(e, sprite.position) : null;
-      e.shiftX += ((shift?.x ?? 0) - e.shiftX) * ease;
-      e.shiftY += ((shift?.y ?? 0) - e.shiftY) * ease;
-      // A label held inside the view stays put; free ones bob.
-      const free = 1 / (1 + 4 * Math.abs(e.shiftY));
-      sprite.position.addScaledVector(right, e.shiftX).addScaledVector(up, e.shiftY);
-      sprite.position.x += sway * free;
-      sprite.position.y += bob * free;
+      before.copy(e.shift);
+      if (e === active) shiftIntoView(e, sprite.position, tankPos);
+      else e.shift.set(0, 0);
+      // The shift follows the camera exactly, so a label at the view's edge
+      // stays there while driving; only jumps are smoothed.
+      if (before.distanceTo(e.shift) > LABEL_JUMP) e.glide.add(before).sub(e.shift);
+      e.glide.multiplyScalar(1 - ease);
+      sprite.position
+        .addScaledVector(right, e.shift.x + e.glide.x)
+        .addScaledVector(up, e.shift.y + e.glide.y);
+      // A label held at the edge stands still.
+      e.float += ((e.shift.lengthSq() === 0 ? 1 : 0) - e.float) * ease;
+      sprite.position.x += Math.sin(time * 0.6 + e.phase) * LABEL_SWAY_AMP * e.float;
+      sprite.position.y += Math.sin(time * LABEL_BOB_OMEGA + e.phase) * LABEL_BOB_AMP * e.float;
     }
   }
 

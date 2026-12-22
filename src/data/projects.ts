@@ -56,7 +56,7 @@ const PROJECTS: Project[] = [
     building: 'wallet-bank',
     featured: true,
     radioLine:
-      "Bank, main branch, the one with the giant phone. That's J-Wallet, a wallet and payment app for Indonesia, released on Google Play. Fire for the field report. Over.",
+      "Bank, main branch, the one with a wallet on the roof. That's J-Wallet, a wallet and payment app for Indonesia, released on Google Play. Fire for the field report. Over.",
   },
   {
     id: 'jwallet-miniapp',
@@ -100,7 +100,7 @@ const PROJECTS: Project[] = [
     // Internal tools — nothing public to link. The popup shows CLASSIFIED.
     building: 'office-hq',
     radioLine:
-      'ADX head office, the one with the giant approval stamp. Inside: internal apps for approvals, permissions and reports, built from requirements to production. Classified, but a valid target. Fire. Over.',
+      'ADX head office, the one with the billboard on the roof. Their trade is out-of-home advertising. Inside: internal apps for approvals, permissions and reports. Classified, but a valid target. Fire. Over.',
   },
   {
     id: 'adx-asia',
@@ -111,7 +111,7 @@ const PROJECTS: Project[] = [
     url: 'https://adxasia.co.id/',
     building: 'billboard-yard',
     radioLine:
-      'Billboard yard, soldier. ADX Asia, 2022: the crates are Stack, their operations app, and the fresh poster is the landing page rework. One round, on target. Over.',
+      'Billboard yard, soldier. ADX Asia, 2022: billboards, videotrons, balihos. The crates are Stack, their operations app, and the fresh poster is the landing page rework. One round, on target. Over.',
   },
   {
     id: 'commander-hq',

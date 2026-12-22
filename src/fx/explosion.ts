@@ -5,10 +5,10 @@
  *   groundExplosion(pos)       fireball that cools to smoke, clods of earth, sparks
  *   splash(pos)                droplets and an expanding ring on the water
  *   spawnWakeRing(pos)         the ring alone, for the wading tank
- *   dust(pos, vx, vz, size)    one puff thrown up by a track
+ *   dust(...)                  haze stirred up by a track (dust.ts)
  *
  * Three instanced meshes carry every flying bit: solid ones (earth, water), soft
- * see-through ones (smoke, dust) and hot unlit ones (fire, sparks). Any number of
+ * see-through ones (smoke) and hot unlit ones (fire, sparks). Any number of
  * effects costs those three draw calls plus one per ring or flash on screen. Bits
  * leave by shrinking, soft ones also by fading. There are no point lights: switching one on would recompile every
  * lit material mid-game.
@@ -19,9 +19,10 @@
 import * as THREE from 'three';
 import { CAMERA_OFFSET, MUZZLE_FLASH_MS, EXPLOSION_LIFETIME, WATER_LEVEL, SHELL_GRAVITY } from '../config';
 import type { FXSystem } from '../types';
+import { createDust, type Dust } from './dust';
 
 const SOLID_POOL = 96;
-const SOFT_POOL = 128;
+const SOFT_POOL = 64;
 const HOT_POOL = 64;
 const RING_POOL = 16;
 const FLASH_POOL = 2;
@@ -31,8 +32,6 @@ const SMOKE = new THREE.Color(0xa39c92);
 const SMOKE_DARK = new THREE.Color(0x4a433c);
 const GUN_SMOKE = new THREE.Color(0xfff6e4);
 const GUN_SMOKE_END = new THREE.Color(0xd9d2c4);
-const DUST = new THREE.Color(0xecd9b0);
-const DUST_END = new THREE.Color(0xdcc99c);
 const EARTH = new THREE.Color(0x5f4a2e);
 const EARTH_DARK = new THREE.Color(0x3b2f20);
 const FIRE_CORE = new THREE.Color(0xffe98a);
@@ -52,8 +51,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 export interface FX extends FXSystem {
   /** Expanding white surface ring reused for the tank's wading wake (PRD §6.3). */
   spawnWakeRing(pos: THREE.Vector3): void;
-  /** A puff of dust at `pos` drifting along (vx, vz). */
-  dust(pos: THREE.Vector3, vx: number, vz: number, size: number): void;
+  dust: Dust['spawn'];
 }
 
 interface Bit {
@@ -241,6 +239,7 @@ interface Timed {
 export function createFX(scene: THREE.Scene): FX {
   const solid = createBits(scene, new THREE.MeshLambertMaterial({ flatShading: true }), SOLID_POOL);
   const soft = createBits(scene, softMaterial(), SOFT_POOL, 1);
+  const dust = createDust(scene);
   const hot = createBits(scene, new THREE.MeshBasicMaterial(), HOT_POOL);
 
   const pool = (count: number, geo: THREE.BufferGeometry, make: () => THREE.MeshBasicMaterial): Timed[] =>
@@ -383,15 +382,6 @@ export function createFX(scene: THREE.Scene): FX {
     start(rings, at.set(pos.x, WATER_LEVEL + 0.02, pos.z), RING_S, 2.2, 0.5);
   }
 
-  function dust(pos: THREE.Vector3, vx: number, vz: number, size: number): void {
-    at.set(pos.x + rand(-0.28, 0.28), pos.y + rand(-0.1, 0.2), pos.z + rand(-0.28, 0.28));
-    const puff = soft.spawn(at, rand(0.4, 1.1), size * rand(0.5, 1.35), 0.5, DUST, DUST_END);
-    if (!puff) return;
-    puff.vel.set(vx + rand(-0.7, 0.7), rand(0.4, 1.3), vz + rand(-0.7, 0.7));
-    puff.drag = 2;
-    puff.alpha = 0.42;
-  }
-
   /** Age a pool; `pose` gets each live item and its progress from 0 to 1. */
   function advance(items: Timed[], dt: number, pose: (item: Timed, t: number) => void): void {
     for (const item of items) {
@@ -417,10 +407,11 @@ export function createFX(scene: THREE.Scene): FX {
     solid.update(dt);
     soft.update(dt);
     hot.update(dt);
+    dust.update(dt);
     advance(rings, dt, poseRing);
     advance(flashes, dt, poseFlash);
     advance(glows, dt, poseGlow);
   }
 
-  return { muzzleFlash, groundExplosion, splash, spawnWakeRing, dust, update };
+  return { muzzleFlash, groundExplosion, splash, spawnWakeRing, dust: dust.spawn, update };
 }
