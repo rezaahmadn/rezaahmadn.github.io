@@ -17,7 +17,7 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 2. On enter, the camera is on the tank at the world center. A **speech bubble above the tank** introduces Commander Reza and teaches the controls in 3 short steps (copy in §8.3).
 3. Player drives with **WASD**, rotates the turret with **←/→ arrows**, fires with **SPACE**. Shots produce a muzzle flash; impacts produce a low-poly explosion (or a splash if they land in the lake).
 4. Buildings scattered around the world have **hovering text labels** with project names. A shell landing within the POI's radius opens a **popup card**: project title, brief description, tech chips, "Visit →" button (new tab), Close.
-5. The tank can **drive into and through the lake**: it slows down, sinks to the lakebed, and the water reacts with **simulated ripples**. Driving out the far side works.
+5. The tank can **drive into and through the lake**: it slows down while it wades, floats and paddles with its belts where the bed is deep, and the water reacts with **simulated ripples**. Driving out the far side works.
 6. World layout (trees, bushes, rocks, POI building positions) is **procedurally placed from a seed**, so every visit is a slightly different world. The seed is shareable via URL.
 
 ### 2b. Content & story layer (added post-v1)
@@ -37,7 +37,7 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 | Language | TypeScript (strict) — Reza's core language, part of the showcase |
 | Renderer | Three.js (latest), plain — no React, no game framework |
 | Build | Vite, static output |
-| Physics | None. Hand-rolled: raycast height sampling + radial colliders + distance checks |
+| Physics | No library. The tank has its own suspension physics in fixed steps (§5.2). The rest is height sampling, radial colliders and distance checks |
 | UI layer | Plain HTML/CSS absolutely positioned over the canvas (no in-world 3D UI except POI labels) |
 | Hosting | Static (Vercel/Netlify/GitHub Pages) |
 | Performance budget | 60 fps on a mid-range laptop; total payload < 3 MB; `renderer.setPixelRatio(Math.min(devicePixelRatio, 2))` |
@@ -47,10 +47,10 @@ A personal portfolio website that is a small 3D game. The visitor drives a low-p
 
 | File | Contents / named nodes | Role |
 |---|---|---|
-| `low-poly-tank.glb` | Root `tank` → `hull`, `turret` (→ `turret_body`, `hatch`, `mantlet`, `barrel`, `muzzle`), `track_left`, `track_right` (each with sprockets, roadwheels, ~26 `track_*_link_N` children) | Player. Turret yaw = rotate the `turret` node. Projectile spawns at the `muzzle` node's world position/direction. Optional flourish: spin `*_sprocket_*` / `*_roadwheel_*` while driving. |
+| `low-poly-tank.glb` | Root `tank` → `hull`, `turret` (→ `turret_body`, `hatch`, `mantlet`, `barrel`, `muzzle`), `track_left`, `track_right` (each with sprockets, roadwheels, ~26 `track_*_link_N` children) | Player. Turret yaw = rotate the `turret` node. Projectile spawns at the `muzzle` node's world position/direction. The root carries `extras.gear`, the measurements the physics runs on (wheels, belt, arms, hull box), written by `scripts/build-tank.mjs`. |
 | `low-poly-terrain.glb` | `terrain` (16,200 tris, grass + sand materials), `water` (511 verts / 920 tris, flat grid trimmed to the lake shoreline) | Ground + lake surface. **Facts:** world is 100×100 units centered at origin; ground undulates ±0.8; flat spawn zone ≈ radius 6 at origin; lake center ≈ `(x −25, z −20)` in Three.js coordinates; lakebed reaches y ≈ −4; **water surface plane at y = −1.2**. |
 | `wrecked-building.glb`, `low-poly-house.glb` | Buildings | POI markers (alternate between them; wrecked building suits the tank theme for "battle-tested" projects) |
-| `low-poly-tree.glb`, `lowpoly-oak-tree.glb`, `low-poly-bush.glb`, `low-poly-rocks.glb` | Decoration | Procedural scatter |
+| `low-poly-tree.glb`, `lowpoly-oak-tree.glb`, `low-poly-bush.glb` | Decoration | Procedural scatter. Rocks have no file: `world/rocks.ts` builds them, so the tank feels the same planes it shows |
 
 Asset notes for the implementer:
 - glTF is Y-up; Blender's `(x, y)` ground plane becomes Three.js `(x, −z)`. All facts above are already in Three.js coordinates.
@@ -61,20 +61,22 @@ Asset notes for the implementer:
 
 ### 5.1 Height sampling & ground following
 - One `Raycaster` pointed straight down. `sampleGround(x, z)` raycasts from y = 50 against the `terrain` mesh → `{ height, normal }`. This is the single source of truth for "how high is the ground"; used by tank, scatter placement, projectile impact, and POI placement.
-- Tank follows terrain: sample under hull center for position; sample at 4 hull corners (or use face normal, lerped ~10%/frame) to pitch/roll the tank on slopes.
-- World bounds: clamp tank to |x|, |z| ≤ 47.
+- What the tank feels is one height (`tank/surface.ts`): the ground, the rocks on it, and `ctx.bumps`, the heaps left by wrecks. A heap that appears under the tank rises in 0.35 s.
+- World bounds: the tank slows to a stop at |x|, |z| = `WORLD_BOUND`, without a jolt and without shaking.
 
 ### 5.2 Movement & collision
-- Classic tank controls: W/S = forward/reverse along hull heading (≈ 8 units/s forward, 5 reverse), A/D = yaw hull (≈ 1.6 rad/s). All motion × `delta` from `THREE.Clock`.
-- Obstacles: every placed building and rock registers a cylinder collider `{x, z, radius}`. Before moving, test the next position; on overlap, cancel the movement component into the collider (slide along it). Trees/bushes are drive-through (they're small; keeping it forgiving feels better).
-- **Water rule:** depth = `WATER_LEVEL(−1.2) − sampleGround(x,z).height`, when positive the tank is in water. Effects: speed ×0.6, tank continues to follow the lakebed (it visibly submerges — the translucent water tints it blue), ripple sources spawn while moving (§5.4). No blocking anywhere in the lake; crossing is allowed and encouraged.
+- Classic tank controls: W/S = forward/reverse along the hull heading (5.3 units/s forward, 3.4 reverse), A/D = turn the hull (1.35 rad/s on the spot, 0.85 at top speed). The sticks set the speed of the two belts (`tank/driver.ts`), and the grip of the belts moves the tank.
+- **Physics** (`tank/physics.ts`): 120 fixed steps a second, drawn between the last two, so 30 and 144 fps drive the same. The hull is one body with pitch, roll and heave on twelve sprung wheels; the belt is a taut string round wheels and ground. The hull squats when it pulls away, nods when it brakes, leans in turns and rocks after a shot. The gun holds its aim over all of that. It holds a 25° slope and climbs 30°. A tank that has been on its side or roof for a second is put back on its belts. It allocates nothing per step.
+- **Rocks** (`world/rocks.ts`): seeded convex stones in one mesh. The belts climb anything up to 0.6 units; a stone of 0.7 or more is a boulder and also stops the hull. Shells burst on them.
+- Obstacles: buildings and solid scenery register cylinder colliders `{x, z, radius}`, and the hull meets them with its real outline, a box with round corners. It slides along what holds it and steers round what it meets off the middle. A collider with `ram` is asked first, with the speed and direction of the hit: a number means it gave way and costs that share of the speed, null means it holds. Trees and bushes are drive-through.
+- **Water rule:** water carries the hull once it stands 0.7 units deep over the ground. Wading on the bed costs speed, and afloat the belts paddle it at about 3 units/s. The fenders stay above the waves. Ripple sources spawn while it moves (§5.4). No blocking anywhere in the lake; crossing is allowed and encouraged.
 
 ### 5.3 Procedural placement (seeded)
 - `util/rng.ts`: mulberry32 PRNG. Seed = `?seed=` URL param if present, else `Math.floor(Math.random() * 1e9)`. Show the seed bottom-corner of the HUD as `world #123456789` (clicking it copies a shareable URL).
 - Placement runs once at load, entirely from the PRNG, in this order:
   1. **POIs** (all entries in `data/projects.ts`, 6 total): rejection-sample positions with constraints — within |x|,|z| ≤ 40; ≥ 12 units from spawn (origin); ≥ 22 units apart from each other; ground height > −0.9 (not in the lake or on the beach); slope < ~15° (compare 4-corner sample spread). ≤ 200 attempts each, then relax distances by 20% and retry (guarantees termination).
   2. **Decoration**: ~45 trees (mix of the two tree assets), ~30 bushes, ~18 rocks. Same constraints but: ≥ 8 from spawn, ≥ 5 from any POI (keep sightlines to buildings clear), ≥ 2.5 apart, not below y = −0.9. Random uniform yaw and ±15% uniform scale per instance.
-- Rocks register colliders; trees/bushes don't.
+- Rocks are ground to drive over; only boulders register colliders (§5.2).
 - Same seed ⇒ identical world (acceptance test).
 
 ### 5.4 Water simulation
@@ -86,7 +88,7 @@ y(v, t) = WATER_LEVEL
         + Σ ripples: A·e^(−1.8·age)·e^(−0.18·r)·sin(6·r − 8·age)     // r = dist(v, source), source dies at age > 2.5s
 ```
 
-- Ripple sources: array capped at 12 (oldest evicted). Spawned by (a) tank moving in water — one source at the hull every 0.25 s, A ≈ 0.25; (b) projectile water impact — one source, A ≈ 0.5, plus splash FX (§6.3).
+- Ripple sources: array capped at 12 (oldest evicted). Spawned by (a) tank moving in water — one source at the hull every 0.25 s, A ≈ 0.12; (b) projectile water impact — one source, A ≈ 0.5, plus splash FX (§6.3).
 - After displacement: `geometry.computeVertexNormals()`, material `flatShading: true` — faceted waves match the art style.
 - Keep the imported `MeshStandardMaterial` (transparent, opacity ~0.85 from the GLB); just enable flatShading and mark `position` attribute + normals for update.
 
@@ -107,7 +109,7 @@ y(v, t) = WATER_LEVEL
 ## 6. Effects
 
 ### 6.1 Muzzle flash — every shot
-Small bright sprite (or icosahedron) at the muzzle + `PointLight` (intensity spike, warm color), both alive ~90 ms. Tiny turret recoil: barrel kicks back 0.15 units, eases back over 150 ms.
+Small bright sprite (or icosahedron) at the muzzle + `PointLight` (intensity spike, warm color), both alive ~90 ms. The barrel kicks back and eases home, and the shot rocks the hull on its springs (§5.2).
 
 ### 6.2 Ground explosion — shell impact on land
 All from pooled objects, total lifetime ~0.7 s, no textures needed:
@@ -282,7 +284,12 @@ src/
 ├─ world/poi.ts          # buildings, hit test, the active site
 ├─ world/label.ts        # hovering labels · world/lotMarker.ts: ground brackets
 ├─ world/portrait.ts     # picture of a building for its card
-├─ tank/tank.ts          # movement, terrain follow, water rule, collider slide, track spin
+├─ world/rocks.ts        # rocks: shapes, height under the belts, shell hits
+├─ tank/tank.ts          # the tank: puts the parts below together, gun, recoil, dust, marks, wake
+├─ tank/physics.ts       # hull, wheels, grip, water, fixed steps · tank/gear.ts: measurements from the model
+├─ tank/driver.ts        # sticks → belt speeds · tank/obstacles.ts: colliders, ram, world bound
+├─ tank/surface.ts       # ground + rocks + heaps as one height
+├─ tank/belt.ts, tank/rig.ts   # shape of the belts, and posing the model
 ├─ tank/projectile.ts    # pool, ballistics, impact routing (POI / water / ground)
 ├─ fx/explosion.ts       # muzzle flash, ground explosion, splash (pooled)
 ├─ ui/loading.ts  ui/dialog.ts  ui/hud.ts  ui/hudRects.ts  ui/minimap.ts
@@ -302,7 +309,7 @@ src/
 | **P1 Scaffold & world** | Vite+TS, load terrain/water GLB, lighting (1 directional w/ shadows + hemisphere), fog + matching background, isometric camera at spawn | `npm run dev` shows the terrain with lake; 60 fps; no console errors |
 | **P2 Tank** | Load tank, scale, WASD drive + terrain follow + pitch/roll, camera follows, bounds clamp | Drive everywhere on land; tank tilts on slopes; camera glides |
 | **P3 Combat & FX** | Turret arrows, SPACE fire from muzzle, ballistics, muzzle flash, ground explosion, recoil | Shell arcs and explodes on land with shards/fireball/smoke; cooldown works |
-| **P4 Water** | §5.4 sim + water rule + wake rings + splash | Ambient waves visible; driving in slows tank, submerges it, ripples trail it; shells splash with ring + droplets; same fps |
+| **P4 Water** | §5.4 sim + water rule + wake rings + splash | Ambient waves visible; driving in slows the tank, then floats it, ripples trail it; shells splash with ring + droplets; same fps |
 | **P5 World gen & POIs** | Seeded scatter, colliders+slide, POI buildings with labels, hit → popup with real data | Same `?seed=` ⇒ identical world; nothing spawns in lake/spawn zone; shooting near a building opens the right card; Visit opens correct URL in new tab; **appending a 7th test entry to `projects.ts` (only `id/title/blurb/tech/url`) and reloading yields a new labeled, shootable POI with no other code changes — then remove the test entry** |
 | **P6 Personal UX** | Loading screen, intro bubble (3 steps, projected anchor), HUD + seed chip, popup polish | Full cold-load flow matches §2 end to end |
 | **P7 Mobile** | §5.6 touch controls, coarse-pointer copy swaps, pixel-ratio/shadow reduction, safe-area/rotate hint | On a phone (or DevTools touch emulation): full flow of §2 playable by touch at steady frame rate; popup taps don't fire the cannon |
@@ -312,7 +319,7 @@ Suggested verification when driving this with the Chrome/browser MCP or manually
 
 ## 11. Non-goals (v1) / stretch
 - **Non-goals:** backend/analytics, sound (stretch: engine hum + shot + splash via WebAudio, muted by default), enemy AI, damage/health, save state, React.
-- **Stretch:** track-link crawl animation, day/night toggle, birds.
+- **Stretch:** day/night toggle, birds.
 
 ## 12. Open items for Reza
 1. ~~Replace the TODO URLs~~ — done (real links live; backend intentionally CLASSIFIED with no link).

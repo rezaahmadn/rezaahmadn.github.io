@@ -23,6 +23,7 @@ import {
   SITE_LOT_GAP,
   SITE_LOT_RADIUS,
 } from '../config';
+import { createRocks } from './rocks';
 import { createScenery } from './scenery';
 import { planScenery } from './scenery/layout';
 
@@ -142,5 +143,6 @@ export function generateWorld(
   for (const s of poiSpots) s.position.y = ctx.sampleGround(s.position.x, s.position.z).height;
   const layout = planScenery(ctx, poiSpots, roads);
   const { objects, colliders, scenery } = createScenery(ctx, layout);
-  return { colliders, poiSpots, decoration: objects, scenery };
+  const rocks = createRocks(ctx, layout.props.filter((p) => p.kind === 'rocks'));
+  return { colliders, poiSpots, decoration: objects, scenery, rocks };
 }

@@ -201,6 +201,7 @@ export function createScenery(
     batches.push({ mesh, fx, props: members, stump, slots: members.map(() => null) });
   };
   for (const kind of new Set(props.map((p) => p.kind))) {
+    if (kind === 'rocks') continue; // drawn by rocks.ts
     const members = props.filter((p) => p.kind === kind);
     addBatch(models.get(kind), members, false);
     addBatch(models.get(`${kind}-stump`), members, true);

@@ -60,7 +60,8 @@ export const KINDS = {
   boxwood: { height: 1.2, room: 0.45, solid: [], hit: 0.75, swing: BUSH, sway: 1.5, soft: 'springs', puff: 'leaf' },
   croton: { height: 1.4, room: 0.4, solid: [], hit: 0.6, swing: BUSH, sway: 2, soft: 'springs', puff: 'leaf' },
   fern: { height: 1.1, room: 0.45, solid: [], hit: 0.7, swing: BUSH, sway: 2, soft: 'springs', puff: 'leaf' },
-  rocks: { height: 1.2, room: 1.2, solid: [[0, 0, 1]], hit: 1, swing: { ...BUILDING, kick: 0.15 }, puff: 'dust' },
+  /** Only the place: rocks.ts gives them shape, and the tank climbs that. */
+  rocks: { height: 1.2, room: 1.2, solid: [], hit: 0, swing: BUILDING, puff: 'dust' },
 
   'house-gable': { height: 3.3, room: 3, solid: [[-1.1, 0, 1.75], [1.1, -0.2, 1.75]], hit: 2.4, swing: BUILDING, puff: 'dust' },
   'house-hip': { height: 3.3, room: 3, solid: [[-1.1, 0, 1.8], [1.1, 0, 1.8]], hit: 2.4, swing: BUILDING, puff: 'dust' },
