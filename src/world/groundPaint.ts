@@ -50,7 +50,7 @@ export const GROUND_COLORS = {
 } as const;
 
 /** Rise over run from which grass gives way to bare earth. */
-export const BARE_SLOPE = 0.55;
+export const BARE_SLOPE = 0.6;
 
 /**
  * Grass colour at (x, z), `height` up: lush, pale and dry patches over a middle
@@ -411,7 +411,7 @@ export function paintFacets(
       if (climb > PADDY_STEP * 0.4) tone.copy(EARTH_DARK);
       else tone.copy(PADDY).lerp(PADDY_RIPE, noise(field, 3, 1, seed + 6));
     } else {
-      const bare = smoothstep(bareSlope * 0.85, bareSlope * 1.1, slope + 0.2 * (noise(x, z, 5, seed + 5) - 0.6));
+      const bare = smoothstep(bareSlope * 0.85, bareSlope * 1.5, slope + 0.2 * (noise(x, z, 5, seed + 5) - 0.6));
       tone.lerp(EARTH, 0.9 * bare);
     }
     tone.multiplyScalar(0.95 + 0.1 * noise(x * 7, z * 7, 1, seed + 4));
