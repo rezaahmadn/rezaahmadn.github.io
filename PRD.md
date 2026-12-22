@@ -93,10 +93,10 @@ y(v, t) = WATER_LEVEL
 ### 5.6 Touch controls (mobile is a first-class platform)
 - Activate when `matchMedia('(pointer: coarse)')` matches (plus on first touch event as a fallback). Keyboard input stays active regardless — hybrid devices get both.
 - **Left half of screen:** floating virtual joystick — appears where the thumb lands, drags up to ~56 px. Vertical axis = throttle (forward/reverse), horizontal axis = hull yaw. Both proportional (half-stick = half-speed), feeding the same tank-controller inputs as WASD.
-- **Right half:** horizontal drag anywhere = turret yaw (relative, ~0.5°/px), plus a fixed round **FIRE** button bottom-right (72 px, same 0.6 s cooldown, visual cooldown sweep).
-- Joystick/fire zones are semi-transparent DOM overlays; `touch-action: none` on the canvas and controls; ignore touches that start on the popup card.
+- **Right half:** horizontal drag anywhere = turret yaw (relative, ~0.5°/px), plus a fixed round red **FIRE** button bottom-right (100 px, presses down, same 0.6 s cooldown, visual cooldown sweep).
+- The joystick is a cream ring with a blue nub. It rests in the bottom-left corner until a thumb lands. Joystick and FIRE are DOM overlays; `touch-action: none` on the canvas and controls; ignore touches that start on the popup card.
 - Intro bubble and HUD swap their control copy on touch devices (§8.2–8.3). Bubble advances on tap.
-- Portrait works but landscape is better: in portrait, show a small dismissible hint `↻ rotate for the best view` once.
+- Portrait works but landscape is better: in portrait, show a small dismissible cream plate, `Rotate for the best view` with a turning-arrow icon, once.
 - Camera and UI must respect `visualViewport`/safe-area insets (notches).
 
 ## 6. Effects
@@ -121,10 +121,10 @@ All from pooled objects, total lifetime ~0.7 s, no textures needed:
 A site is a project or a landmark that has a building on the map (`getGameSites()` in `src/data/sites.ts`). The building and its information must connect: the building carries the project's name, the things on its lot stand for facts about the project, and the label, the radio line and the card all use the same words for them. Those words live in `src/data/places.ts`.
 
 ### 7.1 Hovering label and approach cue (`world/label.ts`, `world/lotMarker.ts`, `world/poi.ts`)
-- Each label is a canvas sprite with two lines, the title and below it the building's name (`place.name`). The pill hugs its text and is painted at the device's resolution. It bobs gently (±0.3 units, 2 s) and nothing in the world hides it.
-- A visited site's label shows a small check.
-- The nearest site within 15 units of the tank is the active site. There is never more than one. Its label turns opaque with an amber edge and grows by 12%, and four amber corners fade in on the ground along its kerb.
-- The active label stays inside the view and clear of the HUD panels, the radar, the sound button, the tank and the building's own large signs. If there is no room for all of that, it still keeps off the HUD. Below 520 px wide, labels are drawn at 78% size.
+- Each label is a canvas sprite with two lines, the title and below it the building's name (`place.name`). It is a green plate like a road sign: navy outline, white rim, lower lip, white text in the site's round type. The plate hugs its text and is painted at the device's resolution; it is painted again if the web font arrives late. It bobs gently (±0.3 units, 2 s) and nothing in the world hides it.
+- A visited site's label shows a yellow block with a check.
+- The nearest site within 15 units of the tank is the active site. There is never more than one. Its label turns opaque and grows by 30%, while the others stay small and slightly see-through, and four amber corners fade in on the ground along its kerb.
+- The active label stays inside the view and clear of the HUD (`ui/hudRects.ts`: the controls, the sites, the map, the sound button, the touch controls), the tank and the building's own large signs. If there is no room for all of that, it still keeps off the HUD. Below 520 px wide, labels are drawn at 78% size, but the active one's title is never under 13 px.
 - The radio toast is always about the active site. When another site becomes active the old line stops at once and the new one starts. When the tank leaves all sites, the line finishes. A line plays again on a later visit only if it was cut off before it was shown in full and the site's report has not been opened. The toast is hidden while a card is open (`ui/transmission.ts`).
 
 ### 7.2 Field report (`ui/report.ts`, `ui/popup.ts`, `ui/modal.ts`, `world/portrait.ts`)
@@ -210,13 +210,14 @@ React · React Native · TypeScript · Node.js
 ```
 When ready the status line becomes a pulsing `— press start —` and two doors appear: `🎮 Press start` (button; any non-Tab/Shift/Enter key also enters) and `📄 Just the facts` (link → classic.html). On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a blocky `STAGE 1` card shows (~700 ms), curtains open (~450 ms) onto the world.
 
-### 8.2 HUD (small dark panels; the legend's text turns grey after the first shot, still at least 4.5:1)
-```
-W A S D  drive      ← →  turret      SPACE  fire
-📄 classic site                                  ← escape-hatch link under the legend
-```
-Touch devices instead: `left stick  drive      drag right side  turret      🔘  fire`.
-Bottom-left: `stage #<seed>` (click = copy shareable URL, flash "copied!") with `sites n/N` counter above it.
+### 8.2 HUD (`ui/hud.ts`, `ui/minimap.ts`, `audio.ts`)
+Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow for sound.
+
+- **Controls**, top left: key caps `W A S D` **Drive**, left and right arrows **Turret**, `Space` **Fire**, and below them the link `Classic site` with a page icon. After the first shot the plate folds to a `Controls` button, which shows the keys again (then `Hide controls`), and the link. The link is always one tap away. On touch it reads `Left stick` **Drive**, `Drag right side` **Turret**, `Red button` **Fire**; the words are hidden while the intro says the same, and after the first shot only the link stays.
+- **Sites**, under the map: `Stage <seed>` (click = copy shareable URL, flash "copied!"), `n/N`, and one pixel house per site in rows of five. A house lights up and hops once when a site is visited; if a card is open, it hops when the card closes. Its accessible text is `n of N sites visited`.
+- **Map**, top right: round, heading up, the real terrain and roads in flat colours. Red marks are sites, yellow ones visited; projects are dots, landmarks are diamonds. A site beyond the edge is an arrow on the rim. The navy arrow is the tank, `N` is north.
+- **Sound**: a square button next to the map.
+- Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). On upright phones the sound button is under the map.
 
 ### 8.3 Intro transmission (bubble anchored above the tank; ~45 chars/s typewriter — first SPACE/click completes the line, next advances; step dots shown)
 Header: `COMMANDER REZA — TRANSMISSION`

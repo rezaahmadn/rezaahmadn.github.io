@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { createLabel, pillSize, placeInView, type Obstacles, type ViewRect } from '../src/world/label';
+import { createLabel, plateSize, placeInView, type Obstacles, type ViewRect } from '../src/world/label';
 
 const limits = { minX: -10, maxX: 10, minY: -8, maxY: 8 };
 const label = (x: number, y: number): ViewRect => ({ x, y, halfW: 3, halfH: 0.7 });
@@ -11,30 +11,53 @@ const place = (l: ViewRect, { signs = [], hud = [] }: { signs?: ViewRect[]; hud?
 const overlap = (a: ViewRect, b: ViewRect): boolean =>
   Math.abs(a.x - b.x) < a.halfW + b.halfW && Math.abs(a.y - b.y) < a.halfH + b.halfH;
 
-describe('label pill', () => {
+describe('label plate', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('is painted without roundRect, which Safari 15 lacks', () => {
+  /** A page whose canvas text is `textWidth()` wide. */
+  const stubPage = (textWidth: () => number, fonts?: object): void => {
     const painter = new Proxy(
       {},
       {
-        get: (_, name) => (name === 'roundRect' ? undefined : name === 'measureText' ? () => ({ width: 80 }) : () => {}),
+        get: (_, name) =>
+          name === 'roundRect' ? undefined : name === 'measureText' ? () => ({ width: textWidth() }) : () => {},
         set: () => true,
       },
     );
-    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => painter }) });
+    vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => painter }), fonts });
+  };
+
+  it('is painted without roundRect, which Safari 15 lacks', () => {
+    stubPage(() => 80);
     expect(createLabel('Title', 'Place', 48).width).toBeGreaterThan(1);
   });
 
+  it('is there before the web font and fits it once it arrives', async () => {
+    let textWidth = 80;
+    stubPage(() => textWidth, { check: () => false, load: () => Promise.resolve([]) });
+    const label = createLabel('Title', 'Place', 48);
+    const before = label.width;
+    expect(before).toBeGreaterThan(1);
+    textWidth = 120;
+    await vi.waitFor(() => expect(label.width).toBeGreaterThan(before));
+  });
+
+  it('keeps its fallback font when the web font fails', async () => {
+    stubPage(() => 80, { check: () => false, load: () => Promise.reject(new Error('offline')) });
+    const label = createLabel('Title', 'Place', 48);
+    await new Promise((done) => setTimeout(done));
+    expect(label.width).toBeGreaterThan(1);
+  });
+
   it('hugs its text: wider only for a longer line or the visited check', () => {
-    const short = pillSize(40, 70, false);
-    expect(pillSize(220, 70, false).w).toBeGreaterThan(short.w);
-    expect(pillSize(60, 70, false).w).toBe(short.w); // the place line is still the widest
-    expect(pillSize(220, 70, true).w).toBeGreaterThan(pillSize(220, 70, false).w);
+    const short = plateSize(40, 70, false);
+    expect(plateSize(220, 70, false).w).toBeGreaterThan(short.w);
+    expect(plateSize(60, 70, false).w).toBe(short.w); // the place line is still the widest
+    expect(plateSize(220, 70, true).w).toBeGreaterThan(plateSize(220, 70, false).w);
   });
 
   it('is one line high without a place', () => {
-    expect(pillSize(100, 0, false).h).toBeLessThan(pillSize(100, 70, false).h);
+    expect(plateSize(100, 0, false).h).toBeLessThan(plateSize(100, 70, false).h);
   });
 });
 

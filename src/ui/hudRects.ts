@@ -4,7 +4,8 @@
  * reading layout is slow and the panels rarely move.
  */
 
-const PANELS = '.hud-panel, .minimap, .mute-btn';
+/** The joystick only where it rests: under the thumb it is part of the driving. */
+const PANELS = '.hud-panel, .minimap, .mute-btn, .fire-btn, .joystick:not(.held), .rotate-hint';
 const REFRESH_MS = 500;
 
 export function createHudRects(): () => readonly DOMRect[] {

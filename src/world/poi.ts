@@ -6,7 +6,7 @@
  * its idle animation, and floats a label above it.
  *
  * At most one site is active: the nearest one while the tank is close. The
- * active site's label brightens and stays inside the view, brackets appear on
+ * active site's label grows, brightens and stays inside the view, brackets appear on
  * the ground around its lot, and Commander Reza's radio line about it plays the
  * first time.
  */
@@ -23,7 +23,7 @@ import type {
 } from '../types';
 import { CAMERA_FOV, CAMERA_OFFSET, POI_RADIUS } from '../config';
 import { createBuilding } from './buildings';
-import { createLabel, placeInView, type Label, type Obstacles, type ViewLimits, type ViewRect } from './label';
+import { createLabel, placeInView, TITLE_HEIGHT, type Label, type Obstacles, type ViewLimits, type ViewRect } from './label';
 import { createLotMarker } from './lotMarker';
 
 // --- Local tunables (not named by config) ---------------------------------
@@ -39,7 +39,9 @@ const LABEL_SWAY_AMP = 0.08;
 const ACTIVE_DIST = 15;
 /** Another site must be this much closer to take over, so the cue never flickers. */
 const ACTIVE_HYSTERESIS = 1;
-const LABEL_ACTIVE_BOOST = 0.12; // extra scale fraction when active
+/** Labels away from the tank are smaller and calmer than the active one. */
+const LABEL_BASE_SIZE = 0.86;
+const LABEL_ACTIVE_BOOST = 0.3; // extra scale fraction when active
 const LABEL_BASE_OPACITY = 0.88;
 const CUE_RATE = 9; // 1/s, how fast the cue eases in and out
 
@@ -48,6 +50,8 @@ const VIEW_INSET = 10;
 /** Up to this view width labels are drawn smaller. */
 const NARROW_VIEW = 520;
 const NARROW_LABEL_SIZE = 0.78;
+/** The active label's title is never smaller than this, CSS px. */
+const MIN_TITLE_PX = 13;
 /** A label that has to move further than this in one frame glides there instead. */
 const LABEL_JUMP = 0.35;
 
@@ -105,12 +109,22 @@ function findSigns(building: THREE.Object3D): SignQuad[] {
   return found.filter((f) => f.area >= biggest * SIGN_MIN_AREA);
 }
 
+/** World units the view is high where the tank is. */
+function viewHeight(): number {
+  const distance = Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z);
+  return 2 * distance * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
+}
+
 /** Device pixels per world unit where the tank is, for painting labels sharp. */
 function labelDensity(renderer: THREE.WebGLRenderer): number {
-  const distance = Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z);
-  const viewHeight = 2 * distance * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
   const pixels = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
-  return THREE.MathUtils.clamp((pixels / viewHeight) * (1 + LABEL_ACTIVE_BOOST), 48, 160);
+  return THREE.MathUtils.clamp((pixels / viewHeight()) * (1 + LABEL_ACTIVE_BOOST), 48, 160);
+}
+
+function labelSize(): number {
+  const size = LABEL_BASE_SIZE * (window.innerWidth <= NARROW_VIEW ? NARROW_LABEL_SIZE : 1);
+  const titlePx = (TITLE_HEIGHT * (1 + LABEL_ACTIVE_BOOST) * window.innerHeight) / viewHeight();
+  return Math.max(size, MIN_TITLE_PX / titlePx);
 }
 
 export function createPOIs(
@@ -123,7 +137,7 @@ export function createPOIs(
   const pois: PlacedPOI[] = [];
   const entries: Entry[] = [];
   let time = 0;
-  const labelSize = window.innerWidth <= NARROW_VIEW ? NARROW_LABEL_SIZE : 1;
+  const size = labelSize();
   const density = labelDensity(ctx.renderer);
   const marker = createLotMarker(ctx.scene, ctx.sampleGround);
   let active: Entry | null = null; // the active site, if any
@@ -150,7 +164,7 @@ export function createPOIs(
     ctx.colliders.push(collider);
 
     // --- Hovering label ---------------------------------------------------
-    const label = createLabel(spot.site.title, spot.site.place?.name, density, labelSize);
+    const label = createLabel(spot.site.title, spot.site.place?.name, density, size);
     const topY = seatY + building.height;
     const baseY = topY + LABEL_GAP + label.height / 2;
     ctx.scene.add(label.sprite);
@@ -235,13 +249,6 @@ export function createPOIs(
     return best;
   }
 
-  function activate(next: Entry | null): void {
-    if (next === active) return;
-    active?.label.setActive(false);
-    next?.label.setActive(true);
-    active = next;
-  }
-
   const target: ViewRect = { x: 0, y: 0, halfW: 0, halfH: 0 };
   const limits: ViewLimits = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   /** The tank and the active building's signs. */
@@ -314,7 +321,7 @@ export function createPOIs(
   function update(dt: number, tankPos: THREE.Vector3): void {
     time += dt;
     const ease = 1 - Math.exp(-CUE_RATE * dt);
-    activate(nearest(tankPos));
+    active = nearest(tankPos);
 
     // The radio talks about the active site, the one the cue points at.
     radio?.update(dt, active?.call ?? null, canTalk());
