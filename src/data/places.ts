@@ -122,7 +122,7 @@ export const PLACES = {
     sign: 'SLICE',
     clues: [
       { thing: 'Tomato on the roof', meaning: 'Pomodoro is Italian for tomato' },
-      { thing: 'Red slice of the clock', meaning: 'One focus session on the timer' },
+      { thing: 'Slice pulled out of the clock', meaning: 'One focus session on the timer' },
       { thing: 'Menu bar under the clock', meaning: 'It lives in the macOS menu bar' },
     ],
   },
