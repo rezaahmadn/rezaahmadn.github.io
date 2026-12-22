@@ -13,8 +13,11 @@
 
 import * as THREE from 'three';
 
-/** Direction toward the sun (unchanged from the original fixed light). */
-const SUN_OFFSET = new THREE.Vector3(30, 45, 20);
+/**
+ * Direction toward the sun: low in the afternoon and right of the camera, so
+ * the faces that look at the camera are lit and shadows fall across the view.
+ */
+const SUN_OFFSET = new THREE.Vector3(42, 38, 8);
 /** Shadow box half-size around the view centre, at camera zoom 1 (world units). */
 export const SHADOW_HALF_EXTENT = 28;
 
@@ -25,7 +28,7 @@ export interface SunRig {
 }
 
 export function createSun(scene: THREE.Scene, mapSize: number, halfExtent = SHADOW_HALF_EXTENT): SunRig {
-  const light = new THREE.DirectionalLight(0xffe6c4, 2.1);
+  const light = new THREE.DirectionalLight(0xffdfb4, 2.9);
   light.castShadow = true;
   light.shadow.mapSize.set(mapSize, mapSize);
   const cam = light.shadow.camera;

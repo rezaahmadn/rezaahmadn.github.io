@@ -4,7 +4,8 @@
  * A HEADING-UP radar: the player tank sits locked at the centre pointing up, and
  * the whole world rotates around it as the hull turns (like a car sat-nav).
  *   - a STATIC whole-world terrain/water texture, sampled once from
- *     ctx.sampleGround over the full terrain mesh, then blitted each frame under
+ *     ctx.sampleGround over the full terrain mesh with the roads drawn on top,
+ *     then blitted each frame under
  *     a translate(to tank) + rotate(to heading) transform;
  *   - every POI as a marker — amber dots for projects, sky-blue diamonds for
  *     landmarks, dim teal once visited — with POIs beyond the view radius
@@ -21,6 +22,7 @@
 import * as THREE from 'three';
 import type { GameContext, MinimapSystem, PlacedPOI } from '../types';
 import { WORLD_SIZE, WATER_LEVEL } from '../config';
+import type { RoadLayout } from '../world/roads';
 
 // --- Layout (CSS px) --------------------------------------------------------
 const SIZE_DESKTOP = 132; // disc diameter
@@ -33,14 +35,20 @@ const VIEW_RADIUS = 50;
 /** The terrain texture spans the full mesh (±WORLD_SIZE/2). */
 const SAMPLE_BOUND = WORLD_SIZE / 2;
 const SAMPLE_SPAN = WORLD_SIZE;
+const ROAD_WIDTH = 3.2;
 
 // --- Palette (dusk / military, tuned to style.css) --------------------------
-const COL_OOB = 'rgb(45, 53, 39)'; // open-ground fill beyond the mapped terrain
+const COL_OOB = 'rgb(74, 88, 48)'; // open-ground fill beyond the mapped terrain
 const COL_RING = '#2c3852';
-const COL_WATER_SHALLOW = [44, 82, 100] as const;
-const COL_WATER_DEEP = [24, 50, 66] as const;
-const COL_LAND_LO = [52, 60, 42] as const; // dark olive (low ground)
-const COL_LAND_HI = [96, 108, 74] as const; // lit olive (high ground)
+const COL_WATER_SHALLOW = [72, 146, 154] as const;
+const COL_WATER_DEEP = [34, 92, 114] as const;
+const COL_SAND = 'rgb(176, 154, 104)';
+const COL_LAND_LO = [70, 86, 44] as const; // low ground
+const COL_LAND_HI = [104, 122, 66] as const; // high ground
+const COL_ROAD = 'rgb(196, 186, 160)';
+const COL_ROAD_CASING = 'rgba(38, 42, 30, 0.6)';
+/** Ground this close above the water is drawn as beach. */
+const BEACH_RISE = 0.45;
 const COL_POI = '#e8a23d'; // amber — unvisited project
 const COL_LANDMARK = '#8fd0ff'; // sky blue — unvisited landmark
 const COL_POI_DONE = 'rgba(111, 211, 198, 0.75)'; // dim teal — visited
@@ -57,6 +65,7 @@ export function createMinimap(
   ctx: GameContext,
   pois: PlacedPOI[],
   isTouch: boolean,
+  roads?: RoadLayout,
 ): MinimapSystem {
   const root = document.getElementById('hud');
   if (!root) throw new Error('[minimap] missing #hud root element');
@@ -137,11 +146,26 @@ export function createMinimap(
         const h = heights[j * GRID + i];
         if (h < WATER_LEVEL) {
           w.fillStyle = lerpRgb(COL_WATER_SHALLOW, COL_WATER_DEEP, clamp01((WATER_LEVEL - h) / 3));
+        } else if (h < WATER_LEVEL + BEACH_RISE) {
+          w.fillStyle = COL_SAND;
         } else {
           w.fillStyle = lerpRgb(COL_LAND_LO, COL_LAND_HI, clamp01((h - lo) / span));
         }
         // +1 overlap hides seams between neighbouring cells.
         w.fillRect(i * cellPx, j * cellPx, cellPx + 1, cellPx + 1);
+      }
+    }
+
+    // Pass 3: the roads, drawn wider than life so they read at radar scale.
+    w.lineCap = 'round';
+    w.lineJoin = 'round';
+    for (const [style, extra] of [[COL_ROAD_CASING, 2], [COL_ROAD, 0]] as const) {
+      w.strokeStyle = style;
+      w.lineWidth = (ROAD_WIDTH + extra) * PPU_BASE;
+      for (const { points } of roads?.paths ?? []) {
+        w.beginPath();
+        for (const p of points) w.lineTo((p.x + SAMPLE_BOUND) * PPU_BASE, (p.z + SAMPLE_BOUND) * PPU_BASE);
+        w.stroke();
       }
     }
   }
