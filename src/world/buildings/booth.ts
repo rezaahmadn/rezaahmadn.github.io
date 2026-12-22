@@ -1,127 +1,174 @@
 /**
- * booth.ts — kikitori: a small Japanese-style listening booth (a yatai-like
- * stall with a tiled hip roof, indigo noren curtains and paper lanterns) with a
- * big speaker horn on a pole that slowly scans, sound rings pulsing out of it.
+ * booth.ts — kikitori: a small Japanese listening booth (a yatai-like stall
+ * with a tiled hip roof, a noren and paper lanterns). A TV on the counter plays
+ * a cartoon with a subtitle, a brass horn listens to it, and the horn's pipe
+ * ends in a padlocked box that nothing leaves.
  */
 
+import * as THREE from 'three';
+import { PLACES } from '../../data/places';
+import type { At, Kit } from './kit';
 import type { Builder } from './types';
+import { along, nameBoard, polygon } from './boards';
 import { GLOW, P } from './palette';
 import { barrel, bench, place, rectPad } from './props';
 
+const PAD_Y = 0.18;
+const COUNTER_Y = 1.2;
+const SKIN = new THREE.Color(0xffd9b8);
+const HAIR = new THREE.Color(0x3a3f8f);
+const INK = new THREE.Color(0x1b1d2b);
+const BRASS = P.gold;
+
+/** A curved ")" stroke facing +Z, centred on the origin it radiates from. */
+function soundArc(k: Kit, r: number): void {
+  const half = 0.75;
+  const steps = 6;
+  const edge = (radius: number, flip: boolean): Array<[number, number]> =>
+    Array.from({ length: steps + 1 }, (_, i) => {
+      const a = half * ((i / steps) * 2 - 1) * (flip ? -1 : 1);
+      return [Math.cos(a) * radius, Math.sin(a) * radius];
+    });
+  k.lit.prism([...edge(r, false), ...edge(r - 0.12, true)], 0.05, GLOW.neonCyan);
+}
+
+/** A nineties TV leaning back, on a cartoon frame with one subtitle line. */
+function television(k: Kit, at: At): void {
+  const f = k.frame(at);
+  f.bevelBox(2.3, 1.6, 0.8, 0.09, P.gunmetal, { z: -0.35 });
+  f.bevelBox(1.5, 1.1, 0.5, 0.1, P.darkMetal, { y: 0.2, z: -0.85 });
+  f.box(1.82, 1.36, 0.06, P.darkMetal, { x: -0.16, y: 0.12, z: 0.06 });
+  for (const ky of [1.15, 0.78]) f.prism(polygon(8, 0.12), 0.1, P.steelLight, { x: 0.95, y: ky, z: 0.1 });
+  for (let i = 0; i < 4; i++) f.box(0.24, 0.04, 0.04, P.darkMetal, { x: 0.95, y: 0.2 + i * 0.1, z: 0.07 });
+
+  // The picture, in layers from back to front.
+  const s = { x: -0.16, z: 0.1 };
+  f.lit.box(1.66, 1.2, 0.02, new THREE.Color(0x86d3f2), { ...s, y: 0.2 });
+  f.lit.prism(polygon(10, 0.17), 0.02, GLOW.gold, { x: 0.42, y: 1.14, z: 0.115 });
+  f.lit.prism([[-0.83, 0], [0.83, 0], [0.83, 0.22], [0.35, 0.42], [-0.2, 0.2], [-0.6, 0.36], [-0.83, 0.26]], 0.02, new THREE.Color(0x6fbf5c), { ...s, y: 0.42, z: 0.12 });
+  f.lit.prism([[-0.36, 0], [0.36, 0], [0.24, 0.24], [-0.24, 0.24]], 0.02, P.tomato, { ...s, y: 0.42, z: 0.135 });
+  f.lit.prism([[-0.42, -0.2], [0.42, -0.2], [0.46, 0.1], [0.36, 0.46], [0.16, 0.34], [0.02, 0.54], [-0.16, 0.36], [-0.38, 0.44], [-0.46, 0.08]], 0.02, HAIR, { ...s, y: 0.86, z: 0.15 });
+  f.lit.prism(polygon(10, 0.31), 0.02, SKIN, { ...s, y: 0.86, z: 0.165 });
+  f.lit.prism([[-0.31, 0.06], [0.31, 0.06], [0.26, 0.26], [0, 0.32], [-0.26, 0.26]], 0.02, HAIR, { ...s, y: 0.88, z: 0.18 });
+  for (const sx of [-1, 1]) f.lit.box(0.075, 0.15, 0.02, INK, { x: s.x + sx * 0.13, y: 0.77, z: 0.185 });
+  f.lit.box(0.13, 0.05, 0.02, P.tomato, { ...s, y: 0.65, z: 0.185 });
+
+  // The subtitle, with the word being looked up picked out.
+  k.sign('日本語', 0.72, 0.3, along(at, s.x - 0.45, 0.2, 0.19), { board: '#ffd23f', ink: '#1b1d2b', lit: true, frameless: true });
+  k.sign('を聞く', 0.92, 0.3, along(at, s.x + 0.37, 0.2, 0.19), { board: '#14161f', ink: '#ffffff', lit: true, frameless: true });
+
+  // Rabbit ears.
+  for (const sx of [-1, 1]) f.box(0.05, 0.85, 0.05, P.steelLight, { x: sx * 0.12, y: 1.55, z: -0.4, rz: -sx * 0.6 });
+}
+
 export const buildListeningBooth: Builder = (k) => {
-  rectPad(k, 8.4, 7.2, P.gravel.clone().multiplyScalar(1.5), 0.18, P.stoneGrey);
-
-  // Stepping stones up to the counter.
-  for (let i = 0; i < 4; i++) {
-    k.cyl(0.36, 0.4, 0.06, 6, k.vary(P.stone, 0.12), { x: 0.3 * (i % 2 ? 1 : -1), y: 0.16, z: 3.2 - i * 0.7, ry: i });
+  rectPad(k, 9.0, 7.0, P.stone, PAD_Y, P.stoneDark);
+  for (let i = 0; i < 3; i++) {
+    k.cyl(0.4, 0.44, 0.06, 6, k.vary(P.stoneGrey, 0.12), { x: 1.75 + 0.25 * (i % 2 ? 1 : -1), y: 0.16, z: 3.1 - i * 0.85, ry: i });
   }
 
-  // --- Stall body (front faces +Z) ---------------------------------------
-  const z0 = -0.7;
-  k.box(5.4, 0.4, 3.8, P.woodDark, { y: 0.1, z: z0 }); // raised deck
-  k.box(5.6, 0.08, 4.0, P.wood, { y: 0.5, z: z0 }); // deck boards edge
-  k.box(5.0, 2.3, 0.22, P.plaster, { y: 0.55, z: z0 - 1.75 }); // back wall
+  // --- Stall, set back so the roof never covers the counter --------------------
+  const zc = -1.85;
+  const wall = -0.45;
+  k.box(5.8, 0.32, 3.2, P.woodDark, { y: 0.1, z: zc });
+  k.box(5.2, 2.3, 2.6, P.plaster, { y: 0.4, z: zc });
+  for (const px of [-2.6, -0.87, 0.87, 2.6]) k.box(0.2, 2.3, 0.2, P.woodDark, { x: px, y: 0.4, z: wall });
+  k.box(5.4, 0.16, 0.24, P.woodDark, { y: 1.1, z: wall });
+  for (const sx of [-1, 1]) k.box(0.08, 0.14, 2.7, P.woodDark, { x: sx * 2.63, y: 1.45, z: zc });
+  for (let i = 0; i < 3; i++) {
+    const x = (i - 1) * 1.73;
+    k.lit.box(1.5, 1.2, 0.04, GLOW.window, { x, y: 1.26, z: wall + 0.04 });
+    k.box(0.05, 1.2, 0.04, P.woodDark, { x, y: 1.26, z: wall + 0.07 });
+  }
+
+  k.box(6.2, 0.14, 4.1, P.woodDark, { y: 2.66, z: zc + 0.05 });
+  k.frustum(6.7, 4.4, 5.3, 3.1, 0.42, k.vary(P.roofSlate, 0.05), { y: 2.78, z: zc + 0.05 });
+  k.frustum(5.0, 2.9, 3.0, 0.5, 1.25, P.roofSlate.clone().multiplyScalar(1.25), { y: 3.2, z: zc });
+  for (let i = 0; i < 9; i++) k.box(0.1, 0.09, 2.0, P.roofSlate, { x: -1.6 + i * 0.4, y: 3.85, z: zc + 0.95, rx: 0.81 });
+  k.box(3.5, 0.28, 0.44, P.darkMetal, { y: 4.4, z: zc });
+  for (const sx of [-1, 1]) k.box(0.5, 0.55, 0.52, P.darkMetal, { x: sx * 1.75, y: 4.4, z: zc, rz: sx * 0.3 });
+
+  // TV aerial behind the stall.
+  const mast = { x: 3.35, y: PAD_Y, z: -2.8 };
+  k.cyl(0.07, 0.09, 5.8, 5, P.steelLight, mast);
+  k.box(0.07, 0.07, 1.3, P.steelLight, { ...mast, y: 5.9, ry: 0.5 });
+  for (let i = 0; i < 4; i++) k.box(1.0 - i * 0.16, 0.05, 0.05, P.steelLight, place({ ...mast, y: 5.92, ry: 0.5 }, 0, -0.5 + i * 0.33));
+
+  const eave = zc + 2.3;
+  nameBoard(k, PLACES['listening-booth'].sign, 4.7, 1.35, { y: 2.98, z: eave, rx: -0.15 }, { board: '#f3e4c2', ink: '#26315c' }, P.red);
+
+  // Noren under the eave.
+  k.box(5.0, 0.07, 0.07, P.woodPale, { y: 2.62, z: eave + 0.1 });
+  for (let i = 0; i < 4; i++) k.box(1.14, 0.8, 0.05, k.vary(P.indigo, 0.12), { x: (i - 1.5) * 1.2, y: 1.84, z: eave + 0.1 });
+
   for (const sx of [-1, 1]) {
-    k.box(0.22, 2.3, 3.2, P.plaster, { x: sx * 2.45, y: 0.55, z: z0 - 0.2 }); // side walls
-    k.box(0.14, 0.12, 3.3, P.woodDark, { x: sx * 2.58, y: 1.6, z: z0 - 0.2 }); // rail
-  }
-  // Timber frame: posts at the corners + a lintel across the open front.
-  for (const [px, pz] of [[-2.55, 1.15], [2.55, 1.15], [-2.55, -2.55], [2.55, -2.55]]) {
-    k.box(0.24, 2.4, 0.24, P.woodDark, { x: px, y: 0.5, z: pz + z0 + 0.7 });
-  }
-  k.box(5.4, 0.26, 0.26, P.woodDark, { y: 2.6, z: 1.15 + z0 + 0.7 });
-  k.box(5.4, 0.18, 0.18, P.woodDark, { y: 1.55, z: z0 - 1.6 });
-
-  // Counter with a pale wooden top.
-  k.box(4.6, 0.95, 0.6, P.wood, { y: 0.5, z: 0.75 });
-  k.box(4.9, 0.08, 0.8, P.woodPale, { y: 1.45, z: 0.75 });
-  // Things on the counter: a cup row and a small radio set.
-  for (let i = 0; i < 4; i++) k.cyl(0.08, 0.07, 0.16, 6, P.cream, { x: -1.6 + i * 0.35, y: 1.53, z: 0.8 });
-  k.bevelBox(0.7, 0.42, 0.36, 0.05, P.gunmetal, { x: 1.4, y: 1.53, z: 0.7 });
-  k.lit.box(0.3, 0.12, 0.02, GLOW.window, { x: 1.35, y: 1.72, z: 0.89 });
-
-  // Back interior shelf of glowing jars (reads as "open for business").
-  k.box(4.2, 0.08, 0.4, P.woodDark, { y: 1.75, z: z0 - 1.45 });
-  for (let i = 0; i < 6; i++) k.lit.cyl(0.11, 0.11, 0.3, 6, i % 2 ? GLOW.lantern : GLOW.window, { x: -1.7 + i * 0.68, y: 1.83, z: z0 - 1.45 });
-
-  // --- Roof: flared tiled eave + steeper upper hip + ridge with raised ends ---
-  k.box(6.0, 0.14, 4.8, P.woodDark, { y: 2.72, z: z0 }); // eave plate
-  k.frustum(6.6, 5.4, 5.0, 3.8, 0.42, k.vary(P.roofSlate, 0.05), { y: 2.84, z: z0 });
-  k.frustum(5.0, 3.8, 2.6, 0.5, 1.25, k.vary(P.roofSlate, 0.05), { y: 3.26, z: z0 });
-  k.box(3.2, 0.26, 0.42, P.darkMetal, { y: 4.45, z: z0 });
-  for (const sx of [-1, 1]) {
-    k.box(0.5, 0.5, 0.5, P.darkMetal, { x: sx * 1.6, y: 4.45, z: z0, rz: sx * 0.3 });
-  }
-  // Fascia sign: 聞き取り ("listening").
-  k.box(2.6, 0.6, 0.1, P.woodDark, { y: 2.92, z: 2.0 + z0 + 0.7 });
-  k.sign('聞き取り', 2.4, 0.5, { y: 2.97, z: 2.06 + z0 + 0.7 }, { board: '#efe2c4', ink: '#2a2a3a' });
-
-  // Noren curtains: indigo split panels under the front lintel.
-  for (let i = 0; i < 4; i++) {
-    k.box(1.08, 0.78, 0.04, k.vary(P.indigo, 0.08), { x: -1.68 + i * 1.12, y: 1.8, z: 1.2 + z0 + 0.7 });
-  }
-  k.box(4.6, 0.06, 0.06, P.woodPale, { y: 2.56, z: 1.2 + z0 + 0.7 }); // curtain rod
-
-  // Paper lanterns hanging from the eave corners.
-  for (const sx of [-1, 1]) {
-    const at = { x: sx * 3.0, y: 1.95, z: 1.9 + z0 + 0.7 };
-    k.box(0.03, 0.75, 0.03, P.darkMetal, { ...at, y: at.y + 0.42 });
-    k.cyl(0.18, 0.18, 0.08, 8, P.darkMetal, { ...at, y: at.y + 0.38 });
-    k.lit.ball(0.32, GLOW.lantern, { ...at, sy: 1.25 }, 1);
-    k.cyl(0.18, 0.18, 0.08, 8, P.darkMetal, { ...at, y: at.y - 0.46 });
+    const at = { x: sx * 3.05, y: 1.95, z: eave - 0.15 };
+    k.box(0.04, 0.4, 0.04, P.darkMetal, { ...at, y: at.y + 0.4 });
+    k.cyl(0.2, 0.2, 0.08, 8, P.darkMetal, { ...at, y: at.y + 0.38 });
+    k.lit.ball(0.36, GLOW.lantern, { ...at, sy: 1.2 }, 1);
+    k.cyl(0.2, 0.2, 0.08, 8, P.darkMetal, { ...at, y: at.y - 0.46 });
   }
 
-  // --- Speaker horn pole (scans slowly) --------------------------------------
-  const pole = { x: 3.35, z: -2.4 };
-  k.cyl(0.12, 0.16, 5.2, 6, P.steel, pole);
-  k.cyl(0.4, 0.5, 0.25, 6, P.concreteDark, { ...pole, y: 0.1 });
-  k.bevelBox(0.5, 0.6, 0.4, 0.06, P.gunmetal, { ...pole, y: 2.0 }); // amplifier box
-  const head = k.part({ ...pole, y: 5.2 });
-  head.cyl(0.18, 0.18, 0.3, 6, P.gunmetal);
-  // Big horn: a flared cone pointing out of the pivot along +Z, tipped down.
-  const horn = { y: 0.15, rx: Math.PI / 2 + 0.22 };
-  head.cyl(0.95, 0.12, 1.7, 12, P.cream, horn);
-  head.cyl(0.8, 0.8, 0.04, 12, P.darkMetal, { y: 0.15 - Math.sin(0.22) * 1.68, z: Math.cos(0.22) * 1.68, rx: horn.rx });
-  // Smaller horn facing the other way.
-  head.cyl(0.55, 0.1, 1.0, 10, P.white, { y: 0.4, rx: Math.PI / 2 + 0.15, ry: Math.PI * 0.85 });
+  // --- Counter with the TV -------------------------------------------------------
+  const cx = -0.95;
+  const cz = 1.45;
+  k.box(4.3, COUNTER_Y - PAD_Y, 0.8, P.wood, { x: cx, y: PAD_Y, z: cz });
+  for (let i = 0; i < 6; i++) k.box(0.08, COUNTER_Y - PAD_Y - 0.1, 0.05, P.woodDark, { x: cx - 2.0 + i * 0.8, y: PAD_Y, z: cz + 0.42 });
+  // 聞き取り: "listening", the word the project is named after.
+  nameBoard(k, '聞き取り', 2.7, 0.66, { x: cx, y: PAD_Y + 0.16, z: cz + 0.56 }, { board: '#26315c', ink: '#fff4dc', frameless: true }, P.woodPale);
+  k.box(4.6, 0.12, 1.15, P.woodPale, { x: cx, y: COUNTER_Y - 0.08, z: cz });
+  const tv = { x: -1.45, y: COUNTER_Y + 0.08, z: cz + 0.2, rx: -0.2 };
+  television(k, tv);
+  for (let i = 0; i < 2; i++) k.cyl(0.13, 0.1, 0.22, 7, i ? P.teal : P.cream, { x: 0.35 + i * 0.36, y: COUNTER_Y + 0.04, z: cz + 0.15 + i * 0.12 });
 
-  // Sound rings in front of the big horn: arcs that pulse outward.
-  const rings = head.part({ y: 0.15 - Math.sin(0.22) * 2.1, z: Math.cos(0.22) * 2.1, rx: 0.22 });
-  for (let r = 0; r < 2; r++) {
-    const rad = 0.9 + r * 0.45;
-    for (let i = 0; i < 7; i++) {
-      const a = -1.0 + (i / 6) * 2.0;
-      rings.lit.box(0.32, 0.06, 0.06, GLOW.neonCyan, {
-        x: Math.sin(a) * rad,
-        y: Math.cos(a) * rad * 0.6,
-        z: r * 0.35,
-        rz: -a * 0.9,
-      });
-    }
-  }
+  // --- The horn, aimed at the TV, its pipe running into the locked box ----------
+  const box = { x: 3.1, y: PAD_Y + 0.25, z: 1.5 };
+  k.box(1.9, 0.27, 1.4, P.stoneGrey, { ...box, y: PAD_Y });
+  k.bevelBox(1.7, 1.2, 1.2, 0.08, P.olive, box);
+  for (const sx of [-0.62, 0.62]) k.box(0.16, 1.24, 1.26, P.darkMetal, { ...box, x: box.x + sx, y: box.y - 0.01 });
+  k.box(1.76, 0.1, 1.26, P.darkMetal, { ...box, y: box.y + 0.8 });
+  const lock = { x: box.x, y: box.y + 0.28, z: box.z + 0.7 };
+  k.bevelBox(0.62, 0.5, 0.2, 0.05, P.gold, lock);
+  for (const sx of [-0.18, 0.18]) k.box(0.1, 0.32, 0.1, P.steelLight, { ...lock, x: lock.x + sx, y: lock.y + 0.46 });
+  k.box(0.46, 0.1, 0.1, P.steelLight, { ...lock, y: lock.y + 0.74 });
+  k.box(0.1, 0.22, 0.04, P.darkMetal, { ...lock, y: lock.y + 0.14, z: lock.z + 0.1 });
 
-  // --- Lot props ----------------------------------------------------------
-  bench(k, { x: -1.6, y: 0.18, z: 2.45, ry: Math.PI });
-  barrel(k, { x: -3.4, y: 0.18, z: 1.3 }, P.wood);
-  barrel(k, { x: -3.45, y: 0.18, z: 0.5 }, P.wood);
-  barrel(k, { x: -3.4, y: 1.08, z: 0.9 }, P.wood);
-  // Bamboo clump in the back corner.
-  for (let i = 0; i < 6; i++) {
-    const at = place({ x: -3.2, z: -2.6 }, Math.cos(i * 2.4) * 0.35, Math.sin(i * 2.4) * 0.35);
-    k.cyl(0.05, 0.06, 2.4 + (i % 3) * 0.5, 5, k.vary(P.leafBright, 0.15), { ...at, y: 0.18 });
+  const throat = { x: box.x + 0.1, y: 2.75, z: box.z - 0.2 };
+  k.cyl(0.13, 0.17, throat.y - box.y - 1.1, 8, P.steel, { ...throat, y: box.y + 1.15 });
+  k.ball(0.22, P.steel, throat, 1);
+  const horn = k.part({ ...throat, ry: 0.1, rz: Math.PI / 2 + 0.16 });
+  horn.cyl(0.32, 0.13, 0.85, 12, BRASS);
+  horn.cyl(0.92, 0.32, 0.85, 12, BRASS, { y: 0.85 });
+  horn.cyl(0.98, 0.98, 0.08, 12, P.woodPale, { y: 1.68 });
+  horn.cyl(0.84, 0.84, 0.02, 12, P.darkMetal, { y: 1.76 });
+
+  const sound = k.part({ x: -0.15, y: 2.05, z: cz + 0.2, rx: -0.5 });
+  for (const r of [0.45, 0.78, 1.11]) soundArc(sound, r);
+
+  // --- Lot ---------------------------------------------------------------------------
+  bench(k, { x: -3.2, y: PAD_Y, z: 2.85, ry: Math.PI * 0.86 });
+  barrel(k, { x: -3.75, y: PAD_Y, z: 0.6 }, P.wood);
+  barrel(k, { x: -3.75, y: PAD_Y, z: -0.2 }, P.wood);
+  for (let i = 0; i < 7; i++) {
+    const x = -3.7 + Math.cos(i * 2.4) * 0.4;
+    const z = -2.4 + Math.sin(i * 2.4) * 0.5;
+    const h = 2.8 + (i % 3) * 0.7;
+    k.cyl(0.06, 0.08, h, 5, k.vary(P.leafBright, 0.15), { x, y: PAD_Y, z });
+    for (let j = 0; j < 3; j++) k.box(0.62, 0.03, 0.16, k.vary(P.leafBright, 0.2), { x, y: h - j * 0.5, z, ry: i + j * 2.1, rz: -0.35 });
   }
-  // A-frame menu board by the path.
-  k.box(0.7, 0.9, 0.05, P.woodDark, { x: 1.4, y: 0.18, z: 2.8, rx: -0.2 });
-  k.box(0.6, 0.6, 0.02, P.darkMetal, { x: 1.4, y: 0.42, z: 2.84, rx: -0.2 });
 
   return {
     collider: 3.2,
-    clues: [],
+    clues: [
+      [tv.x, tv.y + 0.9, tv.z + 0.1],
+      [2.0, 2.75, throat.z + 0.7],
+      [box.x, box.y + 0.6, box.z + 0.7],
+    ],
     update(time: number) {
-      head.node.rotation.y = Math.sin(time * 0.35) * 0.9;
-      const pulse = (time * 0.6) % 1; // 0 → 1 as the rings travel outward
-      rings.node.scale.setScalar(0.7 + pulse * 0.7);
-      rings.node.visible = pulse < 0.85;
+      const pulse = (time * 0.7) % 1;
+      sound.node.scale.setScalar(0.7 + pulse * 0.45);
+      sound.node.visible = pulse < 0.85;
+      horn.node.rotation.x = Math.sin(time * 1.4) * 0.05;
     },
   };
 };

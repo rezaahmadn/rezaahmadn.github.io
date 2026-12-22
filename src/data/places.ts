@@ -153,7 +153,7 @@ export const PLACES = {
     name: 'Signpost',
     sign: 'JAPAN 日本',
     clues: [
-      { thing: 'Arrows to every region', meaning: 'Open to roles anywhere in Japan' },
+      { thing: 'Arrows all over Japan', meaning: 'Open to roles anywhere in Japan' },
       { thing: 'Packed suitcase', meaning: 'Ready to relocate' },
     ],
   },
