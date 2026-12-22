@@ -1,0 +1,152 @@
+/* ============================================================
+   Classic page ("Just the facts")
+   ============================================================ */
+body.classic-page {
+  overflow: auto;
+  background: var(--bg);
+}
+#classic {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: clamp(28px, 6vw, 64px) 22px 60px;
+}
+#classic section {
+  margin-top: 40px;
+}
+#classic h2 {
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+#classic p,
+#classic li {
+  color: var(--ink);
+  line-height: 1.6;
+  font-size: 15px;
+}
+.c-hero h1 {
+  margin: 0;
+  font-size: clamp(30px, 6vw, 44px);
+  letter-spacing: 0.02em;
+}
+.c-role {
+  color: var(--ink-dim);
+  margin: 6px 0 14px;
+}
+.c-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.c-links a,
+.c-project-head a,
+.c-foot a {
+  color: var(--accent-2);
+  text-decoration: none;
+}
+.c-links a:hover,
+.c-project-head a:hover,
+.c-foot a:hover {
+  text-decoration: underline;
+}
+.c-game-door {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--panel);
+}
+.c-game-door:hover {
+  border-color: var(--accent);
+}
+.c-project {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-top: 14px;
+}
+.c-project-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.c-project h3,
+.c-exp h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.c-skills {
+  display: grid;
+  grid-template-columns: 130px 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+.c-skills dt {
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.c-skills dd {
+  margin: 0;
+}
+.c-exp {
+  margin-top: 18px;
+}
+.c-exp-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.c-when {
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.c-edu {
+  list-style: none;
+  padding: 0;
+}
+.c-edu li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+  flex-wrap: wrap;
+}
+.c-foot {
+  margin-top: 48px;
+  text-align: center;
+}
+.c-fine {
+  color: var(--ink-dim);
+  font-size: 12px;
+  font-family: var(--mono);
+}
+.c-project .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 12px;
+}
+/* Project group label ("Featured" / "More projects") on the classic page */
+.c-group {
+  margin: 28px 0 0;
+  color: var(--ink-dim);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}

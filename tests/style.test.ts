@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 
-const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8').replace(/\/\*.*?\*\//gs, '');
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+/** All sheets in cascade order, without comments. */
+const css = [...read('../src/style.css').matchAll(/@import '\.\/(.*?)'/g)]
+  .map(([, path]) => read(`../src/${path}`))
+  .join('\n')
+  .replace(/\/\*.*?\*\//gs, '');
 
 /** The declarations of the first rule with exactly this selector. */
 function rule(selector: string): Map<string, string> {
@@ -74,5 +79,18 @@ describe('HUD styles', () => {
     for (const text of ['--ink', '--ink-dim', '--accent', '--accent-2']) {
       expect(contrast(vars.get(text) ?? '', overWhite), text).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe('plates', () => {
+  it.each([
+    ['cream', '--navy', '--cream'],
+    ['green', '--white', '--green'],
+    ['blue', '--white', '--blue'],
+    ['red', '--white', '--red'],
+    ['yellow', '--navy', '--yellow'],
+    ['stone', '--navy-soft', '--stone'],
+  ])('text on %s has a contrast of at least 4.5:1', (_name, ink, face) => {
+    expect(contrast(vars.get(ink) ?? '', vars.get(face) ?? '')).toBeGreaterThanOrEqual(4.5);
   });
 });

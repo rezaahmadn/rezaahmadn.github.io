@@ -1,0 +1,32 @@
+/**
+ * ui/icons.ts — the interface's line icons: one 24-unit grid, one round stroke.
+ * Pictures (tank, houses, the commander) are pixels, see ./pixels.
+ */
+
+const PATHS = {
+  left: 'M20 12H6M12 5l-7 7 7 7',
+  right: 'M4 12h14M12 5l7 7-7 7',
+  sound: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
+  mute: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5',
+  page: 'M6 3h8l4 4v14H6zM9.5 11h5M9.5 15h5',
+  mail: 'M3 6h18v12H3zM3.5 7l8.5 6.5L20.5 7',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  check: 'M4.5 12.5l5 5L19.5 7',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+/** Decorative: the text beside it, or the control's label, carries the meaning. */
+export function icon(name: IconName, size = 22, stroke = 2.8): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const attributes = {
+    viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+    'stroke-width': stroke, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+  };
+  for (const [k, v] of Object.entries(attributes)) svg.setAttribute(k, String(v));
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', PATHS[name]);
+  svg.appendChild(path);
+  return svg;
+}

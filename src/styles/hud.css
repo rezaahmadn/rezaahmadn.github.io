@@ -1,0 +1,148 @@
+/* ============================================================
+   HUD: small dark panels, readable over any ground
+   ============================================================ */
+.hud-panel {
+  position: fixed;
+  left: calc(14px + var(--safe-left));
+  z-index: 12;
+  padding: 8px 12px;
+  border: 1px solid rgba(231, 236, 243, 0.12);
+  border-radius: 10px;
+  background: var(--hud-back);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  user-select: none;
+}
+.hud {
+  top: calc(14px + var(--safe-top));
+}
+.hud .keys {
+  display: flex;
+  gap: 2px 14px;
+  flex-wrap: wrap;
+}
+.hud b {
+  font-family: var(--mono);
+  color: var(--accent);
+  font-weight: 600;
+}
+.hud .keys,
+.hud b,
+.classic-link {
+  transition: color 600ms ease;
+}
+.hud.dim .keys,
+.hud.dim b,
+.hud.dim .classic-link {
+  color: var(--ink-dim);
+}
+.classic-link {
+  color: var(--ink);
+  text-decoration: none;
+  pointer-events: auto;
+}
+.hud .classic-link:hover {
+  color: var(--accent);
+}
+.status {
+  bottom: calc(14px + var(--safe-bottom));
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.seed {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.seed:hover {
+  color: var(--accent);
+}
+.seed.copied {
+  color: var(--accent-2);
+}
+/* The radar and the sound button share the top edge. */
+@media (max-width: 520px) {
+  .hud {
+    max-width: calc(100vw - 174px - var(--safe-left) - var(--safe-right));
+    font-size: 12px;
+  }
+  body.is-touch .hud {
+    max-width: calc(100vw - 134px - var(--safe-left) - var(--safe-right));
+  }
+}
+
+/* ============================================================
+   Audio mute toggle
+   Top-right round button — clear of the HUD (top-left) and the
+   seed chip (bottom-right). Re-enables pointer events over the
+   pointer-events:none #ui overlay.
+   ============================================================ */
+#audio-ctl {
+  pointer-events: none;
+}
+.mute-btn {
+  position: fixed;
+  top: calc(14px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
+  left: auto;
+  bottom: auto;
+  z-index: 40;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(16, 21, 31, 0.55);
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: transform 80ms ease, background 120ms ease, border-color 120ms ease;
+}
+.mute-btn:hover {
+  border-color: var(--accent);
+  background: rgba(29, 38, 55, 0.7);
+}
+.mute-btn:active {
+  transform: translateY(1px);
+}
+
+/* ============================================================
+   Navigation minimap (radar)
+   Top-right, tucked below the mute button (top:14 + 40px tall).
+   Purely a HUD indicator — pointer-events stay off so it never
+   eats touches over the canvas.
+   ============================================================ */
+.minimap {
+  position: fixed;
+  top: calc(64px + var(--safe-top));
+  right: calc(14px + var(--safe-right));
+  left: auto;
+  bottom: auto;
+  z-index: 13;
+  pointer-events: none;
+  user-select: none;
+  border-radius: 50%;
+  /* Slightly see-through so it recedes behind the intro/radio dialog when they
+     overlap, rather than competing with it. */
+  opacity: 0.82;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
+}
+.minimap canvas {
+  display: block;
+  border-radius: 50%;
+}
+@media (max-width: 520px) {
+  .minimap {
+    top: calc(60px + var(--safe-top));
+  }
+}

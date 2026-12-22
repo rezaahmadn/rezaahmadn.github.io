@@ -1,0 +1,145 @@
+/* ============================================================
+   Intro speech bubble (with CSS tail)
+   ============================================================ */
+.bubble {
+  pointer-events: auto;
+  /* Explicit width (not just max-width) so the bubble stays wide instead of
+     shrink-wrapping to the longest word (which made it narrow and tall). */
+  width: min(380px, 86vw);
+  transform: translate(-50%, -100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 14px 16px 12px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  transition: opacity 200ms ease;
+  will-change: left, top;
+}
+.bubble.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.bubble::after {
+  /* tail */
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 10px solid var(--panel);
+  filter: drop-shadow(0 1px 0 var(--line));
+}
+.bubble .who {
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  font-size: 12px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.bubble .dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  align-items: center;
+}
+.bubble .dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line);
+  display: inline-block;
+}
+.bubble .dots i.on {
+  background: var(--accent);
+}
+.bubble .dots .hint {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-dim);
+  font-style: italic;
+}
+
+/* ============================================================
+   Radio transmission toast (bottom-center, above the seed chip)
+   ============================================================ */
+.comms {
+  position: fixed;
+  left: 50%;
+  bottom: calc(46px + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(480px, 88vw);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  text-align: center;
+  z-index: 14;
+}
+.radio {
+  pointer-events: auto;
+  transition: opacity 250ms ease;
+  /* Boxed panel (matches the intro bubble) — bare text was unreadable over
+     bright terrain. */
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 10px 16px 12px;
+}
+/* Clear of the FIRE button, which the line asks you to press. */
+body.is-touch .comms {
+  bottom: calc(116px + var(--safe-bottom));
+}
+.radio.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.radio-head {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.radio-body {
+  margin-top: 5px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  min-height: 1.4em;
+}
+/* The warning over the toast while the gun is on a real company's building. */
+.hold-fire {
+  align-self: center;
+  background: #3a1512;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 8px 14px 10px;
+  transition: opacity 150ms ease;
+}
+.hold-fire.hidden {
+  opacity: 0;
+}
+.hold-fire-head {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffab91;
+}
+.hold-fire-body {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
