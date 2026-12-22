@@ -65,6 +65,8 @@ const POLE_SPAN_MAX = 13;
 const POLES = 26;
 const LAMPS = 12;
 const KAMPUNGS = 6;
+/** Least `facing` of a kerb for a stall or a gate; below it the camera would see its back. */
+const SHOWS_FRONT = -0.45;
 
 type Rgb = readonly [number, number, number];
 const linear = (hex: number): Rgb =>
@@ -298,9 +300,12 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
     if (spot) add(kind, spot.x, spot.z, yawAlong(spot));
   }
 
+  /** Something with a front worth seeing: it turns from the road toward the camera. */
   function stand(kind: KindName, cx: number, cz: number, reach: number): void {
-    const spot = roadside(kind, beside(kind), cx, cz, reach, facing, 50);
-    if (spot) add(kind, spot.x, spot.z, yawFront(spot));
+    const others = props.filter((p) => p.kind === kind);
+    const spot = roadside(kind, beside(kind), cx, cz, reach, (k) => facing(k) + Math.min(1, nearest(k.x, k.z, others) / 25), 80);
+    if (!spot || facing(spot) < SHOWS_FRONT) return;
+    add(kind, spot.x, spot.z, Math.atan2(spot.fx + Math.SQRT1_2, spot.fz + Math.SQRT1_2));
   }
 
   function kampungs(): void {
@@ -334,13 +339,12 @@ export function planScenery(ctx: GameContext, spots: readonly PoiSpot[], roads: 
 
   function wayside(): void {
     if (!props.some((p) => p.kind === 'gapura')) stand('gapura', 0, 0, 40);
-    const kinds: readonly KindName[] = ['angkot', 'warung', 'bajaj', 'angkot', 'cigarette-stall', 'becak', 'angkot', 'gerobak', 'motorbike', 'bajaj'];
+    for (const kind of ['warung', 'cigarette-stall', 'warung', 'guard-post'] as const) stand(kind, 0, 0, 44);
+    const kinds: readonly KindName[] = ['angkot', 'bajaj', 'angkot', 'becak', 'angkot', 'gerobak', 'motorbike', 'bajaj'];
     for (const kind of kinds) {
       const others = props.filter((p) => !kindOf(p.kind).sway && kindOf(p.kind).room > 1);
-      const spot = roadside(kind, beside(kind), 0, 0, 44, (k) => Math.min(14, nearest(k.x, k.z, others)) + 3 * facing(k), 40);
-      if (!spot) continue;
-      const front = kind === 'warung' || kind === 'cigarette-stall';
-      add(kind, spot.x, spot.z, front ? yawFront(spot) : yawAlong(spot));
+      const spot = roadside(kind, beside(kind), 0, 0, 44, (k) => nearest(k.x, k.z, others), 40);
+      if (spot) add(kind, spot.x, spot.z, yawAlong(spot));
     }
   }
 
