@@ -1,152 +1,289 @@
 /* ============================================================
-   Classic page ("Just the facts")
+   Classic page ("Just the facts"): the game's type, colours and plates on
+   cream paper, calm because it is for reading. A line holds about 70 letters.
    ============================================================ */
+html:has(> .classic-page) {
+  height: auto;
+  overflow: visible;
+  background: var(--cream);
+}
 body.classic-page {
-  overflow: auto;
-  background: var(--bg);
+  height: auto;
+  overflow: visible;
+  background: var(--cream);
+  font-size: 17px;
+  line-height: 1.6;
 }
 #classic {
-  max-width: 760px;
+  max-width: 664px;
   margin: 0 auto;
-  padding: clamp(28px, 6vw, 64px) 22px 60px;
+  padding: calc(40px + var(--safe-top)) calc(24px + var(--safe-right)) calc(56px + var(--safe-bottom))
+    calc(24px + var(--safe-left));
 }
-#classic section {
-  margin-top: 40px;
-}
-#classic h2 {
-  font-size: 15px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--accent);
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 8px;
-}
-#classic p,
-#classic li {
-  color: var(--ink);
-  line-height: 1.6;
-  font-size: 15px;
-}
-.c-hero h1 {
+#classic :is(h1, h2, h3, h4, p, ul, dl, dd) {
   margin: 0;
-  font-size: clamp(30px, 6vw, 44px);
-  letter-spacing: 0.02em;
 }
-.c-role {
-  color: var(--ink-dim);
-  margin: 6px 0 14px;
+#classic :is(h1, h2, h3, h4, dt) {
+  font-weight: 900;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+#classic :is(p, li, dd) {
+  text-wrap: pretty;
+}
+#classic a:not(.plate) {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+#classic a:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+#classic .plate:focus-visible {
+  border-radius: 18px;
+}
+#classic .press {
+  --lip: 6px;
+  --pad-x: 16px;
+  --pad-y: 7px;
+  min-height: 50px;
+  box-shadow:
+    inset 0 0 0 var(--rim) var(--white),
+    inset 0 calc(-1 * (var(--lip) + var(--rim))) 0 0 var(--edge);
+  font-size: 17px;
+}
+
+.c-sign {
+  --pad-y: 22px;
+  --pad-x: 28px;
+  --lip: 10px;
+  border-width: 4px;
+  border-radius: 26px;
+}
+.c-sign h1 {
+  font-size: clamp(30px, 6.4vw, 46px);
+  letter-spacing: -0.01em;
+}
+#classic .c-sign p {
+  margin-top: 6px;
+  line-height: 1.4;
+  text-wrap: balance;
 }
 .c-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-}
-.c-links a,
-.c-project-head a,
-.c-foot a {
-  color: var(--accent-2);
-  text-decoration: none;
-}
-.c-links a:hover,
-.c-project-head a:hover,
-.c-foot a:hover {
-  text-decoration: underline;
-}
-.c-game-door {
-  display: inline-block;
-  margin-top: 18px;
-  padding: 10px 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
-  text-decoration: none;
-  background: var(--panel);
-}
-.c-game-door:hover {
-  border-color: var(--accent);
-}
-.c-project {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px 18px;
-  margin-top: 14px;
-}
-.c-project-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
   gap: 12px;
+  margin-top: 18px;
 }
-.c-project h3,
-.c-exp h3 {
-  margin: 0;
-  font-size: 17px;
+
+#classic section {
+  margin-top: 52px;
+}
+#classic h2 {
+  margin-bottom: 14px;
+  color: var(--green);
+  font-size: 30px;
+}
+#classic h3 {
+  font-size: 20px;
 }
 .c-skills {
   display: grid;
-  grid-template-columns: 130px 1fr;
-  gap: 8px 16px;
-  margin: 0;
+  grid-template-columns: 150px 1fr;
+  gap: 10px 18px;
 }
-.c-skills dt {
-  color: var(--ink-dim);
-  font-family: var(--mono);
-  font-size: 13px;
+#classic .c-skills dt {
+  line-height: inherit;
 }
-.c-skills dd {
-  margin: 0;
-}
-.c-exp {
-  margin-top: 18px;
-}
-.c-exp-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: baseline;
-  flex-wrap: wrap;
+.c-exp + .c-exp {
+  margin-top: 34px;
 }
 .c-when {
-  color: var(--ink-dim);
-  font-family: var(--mono);
-  font-size: 12px;
+  color: var(--navy-soft);
   white-space: nowrap;
 }
-.c-edu {
-  list-style: none;
-  padding: 0;
+#classic .c-exp ul {
+  margin-top: 10px;
+  padding-left: 22px;
 }
-.c-edu li {
+.c-exp li + li {
+  margin-top: 7px;
+}
+.c-exp li::marker {
+  color: var(--green);
+}
+
+.c-game-door {
+  text-wrap: balance;
+}
+.c-game-door > svg {
+  flex: none;
+}
+#classic .c-group {
+  margin: 34px 0 14px;
+  font-size: 22px;
+}
+.c-project-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px dashed var(--line);
-  flex-wrap: wrap;
+}
+.c-project-head > :last-child {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-weight: 900;
+}
+/* Finger-sized, without spreading the lines. */
+.c-project-head > a:not(.plate) {
+  margin-block: -9px;
+  padding-block: 9px;
+}
+.c-foot a {
+  padding-block: 9px;
+}
+.c-project h4 {
+  font-size: 19px;
+}
+.c-project.plate {
+  --pad-y: 14px;
+  --pad-x: 20px;
+  box-shadow:
+    inset 0 0 0 var(--rim) var(--white),
+    inset 0 calc(-1 * (var(--lip) + var(--rim))) 0 0 var(--edge);
+}
+.c-project.plate + .c-project.plate {
+  margin-top: 16px;
+}
+.c-project.plate h4 {
+  font-size: 22px;
+}
+.c-project:not(.plate) {
+  padding: 18px 0;
+  border-top: 2px solid var(--cream-lip);
+}
+#classic .c-project p {
+  margin-top: 6px;
+}
+.c-project .c-tech {
+  color: var(--navy-soft);
+  font-size: 16px;
+}
+.c-locked {
+  color: var(--navy-soft);
+}
+
+#classic .c-edu {
+  padding: 0;
+  list-style: none;
+}
+.c-edu li {
+  display: grid;
+}
+.c-edu li + li {
+  margin-top: 10px;
 }
 .c-foot {
-  margin-top: 48px;
-  text-align: center;
+  margin-top: 60px;
+  padding-top: 24px;
+  border-top: 2px solid var(--cream-lip);
 }
-.c-fine {
-  color: var(--ink-dim);
-  font-size: 12px;
-  font-family: var(--mono);
+#classic .c-fine {
+  margin-top: 8px;
+  color: var(--navy-soft);
+  font-size: 16px;
 }
-.c-project .chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 12px;
+
+@media (max-width: 599px) {
+  body.classic-page {
+    font-size: 16.5px;
+    line-height: 1.55;
+  }
+  #classic {
+    padding-inline: calc(16px + var(--safe-left)) calc(16px + var(--safe-right));
+    padding-top: calc(16px + var(--safe-top));
+  }
+  .c-sign {
+    --pad-y: 14px;
+    --pad-x: 16px;
+    --lip: 8px;
+  }
+  .c-links {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  #classic .press {
+    --pad-x: 6px;
+    gap: 7px;
+    font-size: 16.5px;
+  }
+  #classic section {
+    margin-top: 42px;
+  }
+  #classic h2 {
+    font-size: 27px;
+  }
+  .c-skills {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .c-skills dd + dt {
+    margin-top: 10px;
+  }
+  .c-project.plate {
+    --pad-x: 14px;
+  }
 }
-/* Project group label ("Featured" / "More projects") on the classic page */
-.c-group {
-  margin: 28px 0 0;
-  color: var(--ink-dim);
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
+
+/* On paper: ink on white, no plates, no way into the game. */
+@media print {
+  html:has(> .classic-page),
+  body.classic-page {
+    background: none;
+    font-size: 10.5pt;
+    line-height: 1.4;
+  }
+  #classic {
+    max-width: none;
+    padding: 0;
+  }
+  #classic .plate {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--navy);
+  }
+  #classic section {
+    margin-top: 18pt;
+  }
+  #classic h2 {
+    margin-bottom: 5pt;
+    font-size: 15pt;
+  }
+  #classic .press {
+    display: inline;
+    font-size: inherit;
+    text-decoration: underline;
+  }
+  #classic .press svg,
+  .c-game-door,
+  .c-fine {
+    display: none !important;
+  }
+  .c-project.plate {
+    margin-top: 10pt;
+  }
+  .c-exp li,
+  .c-project,
+  .c-edu li {
+    break-inside: avoid;
+  }
+  #classic :is(h2, h3, h4) {
+    break-after: avoid;
+  }
 }

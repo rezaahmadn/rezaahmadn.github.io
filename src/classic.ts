@@ -2,9 +2,11 @@
  * classic.ts — the traditional single-page portfolio ("Just the facts").
  *
  * Rendered from the same project data as the game world, so adding a project
- * to data/projects.ts updates both (featured ones are listed first here). Content is a web-safe subset of the
- * resume: NO phone number, NO address. Links back to the game — the two sites
- * are two doors into the same portfolio.
+ * to data/projects.ts updates both (featured ones are listed first here).
+ * Content is a web-safe subset of the resume: NO phone number, NO address.
+ * Links back to the game — the two sites are two doors into the same portfolio.
+ * The look is the game's, kept calm for reading: plates only for the header,
+ * the featured projects and the things to press.
  */
 
 import { getClassicProjects, type Project } from './data/projects';
@@ -17,6 +19,8 @@ import {
   RESUME_LABEL,
   RESUME_URL,
 } from './data/profile';
+import { icon, type IconName } from './ui/icons';
+import { sprite } from './ui/pixels';
 
 const ABOUT =
   'Software engineer with 4+ years building web and mobile products end to end: React and React Native frontends, Node.js/TypeScript backends, mostly for fintech payments. I shipped a crypto-to-fiat e-wallet at Jagad and now build internal business platforms at ADX Asia. Open to English-speaking roles anywhere in Japan, and to relocating there.';
@@ -103,6 +107,14 @@ function link(label: string, href: string, newTab = true): HTMLAnchorElement {
   return a;
 }
 
+/** A link as a plate to press. */
+function plateLink(face: 'blue' | 'cream', label: string, href: string, name?: IconName, newTab = true): HTMLAnchorElement {
+  const a = link(label, href, newTab);
+  a.className = `plate press ${face}`;
+  if (name) a.prepend(icon(name, 20));
+  return a;
+}
+
 function section(title: string): HTMLElement {
   const s = el('section');
   s.appendChild(el('h2', undefined, title));
@@ -110,19 +122,22 @@ function section(title: string): HTMLElement {
 }
 
 function projectCard(p: Project): HTMLElement {
-  const card = el('article', 'c-project');
+  const card = el('article', p.featured ? 'c-project plate' : 'c-project');
   const head = el('div', 'c-project-head');
-  head.appendChild(el('h3', undefined, p.title));
+  head.appendChild(el('h4', undefined, p.title));
   if (p.url) {
-    head.appendChild(link('Visit →', p.url));
+    const visit = p.featured ? plateLink('blue', 'Visit', p.url) : link('Visit', p.url);
+    visit.setAttribute('aria-label', `Visit ${p.title}`);
+    visit.append(icon('right', 18));
+    head.appendChild(visit);
   } else {
-    head.appendChild(el('span', 'c-classified', 'Classified'));
+    const classified = el('span', 'c-locked');
+    classified.append(icon('lock', 18), 'Classified');
+    head.appendChild(classified);
   }
   card.appendChild(head);
   card.appendChild(el('p', undefined, p.blurb));
-  const chips = el('div', 'chips');
-  for (const t of p.tech) chips.appendChild(el('span', 'chip', t));
-  card.appendChild(chips);
+  card.appendChild(el('p', 'c-tech', `Built with ${p.tech.join(', ')}`));
   return card;
 }
 
@@ -140,13 +155,15 @@ if (!root) throw new Error('[classic] missing #classic root');
 
 // --- Hero -------------------------------------------------------------------
 const hero = el('header', 'c-hero');
-hero.appendChild(el('h1', undefined, NAME));
-hero.appendChild(el('p', 'c-role', HEADLINE));
+const sign = el('div', 'c-sign plate green');
+sign.appendChild(el('h1', undefined, NAME));
+sign.appendChild(el('p', undefined, HEADLINE));
+hero.appendChild(sign);
 const heroLinks = el('div', 'c-links');
-heroLinks.appendChild(link('LinkedIn', LINKEDIN_URL));
-heroLinks.appendChild(link('GitHub', GITHUB_URL));
-heroLinks.appendChild(link('Email', EMAIL_URL, false));
-heroLinks.appendChild(link(RESUME_LABEL, RESUME_URL));
+heroLinks.appendChild(plateLink('blue', RESUME_LABEL, RESUME_URL, 'page'));
+heroLinks.appendChild(plateLink('cream', 'Email', EMAIL_URL, 'mail', false));
+heroLinks.appendChild(plateLink('cream', 'LinkedIn', LINKEDIN_URL));
+heroLinks.appendChild(plateLink('cream', 'GitHub', GITHUB_URL));
 hero.appendChild(heroLinks);
 root.appendChild(hero);
 
@@ -187,8 +204,10 @@ root.appendChild(ai);
 
 // --- Projects (from the shared data) ---------------------------------------
 const projects = section('Projects');
-const gameDoor = el('a', 'c-game-door', '🎮 Or drive a tank through all this instead →');
-(gameDoor as HTMLAnchorElement).href = './';
+const gameDoor = el('a', 'c-game-door plate press yellow', 'Or drive a tank through all this instead');
+gameDoor.href = './';
+gameDoor.prepend(sprite('tank', 3));
+gameDoor.append(icon('right'));
 projects.appendChild(gameDoor);
 const { featured, others } = getClassicProjects();
 projects.appendChild(projectGroup('Featured', featured));
