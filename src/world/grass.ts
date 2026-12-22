@@ -14,7 +14,7 @@ import type { GameContext, GrassSystem, PoiSpot, RoadNet } from '../types';
 import { makeRng } from '../util/rng';
 import { BARE_SLOPE, grassTone } from './groundPaint';
 import { noise, smoothstep } from './noise';
-import { WIND } from './scenery/models';
+import { gust, WIND } from './scenery/models';
 
 const CHUNK = 14;
 const CHUNKS = WORLD_SIZE / CHUNK;
@@ -62,7 +62,7 @@ const VERTEX_MOVE = /* glsl */ `#include <begin_vertex>
   float up = position.y * position.y;
   // The same gust that moves the trees (scenery/models.ts).
   float phase = foot.x * 0.13 + foot.z * 0.17;
-  float gust = 0.55 + 0.6 * sin(time * 1.1 - phase) + 0.25 * sin(time * 2.7 + phase * 5.0);
+  float gust = ${gust('time')};
   vec2 lean = vec2(${WIND.x.toFixed(2)}, ${WIND.z.toFixed(2)}) * gust * 0.2 * up;
 
   float pressed = 0.0;

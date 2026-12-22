@@ -17,6 +17,11 @@ import { HOUSE_NAMES, houseKit } from './houses';
 
 /** Shared by everything that moves in the wind. */
 export const WIND = { time: { value: 0 }, x: 0.8, z: 0.6 };
+/** GLSL: how hard a light breeze blows, 0.1 to 0.9, rolling over the land with `phase`. */
+export const gust = (time: string): string => `0.5 + 0.28 * sin(${time} * 0.8 - phase) + 0.12 * sin(${time} * 1.7 + phase * 5.0)`;
+/** How far the top of a tree 4 units tall leans in a gust of 1, and how far its leaves flutter (world units). */
+const LEAN = 0.12;
+const FLUTTER = 0.03;
 
 /** Vertex colours above this and equal in all channels are houses.ts' WALL. */
 const WALL_MIN = 0.79;
@@ -109,10 +114,10 @@ vClears = 1.0;
 if (aFx.y > 0.0) {
   vec2 root = instanceMatrix[3].xz;
   float phase = root.x * 0.13 + root.y * 0.17;
-  float gust = 0.55 + 0.6 * sin(uWind * 1.1 - phase) + 0.25 * sin(uWind * 2.7 + phase * 5.0);
+  float gust = ${gust('uWind')};
   float lift = max(transformed.y, 0.0) * 0.25;
-  vec3 push = vec3(${WIND.x.toFixed(2)}, 0.0, ${WIND.z.toFixed(2)}) * gust * lift * lift * aFx.y;
-  push += 0.35 * aFx.y * lift * sin(uWind * 4.0 + transformed.yzx * 5.0 + phase * 9.0) * vec3(0.5, 0.5, 0.5);
+  vec3 push = vec3(${WIND.x.toFixed(2)}, 0.0, ${WIND.z.toFixed(2)}) * ${LEAN.toFixed(2)} * gust * lift * lift * aFx.y;
+  push += ${FLUTTER.toFixed(2)} * aFx.y * lift * sin(uWind * 2.4 + transformed.yzx * 5.0 + phase * 9.0);
   transformed += (push * mat3(instanceMatrix)) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
 }
 #endif
