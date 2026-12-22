@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeAll } from 'vitest';
-import { SITE_LOT_RADIUS, WATER_LEVEL } from '../src/config';
-import type { RoadLayout } from '../src/world/roads';
+import { SITE_LOT_RADIUS, WATER_LEVEL, WORLD_SIZE } from '../src/config';
+import type { PoiSpot } from '../src/types';
+import { layRoads, type RoadLayout } from '../src/world/roads';
+import { placeSites } from '../src/world/scatter';
 import { preparedWorldFactory, terrainContextFactory, type PreparedWorld } from './helpers/fakeContext';
 
-const SEEDS = [7, ...Array.from({ length: 24 }, (_, i) => (i + 1) * 104729)];
+/** Seeds that pack the lots so closely that one of them has no road of full width. */
+const CROWDED = [668339987, 788458060, 126909542, 7435772];
+const SEEDS = [7, ...CROWDED, ...Array.from({ length: 24 }, (_, i) => (i + 1) * 104729)];
 
 /** Cells (0.5 units) a vehicle can reach from the spawn point without leaving the road. */
 function driveFromSpawn(roads: RoadLayout): (x: number, z: number) => boolean {
@@ -30,6 +34,15 @@ function driveFromSpawn(roads: RoadLayout): (x: number, z: number) => boolean {
   return (x, z) => seen[cell(x, z)] === 1;
 }
 
+function sitesWithoutRoad(seed: number, roads: RoadLayout, spots: readonly PoiSpot[]): string[] {
+  const reached = driveFromSpawn(roads);
+  const r = SITE_LOT_RADIUS + 0.75;
+  const ring = Array.from({ length: 64 }, (_, a) => [Math.cos((a / 32) * Math.PI) * r, Math.sin((a / 32) * Math.PI) * r]);
+  return spots
+    .filter(({ position: p }) => !ring.some(([x, z]) => reached(p.x + x, p.z + z)))
+    .map(({ site }) => `seed ${seed}: ${site.id}`);
+}
+
 describe('roads on the real terrain', () => {
   let buildWorld: (seed: number) => PreparedWorld;
   let worlds: PreparedWorld[];
@@ -43,18 +56,22 @@ describe('roads on the real terrain', () => {
   }, 30000);
 
   it('lead from the spawn point to every site', () => {
-    for (const { seed, spots, roads } of worlds) {
-      const reached = driveFromSpawn(roads);
-      for (const { site, position: p } of spots) {
-        let arrives = false;
-        for (let a = 0; a < 64; a++) {
-          const r = SITE_LOT_RADIUS + 0.75;
-          arrives ||= reached(p.x + Math.cos((a / 32) * Math.PI) * r, p.z + Math.sin((a / 32) * Math.PI) * r);
-        }
-        expect(arrives, `seed ${seed}: ${site.id}`).toBe(true);
-      }
-    }
+    expect(worlds.flatMap(({ seed, roads, spots }) => sitesWithoutRoad(seed, roads, spots))).toEqual([]);
   });
+
+  it('leave no site out on any of 220 other seeds', async () => {
+    const makeCtx = await terrainContextFactory();
+    // Roads are planned on the heights of the terrain's own vertices.
+    const cell = WORLD_SIZE / 90;
+    const vertex = (v: number): number => Math.round((v + WORLD_SIZE / 2) / cell) * cell - WORLD_SIZE / 2;
+    const without: string[] = [];
+    for (let seed = 1; seed <= 220; seed++) {
+      const spots = placeSites(makeCtx(seed));
+      const roads = layRoads(spots, seed, (x, z) => naturalHeight(vertex(x), vertex(z)));
+      without.push(...sitesWithoutRoad(seed, roads, spots));
+    }
+    expect(without).toEqual([]);
+  }, 60000);
 
   it('stay out of the lots and the lake, and on the map', () => {
     const wrong: string[] = [];
