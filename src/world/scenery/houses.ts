@@ -108,7 +108,7 @@ function tvAntenna(k: Shapes, x: number, y: number, z: number): void {
   k.box(0.05, 0.95, 0.05, P.steel, { x, y, z });
   k.box(0.9, 0.04, 0.04, P.steelLight, { x, y: y + 0.85, z });
   for (const [dx, len] of [[-0.4, 0.62], [-0.13, 0.5], [0.13, 0.42], [0.4, 0.32]]) {
-    k.box(0.04, 0.04, len, P.steelLight, { x: x + dx, y: y + 1.17, z });
+    k.box(0.04, 0.04, len, P.steelLight, { x: x + dx, y: y + 0.87, z });
   }
 }
 
