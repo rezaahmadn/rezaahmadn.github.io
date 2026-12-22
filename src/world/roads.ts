@@ -453,8 +453,15 @@ function simplify(points: Point[]): Point[] {
   return out;
 }
 
+/** Segments per run. */
+const RUN = 6;
+
 function distanceTo(paths: readonly RoadPath[], lots: readonly Lot[]): RoadNet['distance'] {
-  const shapes = paths.map(({ points, halfWidth }) => {
+  // In short runs, so that most of them are out of reach by their bounds alone.
+  const runs = paths.flatMap(({ points, halfWidth }) =>
+    Array.from({ length: Math.ceil((points.length - 1) / RUN) }, (_, i) => ({ points: points.slice(i * RUN, (i + 1) * RUN + 1), halfWidth })),
+  );
+  const shapes = runs.map(({ points, halfWidth }) => {
     const xs = points.map((p) => p.x);
     const zs = points.map((p) => p.z);
     const segments = new Float64Array((points.length - 1) * 5);

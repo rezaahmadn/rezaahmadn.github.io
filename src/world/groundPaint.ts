@@ -204,7 +204,7 @@ function kerbBlocks({ position: p, yaw }: PoiSpot): Stripe[] {
 
 /** The texture covers the part of the map that has roads and lots, this far from the middle. */
 const MASK_HALF = ROADS_REACH + 1;
-const MASK_SIZE = 1280;
+const MASK_SIZE = 1024;
 const TEXEL = (2 * MASK_HALF) / MASK_SIZE;
 /** Distances are stored from −RANGE to +RANGE units. */
 const RANGE = 2;

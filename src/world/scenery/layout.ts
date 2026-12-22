@@ -273,6 +273,7 @@ export function planScenery(
       dir = toRoad(x, z);
       if (!dir) return null;
       const off = roads.distance(x, z) - gap;
+      if (Math.abs(off) < 0.002) break;
       x += dir.fx * off;
       z += dir.fz * off;
     }
