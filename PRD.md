@@ -210,7 +210,7 @@ Rules that make this hold:
 ### 8.1 Start screen (loading + two choices, §2b)
 ```
 PLAYER 2                                   (bricks; on phones held upright PLAYER over 2)
-[ Reza Ahmad Nurfauzan ]                                         green plate
+  Reza Ahmad Nurfauzan                     (white lettering, navy outline; no plate, it is not a button)
 [ Deploying tank... 47% ]  →  (pixel tank) [ Start ]       yellow
                                            [ Just the facts ]    blue, link → / (the résumé page)
 [ LinkedIn  GitHub  Email  Resume (PDF) ]                        cream plate
