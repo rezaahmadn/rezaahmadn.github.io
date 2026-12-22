@@ -237,7 +237,7 @@ Behind it is a picture of the real game (`public/start/wide.webp`, `tall.webp` f
 
 The pixel tank is the menu cursor (`ui/menuCursor.ts`, shared with the pause menu). It drives up to `Start` when loading ends and sits beside the focused or hovered choice. Up and down arrows move it. Enter and Space press the focused control, or with no focus the choice the tank points at. No other key starts the game, and nothing happens while Cmd, Ctrl or Alt is held, so browser shortcuts stay safe. Esc leads to the résumé page, also while loading.
 
-On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a `STAGE 1` card shows, black on the gray (~700 ms), curtains open (~450 ms) onto the world.
+On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms), a `STAGE 1` card shows, black on the gray (at least 700 ms; the world is built behind it, and if that takes longer a small tank drives below the words over `Loading`), curtains open (~450 ms) onto the world.
 
 ### 8.2 HUD (`ui/hud.ts`, `ui/minimap.ts`, `audio.ts`)
 Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow for sound.

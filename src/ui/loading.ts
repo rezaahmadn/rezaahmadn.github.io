@@ -26,7 +26,7 @@ import {
   RESUME_URL,
 } from '../data/profile';
 import { createMenuCursor } from './menuCursor';
-import { brickWord } from './pixels';
+import { brickWord, sprite } from './pixels';
 
 const TITLE = 'PLAYER 2';
 const START_LABEL = 'Start';
@@ -137,7 +137,7 @@ export function createLoading(): LoadingUI {
   }
 
   // Battle City stage wipe. hide() closes NES-gray curtains over the start
-  // screen and shows the STAGE card, resolving once the screen is covered so
+  // screen and shows the STAGE card, resolving once the card is painted so
   // main.ts can build the world underneath (like an NES loading a stage);
   // reveal() then opens the curtains onto the finished world, enforcing a
   // minimum card hold so the homage always reads even on instant builds.
@@ -148,6 +148,14 @@ export function createLoading(): LoadingUI {
   const stageCard = document.createElement('div');
   stageCard.className = 'stage-card';
   stageCard.textContent = STAGE_TEXT;
+  // Only a slow device gets to see this. Building the world blocks the page, so
+  // it moves by CSS alone, on transform and opacity.
+  const stageWait = document.createElement('div');
+  stageWait.className = 'stage-wait';
+  const stageTank = document.createElement('div');
+  stageTank.append(sprite('tank', 3));
+  stageWait.append(stageTank, 'Loading');
+  stageCard.append(stageWait);
   let coveredAt = 0; // performance.now() when the curtains finished closing
 
   function hide(): Promise<void> {
@@ -168,7 +176,7 @@ export function createLoading(): LoadingUI {
             root.querySelector('.start-ground')?.remove();
             wrap.remove();
             coveredAt = performance.now();
-            resolve();
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
           }, CURTAIN_CLOSE_MS);
         });
       });
