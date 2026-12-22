@@ -7,14 +7,18 @@
  *
  * warn(company): the hold-fire warning above the toast (ui/holdFire.ts).
  *
- * finale(): the one modal moment, an input-pausing radio card in the popup's
- * style, shown when every site has been visited, with contact and resume links.
+ * finale(): the one modal moment, an input-pausing card in the field report's
+ * style, shown when every site has been visited: a village with one lit house per
+ * site, the commander's thanks, and the contact and resume links.
  */
 
 import type { InputSystem, RadioCall, RadioSystem } from '../types';
 import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
+import { getGameSites } from '../data/sites';
+import { cardButton, cardLink } from './cardButton';
 import { createHoldFire } from './holdFire';
 import { createModal } from './modal';
+import { sprite } from './pixels';
 import { createTransmission, type OnAir } from './transmission';
 
 const SENDER = `Commander ${FIRST_NAME}`;
@@ -82,38 +86,35 @@ export function createRadio(input: InputSystem): RadioSystem {
     finaleShown = true;
 
     const modal = createModal(root, input, {
+      className: 'finale',
       labelledBy: 'finale-title',
       html: `
+        <div class="village vista" aria-hidden="true"></div>
         <h2 id="finale-title">Tour complete</h2>
-        <p class="blurb"></p>
-        <div class="actions">
-          <a class="btn primary"></a>
-          <a class="btn ghost link"></a>
-          <a class="btn ghost resume"></a>
-          <button class="btn ghost" type="button"></button>
-        </div>
-        <p class="footer">End of transmission</p>
+        <div class="message plate"><p></p></div>
+        <div class="actions"></div>
       `,
     });
-    const container = modal.card;
-    (container.querySelector('.blurb') as HTMLElement).textContent = FINALE_TEXT;
-    const emailBtn = container.querySelector('.btn.primary') as HTMLAnchorElement;
-    emailBtn.textContent = '✉ Open a channel';
-    emailBtn.href = EMAIL_URL;
-    const liBtn = container.querySelector('.btn.ghost.link') as HTMLAnchorElement;
-    liBtn.textContent = 'LinkedIn';
-    liBtn.href = LINKEDIN_URL;
-    liBtn.target = '_blank';
-    liBtn.rel = 'noopener';
-    const resumeBtn = container.querySelector('.btn.ghost.resume') as HTMLAnchorElement;
-    resumeBtn.textContent = RESUME_LABEL;
-    resumeBtn.href = RESUME_URL;
-    resumeBtn.target = '_blank';
-    resumeBtn.rel = 'noopener';
-    const closeBtn = container.querySelector('button.btn.ghost') as HTMLButtonElement;
-    closeBtn.textContent = 'Keep roaming';
-
-    closeBtn.addEventListener('click', modal.close);
+    const find = (selector: string): HTMLElement => modal.card.querySelector(selector) as HTMLElement;
+    const tank = sprite('tank', 4);
+    tank.classList.add('tank');
+    find('.village').append(
+      ...getGameSites().map((_, i) => {
+        const house = sprite('house', 5);
+        house.classList.add('house');
+        house.style.setProperty('--nth', String(i));
+        return house;
+      }),
+      tank,
+    );
+    find('.message').prepend(sprite('commander', 5));
+    find('.message p').textContent = FINALE_TEXT;
+    find('.actions').append(
+      cardLink('yellow', { label: 'Open a channel', href: EMAIL_URL, newTab: false, icon: 'mail' }),
+      cardLink('blue', { label: 'LinkedIn', href: LINKEDIN_URL, newTab: true }),
+      cardLink('blue', { label: RESUME_LABEL, href: RESUME_URL, newTab: true, icon: 'page' }),
+      cardButton('blue', 'Keep roaming', modal.close),
+    );
     modal.open();
   }
 

@@ -129,13 +129,15 @@ A site is a project or a landmark that has a building on the map (`getGameSites(
 
 ### 7.2 Field report (`ui/report.ts`, `ui/popup.ts`, `ui/modal.ts`, `world/portrait.ts`)
 Opens when a shell hits a site and pauses game input. Time keeps running, so the water keeps moving.
-- **Content, in reading order:** portrait of the building, kicker, title, `blurb`, "On site" list, chips, actions.
-- **Portrait.** The game's own renderer draws a copy of the real building into an off-screen target when the card opens: three-quarter view from the front, warm light, no fog. The shaders compile once behind the entry curtains, so opening costs a few milliseconds.
-- **Pins.** Each clue of the site's `place` has a numbered pin on the portrait and a row with the same number. A row says what the thing is and then what it means. Hovering, focusing or tapping one lights up the other. A clue without a position on the building keeps its row and gets no pin.
-- **Without a `place`** (scenery fallback, §7.4) the card shows the portrait without pins and leaves out the list.
-- **Layout.** From 720 px wide there are two columns, portrait and list on the left and the text on the right. Below that there is one column. The actions stick to the bottom of the card at every size.
-- **Actions.** The link opens in a new tab (`mailto:` does not). A project without a `url` shows `Classified, no public link`. **[Keep exploring]**, Esc and a press outside the card close it. Presses in the first 400 ms are ignored, so a player who is still firing does not hit a button.
-- **Accessibility.** The card is a native modal `<dialog>`: focus moves in, stays in and returns on close. The portrait has a text alternative with the building's name and clues. Text contrast is at least 4.5:1. `prefers-reduced-motion` turns the transitions off.
+- **Content, in reading order:** picture of the building with its name on a small sign, title, `blurb`, list of clues, what it is built with, actions.
+- **Look.** One green plate (`src/styles/plate.css`). The picture stands in a navy-outlined window with a bright sky, flat clouds and round hills. The clues are on a cream plate.
+- **Picture.** The game's own renderer draws a copy of the real building into an off-screen target when the card opens: three-quarter view from the front, daylight, no fog, transparent around the building. The picture has the shape of its window on the card and is taken again when that changes. The sky, clouds and hills behind it are CSS (`land.svg`, `cloud.svg`). The shaders compile once behind the entry curtains, so opening costs a few milliseconds.
+- **Numbers.** Each clue of the site's `place` has a yellow number block on the picture and a row with the same number. A row says what the thing is and then what it means. Hovering, focusing or tapping one lights up the other. A clue without a position on the building keeps its row and gets no number on the picture.
+- **Without a `place`** (scenery fallback, §7.4) the card shows the picture without numbers or sign and leaves out the list.
+- **Layout.** From 720 px wide, and on a phone on its side, there are two columns: the picture on the left, everything else on the right. Otherwise there is one column with the picture on top. The actions stay in reach at the bottom of the card at every size, and the first clue shows without scrolling on a 360×640 phone.
+- **Actions.** One is yellow, the main action: the link where there is one, else **[Keep exploring]**. The link opens in a new tab (`mailto:` does not). A project without a `url` shows a flat stone tag with a lock, which is not a button. **[Keep exploring]**, Esc and a press outside the card close it. Presses in the first 400 ms are ignored, so a player who is still firing does not hit a button.
+- **Motion.** The card pops in, then the numbers land on the building one after another. `prefers-reduced-motion` turns both off.
+- **Accessibility.** The card is a native modal `<dialog>`: focus moves in, stays in and returns on close. The picture has a text alternative with the building's name and clues. Text contrast is at least 4.5:1.
 
 ### 7.3 `data/projects.ts` — the single source of truth
 
@@ -227,11 +229,10 @@ Header: `COMMANDER REZA — TRANSMISSION`
 After step 3 the bubble dismisses permanently (per-visit; no persistence needed).
 
 ### 8.4 Field report card
-Behaviour in §7.2. Copy (kicker and section labels show in capitals):
-- Kicker: `Field report · <place.name>` for a project, `Intel · <place.name>` for a landmark. Without a place it is the first part only.
-- Section labels: `On site`, then `Armament` or the landmark's `chipsLabel`.
-- Buttons: `Deploy to project →` or the landmark's `ctaLabel`, or `Classified, no public link`; and `Keep exploring`.
-- Footer on wide screens: `End of transmission`.
+Behaviour in §7.2. Copy:
+- Sign on the picture: `<place.name>`.
+- Under the clues: `Built with <tech, comma separated>`. A landmark with a `chipsLabel` shows that label and its chips as steps in order instead (`Build loop: spec, plan, implement, verify, ship`). Commander HQ, which is not a build, has no such line.
+- Buttons: `Deploy to project` or the landmark's `ctaLabel`, each with an icon (arrow, page for a PDF, letter for `mailto:`), or the tag `Classified, no public link`; and `Keep exploring`.
 
 ### 8.5 Radio toasts + finale
 - Proximity toast (bottom-center, above the FIRE button on touch): header `Commander Reza · <place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.

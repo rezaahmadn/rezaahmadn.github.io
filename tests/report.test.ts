@@ -46,39 +46,72 @@ describe('field report', () => {
   it('names the building and lists its clues in order, numbered from 1', () => {
     for (const { site, place } of sitesWithPlace) {
       const report = buildReport(site);
-      expect(report.kicker, site.id).toContain(place.name);
+      expect(report.place, site.id).toBe(place.name);
       expect(report.clues, site.id).toEqual(
         place.clues.map((c, i) => ({ number: i + 1, thing: c.thing, meaning: c.meaning })),
       );
-      expect(report.portraitAlt, site.id).toContain(place.name);
-      for (const c of place.clues) expect(report.portraitAlt, site.id).toContain(c.thing);
+      expect(report.pictureAlt, site.id).toContain(place.name);
+      for (const c of place.clues) expect(report.pictureAlt, site.id).toContain(c.thing);
       expect(report.title).toBe(site.title);
       expect(report.blurb).toBe(site.blurb);
-      expect(report.chips).toEqual(site.tech);
     }
   });
 
   it('still makes a sensible report for a site on a scenery building', () => {
     const report = buildReport(base);
-    expect(report.kicker).toBe('Field report');
+    expect(report.place).toBe('');
     expect(report.clues).toEqual([]);
-    expect(report.portraitAlt).toContain('A project');
-    expect(report.chipsLabel).toBe('Armament');
+    expect(report.pictureAlt).toContain('A project');
+  });
+
+  it('says what a project is built with, in one sentence', () => {
+    expect(buildReport({ ...base, tech: ['React', 'TypeScript'] }).tech).toEqual({
+      kind: 'built',
+      text: 'Built with React, TypeScript',
+    });
+    expect(buildReport({ ...base, tech: [] }).tech).toEqual({ kind: 'none' });
+  });
+
+  it('shows labelled chips as steps in their order', () => {
+    const workshop = sitesWithPlace.find(({ site }) => site.id === 'ai-workshop');
+    expect(workshop && buildReport(workshop.site).tech).toEqual({
+      kind: 'steps',
+      label: 'Build loop',
+      steps: ['spec', 'plan', 'implement', 'verify', 'ship'],
+    });
+  });
+
+  it('does not say the commander is "built with" anything', () => {
+    const hq = sitesWithPlace.find(({ site }) => site.id === 'commander-hq');
+    expect(hq && buildReport(hq.site).tech).toEqual({ kind: 'none' });
   });
 
   it('links in a new tab, except mailto', () => {
     expect(buildReport({ ...base, url: 'https://example.com' }).action).toEqual({
       kind: 'link',
-      label: 'Deploy to project →',
+      label: 'Deploy to project',
+      icon: 'right',
       href: 'https://example.com',
       newTab: true,
     });
     expect(buildReport({ ...base, url: 'mailto:a@b.co', ctaLabel: 'Write' }).action).toEqual({
       kind: 'link',
       label: 'Write',
+      icon: 'mail',
       href: 'mailto:a@b.co',
       newTab: false,
     });
+  });
+
+  it('leaves arrows and letters to the icons, and keeps the words', () => {
+    const labels = getGameSites().flatMap((site) => {
+      const { action } = buildReport(site);
+      return action.kind === 'none' ? [] : [action.label];
+    });
+    for (const label of labels) expect(label).toMatch(/^[\w(][\w (),]*$/);
+    expect(labels).toEqual(
+      expect.arrayContaining(['Deploy to project', 'Open Resume (PDF)', 'Open a channel', 'Classified, no public link']),
+    );
   });
 
   it('marks a project without a link classified, and a landmark not', () => {
