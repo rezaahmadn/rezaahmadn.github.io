@@ -5,41 +5,55 @@
  */
 
 import type { Site } from '../data/sites';
+import type { IconName } from './icons';
 
 export interface ReportClue {
-  /** Shared by the row in the list and the pin on the portrait. */
+  /** Shared by the row in the list and the block on the picture. */
   number: number;
   thing: string;
   meaning: string;
 }
 
 export type ReportAction =
-  | { kind: 'link'; label: string; href: string; newTab: boolean }
+  | { kind: 'link'; label: string; icon: IconName; href: string; newTab: boolean }
   | { kind: 'classified'; label: string }
   | { kind: 'none' };
 
+/** The line under the clues: what a project is built with, or steps in their order. */
+export type ReportTech =
+  | { kind: 'built'; text: string }
+  | { kind: 'steps'; label: string; steps: readonly string[] }
+  | { kind: 'none' };
+
 export interface Report {
-  kicker: string;
+  /** The building's name, for the sign on its picture. Empty for a scenery building. */
+  place: string;
   title: string;
   blurb: string;
-  /** Text alternative of the portrait. */
-  portraitAlt: string;
+  /** Text alternative of the picture. */
+  pictureAlt: string;
   clues: ReportClue[];
-  chipsLabel: string;
-  chips: readonly string[];
+  tech: ReportTech;
   action: ReportAction;
 }
 
-const KICKER = { project: 'Field report', landmark: 'Intel' } as const;
-const CHIPS_LABEL = 'Armament';
-const VISIT_LABEL = 'Deploy to project →';
+const VISIT_LABEL = 'Deploy to project';
 const CLASSIFIED_LABEL = 'Classified, no public link';
+/** projects.ts wants a tech entry for every site; the HQ, which is not a build, has this one. */
+const NOT_A_BUILD = 'About me';
+
+function iconOf(url: string): IconName {
+  if (url.startsWith('mailto:')) return 'mail';
+  return url.endsWith('.pdf') ? 'page' : 'right';
+}
 
 function actionOf(site: Site): ReportAction {
   if (site.url) {
     return {
       kind: 'link',
-      label: site.ctaLabel ?? VISIT_LABEL,
+      // The data still marks some labels with an arrow or a letter; the icon does that here.
+      label: (site.ctaLabel ?? VISIT_LABEL).replace(/[→✉]/g, '').trim(),
+      icon: iconOf(site.url),
       href: site.url,
       // mailto: opens the mail app; only web links get a new tab.
       newTab: !site.url.startsWith('mailto:'),
@@ -49,19 +63,26 @@ function actionOf(site: Site): ReportAction {
   return site.kind === 'project' ? { kind: 'classified', label: CLASSIFIED_LABEL } : { kind: 'none' };
 }
 
+function techOf({ tech, chipsLabel }: Site): ReportTech {
+  if (tech.length === 0 || tech[0] === NOT_A_BUILD) return { kind: 'none' };
+  if (chipsLabel) {
+    return { kind: 'steps', label: chipsLabel[0] + chipsLabel.slice(1).toLowerCase(), steps: tech };
+  }
+  return { kind: 'built', text: `Built with ${tech.join(', ')}` };
+}
+
 export function buildReport(site: Site): Report {
   const { place } = site;
   const clues = (place?.clues ?? []).map((c, i) => ({ number: i + 1, thing: c.thing, meaning: c.meaning }));
   return {
-    kicker: place ? `${KICKER[site.kind]} · ${place.name}` : KICKER[site.kind],
+    place: place?.name ?? '',
     title: site.title,
     blurb: site.blurb,
-    portraitAlt: place
+    pictureAlt: place
       ? `The building you hit: ${place.name}. On site: ${clues.map((c) => `${c.number}, ${c.thing}`).join('; ')}.`
       : `The building you hit: ${site.title}.`,
     clues,
-    chipsLabel: site.chipsLabel ?? CHIPS_LABEL,
-    chips: site.tech,
+    tech: techOf(site),
     action: actionOf(site),
   };
 }

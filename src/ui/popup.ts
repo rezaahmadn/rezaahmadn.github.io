@@ -1,43 +1,36 @@
 /**
  * ui/popup.ts — the field report: a site's card (PRD §7.2, §8.4).
  *
- * open(poi) shows a portrait of the building that was hit, with numbered pins on
- * the things standing there, a list that says what each one means, and the
- * project itself. Pins and rows share numbers and highlight each other. The
- * words come from ui/report.ts, the picture and pin positions from
- * world/portrait.ts, the dialog behaviour from ui/modal.ts.
+ * open(poi) shows a picture of the building that was hit, with numbers on the
+ * things standing there, a list that says what each one means, and the project
+ * itself. Numbers and rows light each other up. The words come from
+ * ui/report.ts, the picture and the numbers' places from world/portrait.ts, the
+ * dialog behaviour from ui/modal.ts; the sky behind the building is CSS.
  */
 
 import type { InputSystem, PlacedPOI, Popup, PortraitStudio } from '../types';
-import { buildReport, type Report, type ReportAction } from './report';
+import { cardButton, cardLink } from './cardButton';
+import { icon } from './icons';
 import { createModal } from './modal';
+import { buildReport, type Report, type ReportAction, type ReportTech } from './report';
 
 const CARD_HTML = `
-  <div class="report-site">
-    <figure class="portrait">
-      <canvas role="img"></canvas>
-      <div class="pins" aria-hidden="true"></div>
-    </figure>
-    <section class="on-site">
-      <h3 class="sec-label">On site</h3>
-      <ol class="clues"></ol>
-    </section>
-  </div>
+  <figure class="portrait vista">
+    <canvas role="img"></canvas>
+    <div class="pins" aria-hidden="true"></div>
+    <figcaption class="place-sign plate blue" id="report-place"></figcaption>
+  </figure>
   <div class="report-text">
-    <header class="report-head">
-      <p class="kicker" id="report-kicker"></p>
-      <h2 id="report-title"></h2>
-      <p class="blurb"></p>
-    </header>
-    <section class="report-tech">
-      <h3 class="sec-label"></h3>
-      <ul class="chips"></ul>
-    </section>
+    <h2 id="report-title"></h2>
+    <p class="blurb"></p>
+    <ol class="clues plate"></ol>
+    <div class="tech"></div>
     <div class="actions"></div>
-    <p class="footer">End of transmission</p>
   </div>
 `;
 const CLOSE_LABEL = 'Keep exploring';
+/** A window being resized settles before the picture is taken again. */
+const RETAKE_MS = 150;
 
 function mustGet(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -56,50 +49,57 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-function actionElement(action: ReportAction): HTMLElement | null {
+/** The buttons in order. The link is the main action; without one, leaving is. */
+function actionElements(action: ReportAction, close: () => void): HTMLElement[] {
   switch (action.kind) {
-    case 'link': {
-      const a = element('a', 'btn primary', action.label);
-      a.href = action.href;
-      if (action.newTab) {
-        a.target = '_blank';
-        a.rel = 'noopener';
-      }
-      return a;
+    case 'link':
+      return [cardLink('yellow', action), cardButton('blue', CLOSE_LABEL, close)];
+    case 'classified': {
+      const plate = element('p', 'classified plate stone');
+      plate.append(icon('lock', 20), action.label);
+      return [cardButton('yellow', CLOSE_LABEL, close), plate];
     }
-    case 'classified':
-      return element('span', 'btn classified', action.label);
     case 'none':
-      return null;
+      return [cardButton('yellow', CLOSE_LABEL, close)];
+  }
+}
+
+function techElements(tech: ReportTech): HTMLElement[] {
+  switch (tech.kind) {
+    case 'built':
+      return [element('p', 'built', tech.text)];
+    case 'steps': {
+      const steps = element('ol', 'steps');
+      steps.append(
+        ...tech.steps.map((step, i) => {
+          const li = element('li', '', step);
+          if (i < tech.steps.length - 1) li.append(icon('right', 16, 3.6));
+          return li;
+        }),
+      );
+      return [element('h3', '', tech.label), steps];
+    }
+    case 'none':
+      return [];
   }
 }
 
 export function createPopup(input: InputSystem, studio: PortraitStudio): Popup {
   const modal = createModal(mustGet('popup'), input, {
     className: 'report',
-    labelledBy: 'report-kicker report-title',
+    labelledBy: 'report-title report-place',
     html: CARD_HTML,
   });
   const find = <T extends HTMLElement>(selector: string): T => modal.card.querySelector(selector) as T;
+  const portraitEl = find('.portrait');
   const canvas = find<HTMLCanvasElement>('.portrait canvas');
   const pinsEl = find('.pins');
-  const onSiteEl = find('.on-site');
-  const cluesEl = find('.clues');
-  const kickerEl = find('.kicker');
+  const placeEl = find('.place-sign');
   const titleEl = find('h2');
   const blurbEl = find('.blurb');
-  const techEl = find('.report-tech');
-  const chipsLabelEl = find('.report-tech .sec-label');
-  const chipsEl = find('.chips');
+  const cluesEl = find('.clues');
+  const techEl = find('.tech');
   const actionsEl = find('.actions');
-
-  const closeEl = element('button', 'btn ghost', CLOSE_LABEL);
-  closeEl.type = 'button';
-  closeEl.addEventListener('click', modal.close);
-
-  canvas.width = studio.width;
-  canvas.height = studio.height;
-  const ink = canvas.getContext('2d');
 
   // The clue the reader picked stays lit; hovering or focusing previews another.
   let picked = 0;
@@ -128,33 +128,27 @@ export function createPopup(input: InputSystem, studio: PortraitStudio): Popup {
     });
   }
 
-  function showPortrait(poi: PlacedPOI, report: Report): void {
-    canvas.setAttribute('aria-label', report.portraitAlt);
-    ink?.clearRect(0, 0, canvas.width, canvas.height);
-    const { pins, image } = studio.shoot(poi);
-    // A building may report fewer clue points than its list has: those clues
-    // keep their row and get no pin.
-    const pinned = pins.slice(0, report.clues.length);
+  /** The site on the card, its numbers, and the size of its latest picture. */
+  let shown: { poi: PlacedPOI; pins: HTMLElement[]; width: number; height: number } | null = null;
 
-    pinsEl.replaceChildren(
-      ...pinned.map((p, i) => {
-        const pin = element('span', 'pin', String(i + 1));
-        pin.dataset.clue = String(i + 1);
-        pin.style.left = `${p.x * 100}%`;
-        pin.style.top = `${p.y * 100}%`;
-        return pin;
-      }),
-    );
-    onSiteEl.hidden = report.clues.length === 0;
+  function showClues(clues: Report['clues'], pinned: number): HTMLElement[] {
+    const pins = clues.slice(0, pinned).map(({ number }) => {
+      const pin = element('span', 'pin num', String(number));
+      pin.dataset.clue = String(number);
+      pin.style.setProperty('--nth', String(number));
+      return pin;
+    });
+    pinsEl.replaceChildren(...pins);
+    cluesEl.hidden = clues.length === 0;
     cluesEl.replaceChildren(
-      ...report.clues.map((clue) => {
-        const row = element(clue.number <= pinned.length ? 'button' : 'div', 'clue');
+      ...clues.map((clue) => {
+        const row = element(clue.number <= pinned ? 'button' : 'div', 'clue');
         if (row instanceof HTMLButtonElement) {
           row.type = 'button';
           row.dataset.clue = String(clue.number);
         }
         row.append(
-          element('span', 'clue-number', String(clue.number)),
+          element('span', 'num', String(clue.number)),
           element('span', 'clue-thing', clue.thing),
           element('span', 'clue-meaning', clue.meaning),
         );
@@ -163,33 +157,60 @@ export function createPopup(input: InputSystem, studio: PortraitStudio): Popup {
         return li;
       }),
     );
+    return pins;
+  }
 
+  /** Takes the picture to fit its window on the card, which must be laid out. */
+  function takePicture(): void {
+    const { clientWidth: width, clientHeight: height } = portraitEl;
+    if (!shown || width === 0 || height === 0) return;
+    const taken = { ...shown, width, height };
+    shown = taken;
+    const { pins, image } = studio.shoot(taken.poi, { width, height, number: taken.pins[0]?.offsetWidth ?? 0 });
+    taken.pins.forEach((pin, i) => {
+      pin.style.left = `${pins[i].x * 100}%`;
+      pin.style.top = `${pins[i].y * 100}%`;
+    });
     image.then(
       (pixels) => {
-        if (shown === poi) ink?.putImageData(pixels, 0, 0);
+        if (shown !== taken) return;
+        canvas.width = pixels.width;
+        canvas.height = pixels.height;
+        canvas.getContext('2d')?.putImageData(pixels, 0, 0);
       },
       (err) => console.warn('[popup] no portrait:', err),
     );
   }
 
-  let shown: PlacedPOI | null = null;
+  let retake = 0;
+  new ResizeObserver(() => {
+    window.clearTimeout(retake);
+    retake = window.setTimeout(() => {
+      if (shown?.width !== portraitEl.clientWidth || shown.height !== portraitEl.clientHeight) takePicture();
+    }, RETAKE_MS);
+  }).observe(portraitEl);
 
   function open(poi: PlacedPOI): void {
     const report = buildReport(poi.site);
-    shown = poi;
     picked = 0;
 
-    kickerEl.textContent = report.kicker;
+    placeEl.textContent = report.place;
+    placeEl.hidden = report.place === '';
     titleEl.textContent = report.title;
     blurbEl.textContent = report.blurb;
-    techEl.hidden = report.chips.length === 0;
-    chipsLabelEl.textContent = report.chipsLabel;
-    chipsEl.replaceChildren(...report.chips.map((t) => element('li', 'chip', t)));
-    const action = actionElement(report.action);
-    actionsEl.replaceChildren(...(action ? [action, closeEl] : [closeEl]));
-    showPortrait(poi, report);
+    const tech = techElements(report.tech);
+    techEl.hidden = tech.length === 0;
+    techEl.replaceChildren(...tech);
+    actionsEl.replaceChildren(...actionElements(report.action, modal.close));
+    canvas.setAttribute('aria-label', report.pictureAlt);
+    canvas.width = canvas.height = 1; // empty until the picture arrives
+    // A building may report fewer clue points than its list has: those clues
+    // keep their row and get no number on the picture.
+    const pins = showClues(report.clues, poi.clues.length);
+    shown = { poi, pins, width: 0, height: 0 };
 
     modal.open();
+    takePicture();
   }
 
   return {

@@ -46,28 +46,34 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-describe('field report styles', () => {
-  const panel = vars.get('--panel') ?? '';
-
+describe('card styles', () => {
   it.each([
-    '.popup-card h2',
-    '.popup-card .blurb',
-    '.popup-card .sec-label',
-    '.popup-card .footer',
-    '.report .kicker',
-    '.clue-meaning',
-    '.chip',
-    '.btn.classified',
-  ])('%s has a contrast of at least 4.5:1', (selector) => {
-    // The lightest surface any of them sits on.
-    expect(contrast(color(selector), panel)).toBeGreaterThanOrEqual(4.5);
+    ['.popup-card h2', '--green'],
+    ['.report .blurb', '--green'],
+    ['.tech', '--green'],
+    ['.clue', '--cream'],
+  ])('%s has a contrast of at least 4.5:1 on %s', (selector, face) => {
+    expect(contrast(color(selector), vars.get(face) ?? '')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps the buttons in reach however long the text is', () => {
     const actions = rule('.report .actions');
     expect(actions.get('position')).toBe('sticky');
     expect(actions.get('bottom')).toBe('0');
-    expect(rule('.popup-card').get('overflow-y')).toBe('auto');
+    expect(rule('.popup-content').get('overflow-y')).toBe('auto');
+  });
+});
+
+describe('classic page styles', () => {
+  it('has no text on the page smaller than 16px', () => {
+    const sheet = read('../src/styles/classic.css').split('@media print')[0];
+    const sizes = [...sheet.matchAll(/font-size: ([\d.]+)px/g)].map((m) => Number(m[1]));
+    expect(sizes.length).toBeGreaterThan(5);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(16);
+  });
+
+  it.each(['.c-when', '.c-locked', '.c-project .c-tech'])('%s has a contrast of at least 4.5:1', (selector) => {
+    expect(contrast(color(selector), vars.get('--cream') ?? '')).toBeGreaterThanOrEqual(4.5);
   });
 });
 

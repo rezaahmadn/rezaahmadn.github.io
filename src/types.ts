@@ -209,13 +209,21 @@ export interface PicturePoint {
   y: number;
 }
 
+/** The window on the page a picture is for, in CSS pixels. */
+export interface PictureFrame {
+  width: number;
+  height: number;
+  /** Edge of the number blocks that will stand on the picture. */
+  number: number;
+}
+
 /** Takes the pictures of buildings that the field report shows. */
 export interface PortraitStudio {
-  /** Size of every picture in pixels. */
-  readonly width: number;
-  readonly height: number;
-  /** Where each of the POI's clues lands in its picture, and the picture itself. */
-  shoot(poi: PlacedPOI): { pins: PicturePoint[]; image: Promise<ImageData> };
+  /**
+   * Where the number of each of the POI's clues goes, and the picture itself: the
+   * building on a transparent ground, in the shape of `frame` and sharp enough for it.
+   */
+  shoot(poi: PlacedPOI, frame: PictureFrame): { pins: PicturePoint[]; image: Promise<ImageData> };
   /** Compile every shader the pictures need, so the first card opens without a hitch. */
   warmUp(pois: readonly PlacedPOI[]): void;
 }
