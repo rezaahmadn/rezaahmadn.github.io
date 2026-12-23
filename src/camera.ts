@@ -9,8 +9,32 @@
  */
 
 import * as THREE from 'three';
-import { CAMERA_OFFSET, CAMERA_LERP, CAMERA_HEIGHT_TIME } from './config';
+import {
+  CAMERA_FOV,
+  CAMERA_HEIGHT_TIME,
+  CAMERA_LERP,
+  CAMERA_MAX_WIDENING,
+  CAMERA_MIN_WIDTH,
+  CAMERA_OFFSET,
+} from './config';
 import type { CameraRig } from './types';
+
+/** World units the view is high where the tank is, on a wide screen. */
+const WIDE_VIEW_HEIGHT =
+  2 *
+  Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z) *
+  Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
+
+/** How much more than on a wide screen the view shows, for the screen's width / height:
+ *  a phone held upright would show little but the tank. */
+export function widening(aspect: number): number {
+  return THREE.MathUtils.clamp(CAMERA_MIN_WIDTH / (WIDE_VIEW_HEIGHT * aspect), 1, CAMERA_MAX_WIDENING);
+}
+
+/** World units the view is high where the tank is. */
+export function viewHeight(aspect: number): number {
+  return WIDE_VIEW_HEIGHT * widening(aspect);
+}
 
 /** `zoom` scales the follow distance (1 = normal play; >1 only for ?showcase). */
 export function createCameraRig(camera: THREE.PerspectiveCamera, zoom = 1): CameraRig {

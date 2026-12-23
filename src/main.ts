@@ -36,7 +36,7 @@ import { createRadio } from './ui/radio';
 import { createTank } from './tank/tank';
 import { createProjectiles } from './tank/projectile';
 import { createFX } from './fx/explosion';
-import { createCameraRig } from './camera';
+import { createCameraRig, widening } from './camera';
 import { createAudio } from './audio';
 import { createLoading } from './ui/loading';
 import { createIntroDialog } from './ui/dialog';
@@ -102,10 +102,12 @@ function onResize(): void {
   const w = viewportWidth();
   const h = viewportHeight();
   camera.aspect = w / h;
+  camera.zoom = 1 / widening(camera.aspect);
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
 }
+onResize();
 window.addEventListener('resize', onResize);
 // The visual viewport changes independently of the layout viewport on mobile.
 window.visualViewport?.addEventListener('resize', onResize);

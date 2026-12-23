@@ -59,6 +59,10 @@ export const DECO_ROAD_MARGIN = 1;
 // --- Camera ---
 export const CAMERA_FOV = 20;
 export const CAMERA_OFFSET = { x: 31, y: 39, z: 31 } as const;
+/** World units a tall screen shows from side to side where the tank is, and how far
+ *  the view may widen for that. */
+export const CAMERA_MIN_WIDTH = 18;
+export const CAMERA_MAX_WIDENING = 1.5;
 export const CAMERA_LERP = 0.05;
 /** Seconds the camera takes to follow the tank up or down. */
 export const CAMERA_HEIGHT_TIME = 0.45;

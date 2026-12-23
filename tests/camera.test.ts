@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createCameraRig } from '../src/camera';
+import { createCameraRig, viewHeight, widening } from '../src/camera';
 import { CAMERA_FOV, WORLD_BOUND } from '../src/config';
 import { createTerrain } from '../src/world/terrain';
 
@@ -30,6 +30,19 @@ function* drives(seed: number): Generator<{ target: THREE.Vector3; camera: THREE
     }
   }
 }
+
+describe('view on tall screens', () => {
+  it('is as before on wide ones, also on a phone held sideways', () => {
+    for (const aspect of [1500 / 950, 852 / 278, 1]) expect(widening(aspect)).toBe(1);
+  });
+
+  it('shows clearly more from side to side on an upright phone', () => {
+    for (const aspect of [393 / 640, 360 / 560, 390 / 844]) {
+      expect(widening(aspect)).toBeGreaterThan(1.3);
+      expect(viewHeight(aspect) * aspect).toBeGreaterThan(14);
+    }
+  });
+});
 
 describe('follow camera on hills', () => {
   it('always sees the tank, near the middle of the picture', () => {

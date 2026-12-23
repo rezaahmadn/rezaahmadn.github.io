@@ -23,7 +23,8 @@ import type {
   RadioCall,
   RadioSystem,
 } from '../types';
-import { CAMERA_FOV, CAMERA_OFFSET, POI_RADIUS } from '../config';
+import { viewHeight } from '../camera';
+import { POI_RADIUS } from '../config';
 import { createBuilding } from './buildings';
 import { createLabel, placeInView, TITLE_HEIGHT, type Label, type Obstacles, type ViewLimits, type ViewRect } from './label';
 import { createLotMarker } from './lotMarker';
@@ -123,21 +124,15 @@ function findSigns(building: THREE.Object3D): SignQuad[] {
   return found.filter((f) => f.area >= biggest * SIGN_MIN_AREA);
 }
 
-/** World units the view is high where the tank is. */
-function viewHeight(): number {
-  const distance = Math.hypot(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z);
-  return 2 * distance * Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2));
-}
-
 /** Device pixels per world unit where the tank is, for painting labels sharp. */
 function labelDensity(renderer: THREE.WebGLRenderer): number {
   const pixels = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
-  return THREE.MathUtils.clamp((pixels / viewHeight()) * (1 + LABEL_ACTIVE_BOOST), 48, 160);
+  return THREE.MathUtils.clamp((pixels / viewHeight(window.innerWidth / window.innerHeight)) * (1 + LABEL_ACTIVE_BOOST), 48, 160);
 }
 
 function labelSize(): number {
   const size = LABEL_BASE_SIZE * (window.innerWidth <= NARROW_VIEW ? NARROW_LABEL_SIZE : 1);
-  const titlePx = (TITLE_HEIGHT * (1 + LABEL_ACTIVE_BOOST) * window.innerHeight) / viewHeight();
+  const titlePx = (TITLE_HEIGHT * (1 + LABEL_ACTIVE_BOOST) * window.innerHeight) / viewHeight(window.innerWidth / window.innerHeight);
   return Math.max(size, MIN_TITLE_PX / titlePx);
 }
 
@@ -308,7 +303,7 @@ export function createPOIs(
     target.halfW = e.label.sprite.scale.x / 2;
     target.halfH = e.label.sprite.scale.y / 2;
 
-    const halfH = depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfH = depth * Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV() / 2));
     const halfW = halfH * camera.aspect;
     const unitsPerPx = (2 * halfH) / window.innerHeight;
     limits.minX = -halfW + VIEW_INSET * unitsPerPx;

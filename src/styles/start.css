@@ -1,6 +1,7 @@
 /* ============================================================
    Start screen: plates over a picture of the real game.
-   One column; on phones held sideways, two. Sizes start at the
+   One column; on phones held sideways the choices are side by
+   side. Sizes start at the
    phone and step up once, for desktops.
    ============================================================ */
 .start-ground {
@@ -141,35 +142,6 @@
   }
 }
 
-.load-links {
-  --pad-y: 0px;
-  --pad-x: 6px;
-  display: flex;
-  justify-content: space-between;
-}
-.load-links a {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 6px;
-  border-radius: 10px;
-  color: var(--navy);
-  font-weight: 900;
-  font-size: 15px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.load-links a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 4px;
-}
-.load-links a:focus-visible {
-  outline: 4px solid var(--blue);
-  outline-offset: -4px;
-}
-
 @media (orientation: portrait) and (max-width: 640px) {
   .title-wide {
     display: none;
@@ -180,15 +152,11 @@
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .loading {
-    grid-template-columns: minmax(0, 390px) minmax(0, 330px);
-    column-gap: 16px;
-  }
-  .loading h1 {
-    grid-column: 1 / -1;
+    grid-template-columns: min(100%, 640px);
   }
   .choices {
-    grid-area: 2 / 2 / span 2;
-    align-content: space-between;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
   }
   .title-wide .brick-word {
     width: min(84vw, 160vh);
@@ -233,14 +201,6 @@
     --drive: -320px;
     left: -110px;
     width: 84px;
-  }
-  .load-links {
-    --pad-x: 20px;
-    border-radius: 22px;
-  }
-  .load-links a {
-    min-height: 48px;
-    font-size: 18px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
