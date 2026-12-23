@@ -296,6 +296,50 @@ body.is-touch .comms {
     width: calc(100vw - 264px - var(--safe-left) - var(--safe-right));
   }
 }
+/* Phones: a small bubble, so that the tank and the ground around it stay in view. */
+@media (max-width: 700px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  body.is-touch .bubble {
+    --pad-y: 7px;
+    --pad-x: 11px;
+    --lip: 5px;
+    grid-template: 'face who dots' auto 'text text text' auto / auto 1fr auto;
+    gap: 3px 8px;
+    width: min(330px, 100vw - 28px);
+    border-radius: 16px;
+    font-size: 13px;
+    line-height: 1.35;
+    > svg {
+      width: 28px;
+    }
+    .who {
+      align-self: center;
+      white-space: nowrap;
+      span {
+        display: none;
+      }
+    }
+    .dots {
+      gap: 4px;
+      margin: 0;
+      i {
+        width: 10px;
+        height: 10px;
+        border-width: 2px;
+        box-shadow: none;
+      }
+      .hint {
+        margin-left: 5px;
+        font-size: 12px;
+      }
+    }
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body.is-touch .bubble {
+    width: min(420px, 100vw - 264px - var(--safe-left) - var(--safe-right));
+  }
+}
+
 /* Phones: the site's sign and its report say enough, so the radio is off and the
    warning is one line. */
 @media (max-width: 700px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {

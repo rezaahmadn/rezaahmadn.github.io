@@ -36,7 +36,7 @@ import { createRadio } from './ui/radio';
 import { createTank } from './tank/tank';
 import { createProjectiles } from './tank/projectile';
 import { createFX } from './fx/explosion';
-import { createCameraRig, widening } from './camera';
+import { createCameraRig, viewHeight, widening } from './camera';
 import { createAudio } from './audio';
 import { createLoading } from './ui/loading';
 import { createIntroDialog } from './ui/dialog';
@@ -92,7 +92,9 @@ camera.position.set(CAMERA_OFFSET.x, CAMERA_OFFSET.y, CAMERA_OFFSET.z).multiplyS
 camera.lookAt(0, 0, 0);
 
 // --- Lighting: 1 directional (shadows, box follows the view) + hemisphere ---
-const sun = createSun(scene, SHADOW_MAP_SIZE, SHADOW_HALF_EXTENT * viewZoom);
+// A tall screen shows more ground up and down than the box usually covers.
+const shadowHalfExtent = Math.max(SHADOW_HALF_EXTENT, 0.8 * viewHeight(camera.aspect));
+const sun = createSun(scene, SHADOW_MAP_SIZE, shadowHalfExtent * viewZoom);
 
 const hemi = new THREE.HemisphereLight(0xc6d8f6, 0x94825f, 1.6);
 scene.add(hemi);
