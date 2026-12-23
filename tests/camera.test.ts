@@ -33,7 +33,7 @@ function* drives(seed: number): Generator<{ target: THREE.Vector3; camera: THREE
 
 describe('view on tall screens', () => {
   it('is as before on wide ones, also on a phone held sideways', () => {
-    for (const aspect of [1500 / 950, 852 / 278, 1]) expect(widening(aspect)).toBe(1);
+    for (const aspect of [1500 / 950, 1024 / 768, 852 / 278]) expect(widening(aspect)).toBe(1);
   });
 
   it('shows clearly more from side to side on an upright phone', () => {

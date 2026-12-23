@@ -59,7 +59,7 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
   // bubble absolutely lets left/top read as viewport coordinates.
   bubble.style.position = 'absolute';
   bubble.innerHTML = `
-    <div class="who"><b class="commander-name"></b> Transmission</div>
+    <div class="who"><b class="commander-name"></b> <span>Transmission</span></div>
     <div class="text"></div>
     <div class="dots"></div>
   `;
