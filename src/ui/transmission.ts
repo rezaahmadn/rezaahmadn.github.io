@@ -3,7 +3,7 @@
  *
  * The line always belongs to the site the tank is at. Moving on to another site
  * drops the old line at once; driving away from all sites lets it finish. A site
- * speaks once per visit, and not again after its line was shown in full.
+ * speaks once per visit, and not again after its line was shown in full or closed.
  * Pure and driven by the game's clock: radio.ts draws what it says.
  */
 
@@ -27,6 +27,8 @@ export interface Transmission {
   update(dt: number, call: RadioCall | null, open: boolean): void;
   /** A tap: show the whole line, or put a whole line away. */
   tap(): void;
+  /** Put the line away for good, however much of it was shown. */
+  dismiss(): void;
   readonly onAir: OnAir | null;
 }
 
@@ -79,6 +81,11 @@ export function createTransmission(): Transmission {
         type(line, line.text.length);
         line.age = line.text.length / TYPE_CPS;
       }
+    },
+
+    dismiss() {
+      if (line) heard.add(line.siteId);
+      line = null;
     },
   };
 }

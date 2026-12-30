@@ -14,6 +14,7 @@ const PATHS = {
   pause: 'M8.5 5v14M15.5 5v14',
   play: 'M8 5l11 7-11 7z',
   keys: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8',
+  close: 'M6 6l12 12M18 6L6 18',
   check: 'M4.5 12.5l5 5L19.5 7',
 } as const;
 

@@ -21,12 +21,18 @@ describe('game sites', () => {
     expect(new Set(buildings).size).toBe(buildings.length);
   });
 
-  it('fits the map: within MAX_GAME_SITES, projects first then landmarks', () => {
+  it('fits the map: within MAX_GAME_SITES, every project and landmark once', () => {
+    const ids = getGameSites().map((s) => s.id);
+    expect(ids.length).toBeLessThanOrEqual(MAX_GAME_SITES);
+    expect([...ids].sort()).toEqual([...getGameProjects(), ...getLandmarks()].map((s) => s.id).sort());
+  });
+
+  it('puts projects first, then landmarks, then projects that joined after seed links were shared', () => {
     const sites = getGameSites();
-    expect(sites.length).toBeLessThanOrEqual(MAX_GAME_SITES);
-    const kinds = sites.map((s) => s.kind);
+    const lastLandmark = sites.map((s) => s.kind).lastIndexOf('landmark');
+    const kinds = sites.slice(0, lastLandmark + 1).map((s) => s.kind);
     expect(kinds.lastIndexOf('project')).toBeLessThan(kinds.indexOf('landmark'));
-    expect(new Set(sites.map((s) => s.id)).size).toBe(sites.length);
+    expect(sites.slice(lastLandmark + 1).map((s) => s.id)).toEqual(['benteng']);
   });
 
   it('every site has a radio line', () => {

@@ -36,7 +36,7 @@ Append an entry to `src/data/projects.ts`:
 },
 ```
 
-That is all it needs. The project gets a house or a wreck from the scenery, a label and a field report, and a `company` puts it on the résumé page too. The map fits 12 projects; `gameHidden: true` keeps one off it.
+The project gets a house or a wreck from the scenery, a label and a field report, and a `company` puts it on the résumé page too. The map fits 13 projects; `gameHidden: true` keeps one off it. Also add the project's id to the end of `LATE_JOINERS` in `src/data/sites.ts`, so that the other buildings stay where they are in shared `?seed=` links.
 
 To give it its own building:
 

@@ -452,9 +452,9 @@ button.clue:focus-visible {
   }
   .village {
     --meadow: 170px;
-    --house: 40px;
+    --house: 36px;
     grid-row: 1 / 4;
-    gap: 8px 14px;
+    gap: 8px 12px;
     height: calc(100dvh - 60px - var(--safe-top) - var(--safe-bottom));
     min-height: 220px;
     padding: 0 20px 62px;

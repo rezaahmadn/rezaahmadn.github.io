@@ -87,4 +87,15 @@ describe('radio transmission', () => {
     run(t, 1, bank);
     expect(t.onAir).toBeNull();
   });
+
+  it('closing puts a line away for good, also in the middle of it', () => {
+    const t = createTransmission();
+    run(t, 0.2, bank);
+    t.dismiss();
+    expect(t.onAir).toBeNull();
+    run(t, 1, bank);
+    run(t, 1, tower);
+    run(t, 1, bank);
+    expect(t.onAir).toBeNull();
+  });
 });

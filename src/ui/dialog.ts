@@ -5,12 +5,14 @@
  * projecting its world position to screen space every frame: above it, or on
  * phones, where the HUD fills the top, below it. Three steps of copy (shorter
  * on touch); advance on SPACE / click / tap; one lamp per step. After
- * step 3 the bubble dismisses permanently (per-visit; done=true).
+ * step 3, or at once with the close button, the bubble dismisses permanently
+ * (per-visit; done=true).
  */
 
 import { widening } from '../camera';
 import type { IntroDialog } from '../types';
 import { FIRST_NAME } from '../data/profile';
+import { closeButton } from './closeButton';
 import { sprite } from './pixels';
 import { showTyped } from './typewriter';
 
@@ -77,6 +79,8 @@ export function createIntroDialog(isTouch: boolean): IntroDialog {
   hint.textContent = isTouch ? 'tap to continue' : 'space / click';
   dotsEl.appendChild(hint);
   const dotEls = Array.from(dotsEl.querySelectorAll('i'));
+
+  bubble.appendChild(closeButton('Skip the intro', finish));
 
   root.appendChild(bubble);
 

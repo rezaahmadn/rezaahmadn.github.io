@@ -13,7 +13,7 @@ import type { GameContext, ScatterResult } from '../src/types';
 import { flatContext, terrainContextFactory } from './helpers/fakeContext';
 import { CROSSROADS, siteRoads } from './helpers/fakeRoads';
 
-/** Site positions of seed 7 since the map grew to 140 units. Shared links rely on them. */
+/** Site positions of seed 7 since the map grew to 140 units. Shared links rely on them: add rows, never change one. */
 const SEED_7: ReadonlyArray<readonly [string, number, number, number]> = [
   ['jwallet-mobile', 25.3526, 1.7666, 0.9113],
   ['jwallet-miniapp', -41.2036, 1.5323, 0.9358],
@@ -30,6 +30,7 @@ const SEED_7: ReadonlyArray<readonly [string, number, number, number]> = [
   ['ai-workshop', -20.1212, -42.1092, 1.0381],
   ['resume-post-office', -24.2246, 4.9193, 0.9490],
   ['japan-signpost', 17.1967, -43.9955, 0.9056],
+  ['benteng', -44.9870, 16.5923, 0.4920],
 ];
 
 /** Every site placed, lots apart, and decoration kept out of every lot. */

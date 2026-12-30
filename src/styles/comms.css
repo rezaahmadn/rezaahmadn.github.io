@@ -25,7 +25,7 @@
   grid-template: 'face who' auto 'face text' auto 'dots dots' auto / auto 1fr;
   column-gap: 16px;
   width: min(500px, 100vw - 24px);
-  margin: 8px 0;
+  margin: 18px 0 8px; /* the close button stands out at the top */
   translate: -50%;
   transform-origin: 50% 100%;
   font-size: 16px;
@@ -107,6 +107,7 @@
 }
 .radio {
   --pad-y: 9px;
+  position: relative;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -310,6 +311,13 @@ body.is-touch .comms {
     line-height: 1.35;
     > svg {
       width: 28px;
+    }
+    /* Clear of the hint in the first line. */
+    .close-btn {
+      top: -20px;
+      right: -14px;
+      width: 34px;
+      min-height: 34px;
     }
     .who {
       align-self: center;

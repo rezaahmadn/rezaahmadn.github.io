@@ -7,8 +7,8 @@ import {
 } from '../src/data/projects';
 
 describe('portfolio project lists', () => {
-  it('keeps the game map at or under the 12-building limit', () => {
-    expect(MAX_GAME_PROJECTS).toBe(12);
+  it('keeps the game map at or under the 13-building limit', () => {
+    expect(MAX_GAME_PROJECTS).toBe(13);
     expect(getGameProjects().length).toBeLessThanOrEqual(MAX_GAME_PROJECTS);
   });
 

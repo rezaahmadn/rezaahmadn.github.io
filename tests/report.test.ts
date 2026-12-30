@@ -89,7 +89,7 @@ describe('field report', () => {
   it('links in a new tab, except mailto', () => {
     expect(buildReport({ ...base, url: 'https://example.com' }).action).toEqual({
       kind: 'link',
-      label: 'Deploy to project',
+      label: 'Visit website',
       icon: 'right',
       href: 'https://example.com',
       newTab: true,
@@ -103,6 +103,29 @@ describe('field report', () => {
     });
   });
 
+  it('says on the button where a project leads, short enough for a small phone', () => {
+    const labels = new Map(
+      getGameSites().flatMap((site) => {
+        const { action } = buildReport(site);
+        return site.kind === 'project' && action.kind === 'link' ? [[site.id, action.label] as const] : [];
+      }),
+    );
+    expect(Object.fromEntries(labels)).toEqual({
+      'jwallet-mobile': 'Open Google Play',
+      'jwallet-miniapp': 'Open in Telegram',
+      easyidrbot: 'Open in Telegram',
+      'adx-asia': 'Visit website',
+      'commander-hq': 'View LinkedIn',
+      kikitori: 'Visit website',
+      trayfold: 'View on GitHub',
+      'dumb-dumb-man': 'Play the game',
+      slice: 'View on GitHub',
+      pour: 'View on GitHub',
+      benteng: 'Play the game',
+    });
+    for (const label of labels.values()) expect(label.length, label).toBeLessThanOrEqual(17);
+  });
+
   it('leaves arrows and letters to the icons, and keeps the words', () => {
     const labels = getGameSites().flatMap((site) => {
       const { action } = buildReport(site);
@@ -110,7 +133,7 @@ describe('field report', () => {
     });
     for (const label of labels) expect(label).toMatch(/^[\w(][\w (),]*$/);
     expect(labels).toEqual(
-      expect.arrayContaining(['Deploy to project', 'Open Resume (PDF)', 'Open a channel', 'Classified, no public link']),
+      expect.arrayContaining(['Visit website', 'Open Resume (PDF)', 'Open a channel', 'Classified, no public link']),
     );
   });
 

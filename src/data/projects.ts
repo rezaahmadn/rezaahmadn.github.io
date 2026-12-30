@@ -27,9 +27,11 @@ export interface Project {
   title: string; // hovering label + popup title
   blurb: string; // 1–2 sentences shown in the popup (SITREP)
   tech: string[]; // chips (ARMAMENT)
-  /** "Deploy to project" target. Omit → the popup/résumé page show CLASSIFIED
+  /** Where the button on the card leads. Omit → the popup/résumé page show CLASSIFIED
    *  instead of a link (e.g. internal/backend work with nothing public). */
   url?: string;
+  /** Words on that button, at most 17 characters. Omit → they follow from the url (ui/report.ts). */
+  ctaLabel?: string;
   building?: PoiBuilding; // omit → auto-alternate wrecked/house by index
   /** Commander Reza's radio quip when the tank first drives near this POI. */
   radioLine?: string;
@@ -41,7 +43,7 @@ export interface Project {
 }
 
 /** Buildings the map fits comfortably (§7.4). */
-export const MAX_GAME_PROJECTS = 12;
+export const MAX_GAME_PROJECTS = 13;
 
 const PROJECTS: Project[] = [
   {
@@ -155,6 +157,7 @@ const PROJECTS: Project[] = [
     blurb: 'Mobile-first two-player online trap board game.',
     tech: ['Phaser 4', 'React', 'TypeScript'],
     url: 'https://dumb-dumb-man.netlify.app',
+    ctaLabel: 'Play the game',
     building: 'arcade-hall',
     radioLine:
       'Arcade hall, soldier, and mind the trapdoor. dumb-dumb-man is a two-player online board game full of traps, made for phones first. Fire from range. Over.',
@@ -179,6 +182,18 @@ const PROJECTS: Project[] = [
     building: 'water-tower',
     radioLine:
       'Water tower ahead, with a chain around it. pour is one shared, anonymous timeline: posts go in and stay in. Fire away. Over.',
+  },
+  {
+    id: 'benteng',
+    title: 'Benteng',
+    blurb:
+      'A 3D tank game: guard a nuclear bomb behind a brick wall from 20 enemy tanks per stage, alone or with a friend. Plays in the browser, also on phones.',
+    tech: ['Godot', 'GDScript', 'WebAssembly'],
+    url: 'https://rezaahmadn.itch.io/benteng',
+    ctaLabel: 'Play the game',
+    building: 'brick-fort',
+    radioLine:
+      "Brick fort ahead, with a nuclear bomb in the yard. That's Benteng, my 3D tank game: hold off twenty tanks, alone or with a friend. You know the drill. Over.",
   },
 ];
 

@@ -172,7 +172,8 @@ export interface Project {
   title: string;        // hovering label + popup title
   blurb: string;        // 1–2 sentences shown in the popup (SITREP)
   tech: string[];       // chips (ARMAMENT)
-  url?: string;         // "Deploy to project" target; omit → CLASSIFIED
+  url?: string;         // where the button on the card leads; omit → CLASSIFIED
+  ctaLabel?: string;    // words on that button; omit → they follow from the url
   building?: PoiBuilding; // a key of PLACES, or a scenery model; omit → auto-alternate scenery by index
   radioLine?: string;   // Commander Reza's proximity quip; invalid → stripped w/ warning, never drops the entry
   company?: string;     // real company it was built for; puts it on the résumé page, and aiming at its building shows the hold-fire warning (§8.5)
@@ -201,10 +202,11 @@ Buildings and what stands on them (`src/data/places.ts` is the source of truth f
 | `ai-workshop` (landmark) | `ai-workshop` | Assembly line |
 | `resume-post-office` (landmark) | `post-office` | Post office |
 | `japan-signpost` (landmark) | `japan-signpost` | Signpost |
+| `benteng` | `brick-fort` | Brick fort |
 
 ### 7.4 Adding a project later
 
-One step is enough:
+One step is enough for a building on the map:
 
 1. Append one `Project` object to `src/data/projects.ts` with `id`, `title`, `blurb` and `tech`, plus `url` if there is a public link.
 
@@ -219,7 +221,8 @@ To give it a building of its own:
 Tests check steps 2 to 4.
 
 Rules that make this hold:
-- Placement (§5.3) iterates over the sites, never a hardcoded count. The map fits 12 projects and 15 sites with landmarks. Mark extra projects `gameHidden`; `validateProjects` warns above the limit.
+- Placement (§5.3) iterates over the sites, never a hardcoded count. The map fits 13 projects and 16 sites with landmarks. Mark extra projects `gameHidden`; `validateProjects` warns above the limit.
+- Sites are placed one after the other from one random sequence, so the order of the list decides where they stand. Projects come first, then landmarks, then the projects in `LATE_JOINERS` (`sites.ts`). Add the id of a new project to the end of that list, or the other buildings move in every shared `?seed=` link.
 - Labels, portraits and cards are made from data and the live building at runtime. Nothing is pre-baked per project.
 - `projects.ts`, `landmarks.ts`, `places.ts` and `sites.ts` are pure data without imports from the game. Startup validation skips a malformed entry with a `console.error` instead of crashing the world.
 
@@ -242,7 +245,7 @@ On enter, a **Battle City stage wipe** plays: NES-gray curtains close (~350 ms),
 Plates (`styles/plate.css`): blue for the controls, cream for the sites, yellow for sound.
 
 - **Controls**, top left: key caps `W A S D` **Drive**, left and right arrows **Turret**, `Space` **Fire**, `Esc` **Menu**, and below them the link `Résumé page` with a page icon. After the first shot the plate folds to a `Controls` button, which shows the keys again (then `Hide controls`), and the link. The link is always one tap away. On touch it reads `Left stick` **Drive**, `Drag right side` **Turret**, `Red button` **Fire**; the words are hidden while the intro says the same, and after the first shot only the link stays.
-- **Sites**, under the map: `Stage <seed>` (click = copy shareable URL, flash "copied!"), `n/N`, and one pixel house per site in rows of five. A house lights up and hops once when a site is visited; if a card is open, it hops when the card closes. Its accessible text is `n of N sites visited`.
+- **Sites**, under the map: `Stage <seed>` (click = copy shareable URL, flash "copied!"), `n/N`, and one pixel house per site in rows of four. A house lights up and hops once when a site is visited; if a card is open, it hops when the card closes. Its accessible text is `n of N sites visited`.
 - **Map**, top right: round, the whole world at once, standing still and turned like the camera, so up on the screen is up on the map. The real terrain and roads in flat colours, the higher the lighter, with the lake and the dashed border. Red marks are sites, yellow ones visited; projects are dots, landmarks are diamonds. Only the navy arrow moves: it is the tank and points the way it faces.
 - **Sound** and **pause**: two square buttons next to the map. The second opens the pause menu (§8.6).
 - Below 700 px wide or 500 px high everything is smaller, the sites move to the top left and the controls below them (beside them on a phone held sideways). In a narrow window the two buttons are under the map.
@@ -253,18 +256,18 @@ Cream plate with the pixel commander (`ui/pixels.ts`), a tail that points at the
 1. `*bzzt* Commander Reza here — glad you pressed start, soldier. By day I ship web and mobile apps. Out here, I drive the tank. Over.` — touch: the same without `glad you pressed start, soldier`.
 2. `Controls, listen up: WASD drives. ◄ ► swings the turret. SPACE fires. Go on — squeeze one off. Over.` — touch: `Left stick drives. Drag the right side to swing the turret. Then tap FIRE. Over.`
 3. `No missions. No score. No ending. Every building with a floating sign is one of my projects, or a landmark about how I work, and the things standing on it tell you what it does. Put a shell near one and I'll send you the field report. Out.` — touch: `Every building with a floating sign is one of my projects, or a landmark about how I work. Put a shell near one and I'll send you the field report. Out.`
-After step 3 the bubble dismisses permanently (per-visit; no persistence needed).
+After step 3 the bubble dismisses permanently (per-visit; no persistence needed). A round blue close button on its top right corner (`Skip the intro` for screen readers) does that at once.
 
 ### 8.4 Field report card
 Behaviour in §7.2. Copy:
 - Sign on the picture: `<place.name>`.
 - Under the clues: `Built with <tech, comma separated>`. A landmark with a `chipsLabel` shows that label and its chips as steps in order instead (`Build loop: spec, plan, implement, verify, ship`). Commander HQ, which is not a build, has no such line.
-- Buttons: `Deploy to project` or the landmark's `ctaLabel`, each with an icon (arrow, page for a PDF, letter for `mailto:`), or the tag `Classified, no public link`; and `Keep exploring`.
+- Buttons: the site's `ctaLabel` (`Play the game` for games), or words for where the link leads (`View on GitHub`, `Open in Telegram`, `Open Google Play`, `View LinkedIn`, else `Visit website`), each with an icon (arrow, page for a PDF, letter for `mailto:`), or the tag `Classified, no public link`; and `Keep exploring`.
 
 ### 8.5 Radio toasts + finale
-- Proximity toast (cream plate with the pixel commander, bottom-center; on tablets above the stick and the FIRE button; not on touch phones, where the site's sign and its report say enough): header `Commander Reza` in red, then `<place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
+- Proximity toast (cream plate with the pixel commander, bottom-center; on tablets above the stick and the FIRE button; not on touch phones, where the site's sign and its report say enough): header `Commander Reza` in red, then `<place.name>`, typewriter body from the site's `radioLine`, auto-dismiss ~5.5 s after completing; tap = skip/dismiss; the round close button on its corner puts it away at once, and that line does not come back; one line at a time, for the active site (§7.1); never pauses input. A line is about two short sentences and the call to fire.
 - Hold-fire warning (above the toast, a STOP octagon over a red plate, `ui/holdFire.ts`): shown while a shell fired now would reach the building of a project with a `company` (Jagad, ADX Asia) whose report has not been opened yet. Header `Hold fire, friendly building`, body `<company> is a real company I've built for. A shell only opens the report.` On touch phones it is the header alone, in one line; screen readers still get the body. It never blocks the shot. The flight is predicted ten times a second (`projectiles.aimedAt`); scenery in the way is not looked at.
-- Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `Open a channel` (mailto, the yellow one) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`. Above the title all 15 pixel houses land and the pixel tank drives in.
+- Finale (all sites visited, shown after the last report closes; input-pausing; once per visit): title `Tour complete`, body `*bzzt* That's every site in the sector, soldier. Tour complete. If you like what you've seen, open a channel. Commander Reza, out.`, buttons `Open a channel` (mailto, the yellow one) / `LinkedIn` / `Resume (PDF)` / `Keep roaming`. Above the title all 16 pixel houses land and the pixel tank drives in.
 
 ### 8.6 Pause menu (`ui/pause.ts`)
 Esc, the pause button and leaving the tab while playing open it, also during the intro. A cream plate over the dimmed game, title `Paused`, entries in a list with the pixel tank as cursor:
