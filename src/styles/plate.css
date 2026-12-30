@@ -90,6 +90,26 @@
   outline-color: var(--blue);
 }
 
+/* On the corner of a message; its margin makes it a full touch target. */
+.close-btn {
+  --lip: 4px;
+  --rim: 2px;
+  --pad-x: 0px;
+  --pad-y: 0px;
+  position: absolute;
+  top: -14px;
+  right: -12px;
+  width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+}
+.close-btn::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+
 /* Yellow number block: a clue on the building and in the list. */
 .num {
   display: grid;

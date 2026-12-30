@@ -135,6 +135,15 @@ export const PLACES = {
       { thing: 'Cloud on top', meaning: 'Runs on Cloudflare Workers' },
     ],
   },
+  'brick-fort': {
+    name: 'Brick fort',
+    sign: 'BENTENG',
+    clues: [
+      { thing: 'Nuclear bomb in the yard', meaning: 'What you guard, behind a brick wall' },
+      { thing: 'Enemy tank at the wall', meaning: '20 enemy tanks per stage' },
+      { thing: 'Yellow and blue tanks', meaning: 'Play alone or with a friend' },
+    ],
+  },
   'ai-workshop': {
     name: 'Assembly line',
     sign: 'AI WORKSHOP',

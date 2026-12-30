@@ -20,7 +20,7 @@ export interface Site {
   chipsLabel?: string;
   /** Popup link. Projects without one show CLASSIFIED; landmarks show nothing. */
   url?: string;
-  /** Popup link label; the popup falls back to "Deploy to project →". */
+  /** Popup link label; the popup falls back to one for where the link leads. */
   ctaLabel?: string;
   radioLine?: string;
   /** The real company behind a project; the game warns before you shell it. */
@@ -31,12 +31,18 @@ export interface Site {
 }
 
 /** Buildings the map fits readably, projects and landmarks together. */
-export const MAX_GAME_SITES = 15;
+export const MAX_GAME_SITES = 16;
+
+/**
+ * Projects added after links with a `?seed=` were shared. Sites are placed one after
+ * the other, so a new one goes last or it moves the others in every old link.
+ */
+const LATE_JOINERS: readonly string[] = ['benteng'];
 
 const placeOf = (building: PoiBuilding): Place | undefined =>
   isSiteBuilding(building) ? PLACES[building] : undefined;
 
-/** Projects first (data order), then landmarks. */
+/** Projects first (data order), then landmarks, then the late joiners in their order. */
 export function getGameSites(): Site[] {
   const projects: Site[] = getGameProjects().map((p) => ({
     id: p.id,
@@ -45,6 +51,7 @@ export function getGameSites(): Site[] {
     blurb: p.blurb,
     tech: p.tech,
     url: p.url,
+    ctaLabel: p.ctaLabel,
     radioLine: p.radioLine,
     company: p.company,
     // validateProjects() always fills building in.
@@ -64,5 +71,6 @@ export function getGameSites(): Site[] {
     building: l.building,
     place: placeOf(l.building),
   }));
-  return [...projects, ...landmarks];
+  const late = LATE_JOINERS.flatMap((id) => projects.filter((p) => p.id === id));
+  return [...projects.filter((p) => !late.includes(p)), ...landmarks, ...late];
 }

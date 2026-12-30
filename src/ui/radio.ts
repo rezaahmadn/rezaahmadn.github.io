@@ -17,6 +17,7 @@ import type { InputSystem, RadioCall, RadioSystem } from '../types';
 import { EMAIL_URL, FIRST_NAME, LINKEDIN_URL, RESUME_LABEL, RESUME_URL } from '../data/profile';
 import { getGameSites } from '../data/sites';
 import { cardButton, cardLink } from './cardButton';
+import { closeButton } from './closeButton';
 import { createHoldFire } from './holdFire';
 import { createModal } from './modal';
 import { sprite } from './pixels';
@@ -79,10 +80,17 @@ export function createRadio(input: InputSystem): RadioSystem {
     render();
   }
 
-  toast.addEventListener('pointerdown', () => {
+  toast.addEventListener('pointerdown', (e) => {
+    if ((e.target as Element).closest('button')) return;
     transmission.tap();
     render();
   });
+  toast.appendChild(
+    closeButton('Close the message', () => {
+      transmission.dismiss();
+      render();
+    }),
+  );
 
   // --- Finale card -----------------------------------------------------------
   let finaleShown = false;

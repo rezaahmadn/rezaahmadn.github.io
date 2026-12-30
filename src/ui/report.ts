@@ -37,7 +37,14 @@ export interface Report {
   action: ReportAction;
 }
 
-const VISIT_LABEL = 'Deploy to project';
+/** What the button says, by where the link leads. A `ctaLabel` in the data goes before it. */
+const LABEL_BY_HOST: Readonly<Record<string, string>> = {
+  'github.com': 'View on GitHub',
+  'play.google.com': 'Open Google Play',
+  't.me': 'Open in Telegram',
+  'www.linkedin.com': 'View LinkedIn',
+};
+const VISIT_LABEL = 'Visit website';
 const CLASSIFIED_LABEL = 'Classified, no public link';
 /** projects.ts wants a tech entry for every site; the HQ, which is not a build, has this one. */
 const NOT_A_BUILD = 'About me';
@@ -52,7 +59,7 @@ function actionOf(site: Site): ReportAction {
     return {
       kind: 'link',
       // The data still marks some labels with an arrow or a letter; the icon does that here.
-      label: site.ctaLabel ?? VISIT_LABEL,
+      label: site.ctaLabel ?? LABEL_BY_HOST[new URL(site.url).host] ?? VISIT_LABEL,
       icon: iconOf(site.url),
       href: site.url,
       // mailto: opens the mail app; only web links get a new tab.

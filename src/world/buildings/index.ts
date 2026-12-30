@@ -20,6 +20,7 @@ import { buildListeningBooth } from './booth';
 import { buildFoldHangar } from './hangar';
 import { buildArcadeHall } from './arcade';
 import { buildOfficeHQ } from './office';
+import { buildBrickFort } from './fort';
 import { buildClockTower, buildWaterTower } from './towers';
 import { buildAIWorkshop, buildJapanSignpost, buildPostOffice } from './landmarks';
 
@@ -45,6 +46,7 @@ const PROCEDURAL: Record<SiteBuilding, Builder> = {
   'office-hq': buildOfficeHQ,
   'clock-tower': buildClockTower,
   'water-tower': buildWaterTower,
+  'brick-fort': buildBrickFort,
   'ai-workshop': buildAIWorkshop,
   'post-office': buildPostOffice,
   'japan-signpost': buildJapanSignpost,
